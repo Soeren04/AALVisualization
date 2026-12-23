@@ -1,0 +1,219 @@
+:root {
+  --flaeche: #fffaf0;
+  --grund: #d9e5d2;
+  --schrift: #33291f;
+  --leise: #6b5b4a;
+  --linie: #e2d3b8;
+  --akzent: #1d6b6a;
+  --auf-akzent: #ffffff;
+  --alarm: #b3261a;
+  --stimme: #d98a1c;
+  color-scheme: light;
+}
+[data-licht="nacht"] {
+  --flaeche: #1a2138;
+  --grund: #10182b;
+  --schrift: #f3ead8;
+  --leise: #b9b6c4;
+  --linie: #39425f;
+  --akzent: #ffc773;
+  --auf-akzent: #2b1f0a;
+  --alarm: #ff8f80;
+  --stimme: #ffc773;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid;
+  grid-template-columns: 292px 1fr;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--grund);
+  color: var(--schrift);
+  font: 15px/1.45 ui-rounded, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+#bild:focus-visible { outline-offset: -3px; }
+
+#leiste {
+  background: var(--flaeche);
+  border-right: 1px solid var(--linie);
+  padding: 18px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+#leiste[inert] { opacity: .55; }
+h1 { font-size: 19px; line-height: 1.25; margin: 0 0 4px; }
+header p { margin: 0; color: var(--leise); font-size: 14px; }
+h2 { font-size: 14px; margin: 0 0 8px; }
+#menueinhalt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+#menue { display: none; }
+
+.wahl { flex: none; display: flex; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; }
+.wahl button { flex: 1 1 auto; border: 0; background: none; padding: 9px 6px; min-height: 40px; font-size: 14px; }
+.wahl button + button { border-left: 1px solid var(--linie); }
+.knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.knoepfe button {
+  border: 1px solid var(--linie); border-radius: 12px; background: none;
+  padding: 8px 10px; min-height: 40px; text-align: left; font-size: 14px;
+}
+button[aria-pressed="true"] { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
+@media (hover: hover) {
+  button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--akzent) 12%, transparent); }
+}
+
+details { margin-top: 12px; }
+summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
+#geraeteliste h3 { font-size: 13px; margin: 10px 0 2px; color: var(--leise); }
+#geraeteliste button { display: block; width: 100%; border: 0; border-radius: 6px; background: none; text-align: left; padding: 8px; font-size: 14px; }
+
+#buehne { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+#bild { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#bild.zieht { cursor: grabbing; }
+#bild.ziel { cursor: pointer; }
+#raumnamen span {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap;
+  font-size: 14px; font-weight: 600; color: #33291f; background: rgb(255 250 240 / .88);
+  padding: 1px 9px; border-radius: 999px;
+}
+#raum, #hinweis, #laden {
+  position: absolute; margin: 0; pointer-events: none; background: var(--flaeche);
+  border-radius: 12px; padding: 6px 12px;
+}
+#raum { top: 14px; left: 14px; font-weight: 600; }
+#hinweis { bottom: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); font-size: 14px; transition: opacity .4s; }
+#hinweis.weg { opacity: 0; }
+#hinweis:empty { display: none; }
+#laden { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+
+#karte {
+  position: absolute; right: 16px; top: 16px; width: min(330px, calc(100% - 28px));
+  background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px;
+}
+#karte h3 { margin: 0 34px 2px 0; font-size: 17px; line-height: 1.3; }
+#karte p { margin: 0 0 8px; }
+#karte p:last-child { margin: 0; }
+#karte .ort { color: var(--leise); font-size: 14px; }
+#karte .teile { list-style: none; margin: 0 0 8px; padding: 8px 0 0; border-top: 1px solid var(--linie); display: grid; gap: 6px; font-size: 14px; }
+#karte .teile:empty { display: none; }
+#karte .teile li { display: flex; justify-content: space-between; gap: 14px; }
+#karte .teile a { color: var(--akzent); }
+#karte .preis { white-space: nowrap; }
+#karte .stand { font-size: 12px; color: var(--leise); }
+#karte-zu { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; border: 0; background: none; font-size: 24px; line-height: 1; border-radius: 12px; }
+
+#stick {
+  position: absolute; left: 24px; bottom: 24px; width: 116px; height: 116px; border-radius: 50%;
+  background: rgb(255 255 255 / .38); border: 2px solid rgb(20 48 47 / .45); touch-action: none;
+}
+#stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: #0f5a5c; }
+
+/* Simulation */
+body.sim { grid-template-columns: 380px 1fr; }
+.sim #menueinhalt { display: none; }
+select { font: inherit; font-size: 14px; color: inherit; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 8px 10px; min-height: 40px; max-width: 100%; }
+#simulation { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+#simulation p { margin: 0; }
+.leise { color: var(--leise); font-size: 14px; }
+#sim-szenen { grid-template-columns: repeat(3, 1fr); }
+#sim-szenen button { padding: 8px 6px; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
+.simkopf h2 { font-size: 17px; margin-bottom: 4px; }
+.simwahl { display: grid; gap: 8px; margin-top: 10px; font-size: 14px; }
+.simwahl:empty { display: none; }
+.simwahl .haken { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.simwahl input { width: 20px; height: 20px; accent-color: var(--akzent); }
+.uhrzeile { display: flex; align-items: baseline; gap: 10px; }
+#sim-uhr { font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#sim-frist { font-variant-numeric: tabular-nums; font-size: 14px; margin: 2px 0 10px !important; }
+.steuer { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; margin-bottom: 8px; }
+.steuer button, .antworten button { border: 1px solid var(--linie); border-radius: 12px; background: none; padding: 8px 12px; min-height: 40px; font-size: 14px; }
+.steuer .haupt { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); min-width: 78px; }
+.simuhr .wahl button { font-size: 13px; padding: 8px 4px; }
+#sim-stand { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
+#sim-stand dt { color: var(--leise); }
+#sim-stand dd { margin: 0; }
+#sim-protokoll { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 14px; }
+#sim-protokoll li { display: grid; grid-template-columns: 44px 1fr; gap: 0 6px; }
+#sim-protokoll time { font-variant-numeric: tabular-nums; color: var(--leise); }
+#sim-protokoll em { grid-column: 2; font-style: normal; font-size: 12px; color: var(--leise); }
+#sim-protokoll .warn span, #sim-protokoll .alarm span { font-weight: 600; }
+#sim-protokoll .alarm span { color: var(--alarm); }
+#sim-protokoll .gut span { color: var(--akzent); }
+
+#handys { position: absolute; right: 14px; top: 14px; width: 270px; max-height: calc(100% - 28px); overflow-y: auto; display: grid; gap: 10px; }
+.handy { background: var(--flaeche); border: 5px solid #2b2f38; border-radius: 22px; padding: 10px 11px 12px; display: grid; gap: 7px; }
+.handy h3 { margin: 0; font-size: 13px; color: var(--leise); text-align: center; }
+.handy p { margin: 0; font-size: 14px; line-height: 1.38; }
+.handy.leer p { text-align: center; }
+.meldung { background: color-mix(in srgb, var(--akzent) 9%, var(--flaeche)); border-radius: 12px; padding: 8px 10px; }
+.meldung.laut { background: color-mix(in srgb, var(--alarm) 13%, var(--flaeche)); }
+.meldung + .meldung { opacity: .72; }
+.meldung small { color: var(--leise); font-size: 12px; }
+.antworten { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.antworten button { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); flex: 1 1 auto; }
+.antworten button:hover { background: color-mix(in srgb, var(--akzent) 82%, black) !important; }
+figure { margin: 8px 0 0; }
+figcaption { font-size: 13px; display: grid; gap: 2px; margin-top: 4px; }
+figcaption span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: #d12f1f; }
+figcaption .z-melder::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
+.alarmkarte { display: block; width: 100%; background: #fff; border-radius: 8px; }
+.alarmkarte .raum { fill: #f6f1e4; } .alarmkarte .brand { fill: #ffd2c8; } .alarmkarte .mauer { fill: #3c4450; }
+.alarmkarte text { font-size: .42px; fill: #33291f; }
+.alarmkarte .melder { fill: #d12f1f; } .alarmkarte .person { fill: #1f5fc4; stroke: #fff; stroke-width: .07; }
+
+#ansage {
+  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100% - 28px));
+  display: flex; align-items: center; gap: 14px; background: var(--flaeche); border: 2px solid var(--stimme); border-radius: 18px; padding: 10px 18px; pointer-events: none;
+}
+#ansage small { color: var(--leise); font-size: 13px; }
+#ansage p { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+.wellen { display: flex; align-items: center; gap: 4px; height: 34px; flex: none; }
+.wellen i { width: 5px; height: 100%; border-radius: 3px; background: var(--stimme); animation: welle .8s ease-in-out infinite alternate; transform: scaleY(.25); }
+.wellen i:nth-child(2) { animation-delay: -.5s; } .wellen i:nth-child(3) { animation-delay: -.2s; } .wellen i:nth-child(4) { animation-delay: -.65s; } .wellen i:nth-child(5) { animation-delay: -.35s; }
+@keyframes welle { to { transform: scaleY(1); } }
+.sim #karte { right: auto; left: 14px; top: 58px; }
+/* Rechts stehen die Handys, deshalb sitzt die Ansage mittig im freien Teil. */
+.sim #ansage, .sim #hinweis { left: calc(50% - 142px); max-width: min(560px, calc(100% - 312px)); }
+
+@media (max-width: 1080px) and (min-width: 761px) { body.sim { grid-template-columns: 320px 1fr; } #handys { width: 220px; } .sim #ansage, .sim #hinweis { left: calc(50% - 117px); max-width: calc(100% - 262px); } }
+@media (max-width: 760px), (max-height: 460px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  #buehne { grid-row: 1; }
+  #leiste {
+    grid-row: 2; border-right: 0; border-top: 1px solid var(--linie); gap: 0; overflow: visible; z-index: 2;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); position: relative;
+  }
+  header { display: none; }
+  .reiter { margin-bottom: 8px; }
+  body.sim { grid-template-columns: 1fr; }
+  .sim #menue { display: none; }
+  .sim #simulation { max-height: 40dvh; overflow-y: auto; padding: 4px 2px 12px; order: -1; }
+  #handys { left: 10px; right: 10px; top: 10px; width: auto; max-height: 46%; }
+  .handy { border-width: 1px; border-color: var(--linie); border-radius: 14px; padding: 8px 10px; }
+  .handy.leer { display: none; }
+  .handy .meldung + .meldung { display: none; }
+  .handy h3 { text-align: left; }
+  #ansage { padding: 8px 12px; } #ansage p { font-size: 15px; }
+  .sim #ansage, .sim #hinweis { left: 50%; bottom: 10px; max-width: calc(100% - 28px); }
+  .sim #raum { display: none; }
+  #schnell { display: flex; gap: 8px; }
+  #schnell .wahl { flex: 1; }
+  .wahl button, .knoepfe button { min-height: 44px; }
+  #menue { display: block; border: 1px solid var(--linie); border-radius: 12px; background: none; padding: 0 14px; }
+  #menueinhalt {
+    display: none; position: absolute; left: 0; right: 0; bottom: 100%; max-height: 62dvh; overflow-y: auto;
+    background: var(--flaeche); border-top: 1px solid var(--linie); padding: 14px;
+  }
+  .offen > #menueinhalt { display: grid; }
+  .knoepfe { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  #karte { right: 14px; top: 14px; width: min(400px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow-y: auto; }
+  #raumnamen span { font-size: 12px; padding: 0 5px; }
+}
+@media (pointer: coarse) { #hinweis { bottom: auto; top: 60px; } }
+@media (prefers-reduced-motion: reduce) { .wellen i { animation: none; transform: scaleY(.7); } #hinweis { transition: none; } }

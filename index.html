@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de" data-licht="tag">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Wohnung in 3D</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/stil.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<aside id="leiste" aria-label="Bedienung" inert>
+  <header>
+    <h1>Wohnung von Margarete Brenner</h1>
+    <p>72 m², drei Zimmer. Margarete ist eine erfundene Persona.</p>
+  </header>
+
+  <div class="wahl reiter" role="group" aria-label="Bereich">
+    <button type="button" data-reiter="wohnung" aria-pressed="true">Wohnung</button>
+    <button type="button" data-reiter="sim" aria-pressed="false">Simulation</button>
+  </div>
+
+  <div id="schnell">
+    <div class="wahl" role="group" aria-label="Fortbewegung" id="modus">
+      <button type="button" data-modus="ansicht" aria-pressed="true">Ansicht</button>
+      <button type="button" data-modus="rundgang" aria-pressed="false">Rundgang</button>
+      <button type="button" data-modus="laufen" aria-pressed="false">Laufen</button>
+    </div>
+    <button type="button" id="menue" aria-expanded="false" aria-controls="menueinhalt">Menü</button>
+  </div>
+
+  <div id="menueinhalt">
+    <section>
+      <h2>Licht</h2>
+      <div class="wahl" role="group" aria-label="Licht" id="licht">
+        <button type="button" data-licht="tag" aria-pressed="true">Tag</button>
+        <button type="button" data-licht="nacht" aria-pressed="false">Nacht</button>
+      </div>
+    </section>
+    <section>
+      <h2>Ansichten</h2>
+      <div class="knoepfe" id="ansichten"></div>
+    </section>
+    <section>
+      <h2>Szenenorte</h2>
+      <div class="knoepfe" id="szenen"></div>
+    </section>
+    <section>
+      <h2>Geräte</h2>
+      <div class="wahl" role="group" aria-label="Geräte anzeigen" id="geraete">
+        <button type="button" data-geraete="normal" aria-pressed="true">Normal</button>
+        <button type="button" data-geraete="hervor" aria-pressed="false">Hervorheben</button>
+        <button type="button" data-geraete="aus" aria-pressed="false">Ausblenden</button>
+      </div>
+      <details>
+        <summary>Alle Geräte nach Raum</summary>
+        <div id="geraeteliste"></div>
+      </details>
+    </section>
+    <section>
+      <h2>Grafik</h2>
+      <select id="grafik" aria-label="Grafikstufe">
+        <option value="hoch">Hoch</option>
+        <option value="mittel">Mittel</option>
+        <option value="niedrig">Niedrig</option>
+      </select>
+    </section>
+  </div>
+  <div id="simulation" hidden></div>
+</aside>
+
+<main id="buehne">
+  <canvas id="bild" tabindex="0" aria-label="3D-Ansicht der Wohnung"></canvas>
+  <div id="raumnamen" aria-hidden="true"></div>
+  <p id="raum" aria-live="polite" hidden></p>
+  <p id="hinweis"></p>
+  <div id="handys" hidden aria-live="polite"></div>
+  <div id="ansage" role="status" hidden>
+    <span class="wellen" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <div><small></small><p></p></div>
+  </div>
+  <div id="stick" hidden aria-hidden="true"><i></i></div>
+  <article id="karte" hidden aria-live="polite">
+    <button type="button" id="karte-zu" aria-label="Karte schließen">×</button>
+    <h3></h3>
+    <p class="ort"></p>
+    <p class="aufgabe"></p>
+    <ul class="teile"></ul>
+    <p class="stand">Preise vom Dezember 2026</p>
+  </article>
+  <p id="laden" role="status">Wohnung wird geladen</p>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
