@@ -28,11 +28,11 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js?v=4180c620a6';
-import { eckenPass } from './ecken.js?v=4180c620a6';
-import { kantenPass } from './kanten.js?v=4180c620a6';
-import { malereiPass } from './malerei.js?v=4180c620a6';
-import { filmPass } from './film.js?v=4180c620a6';
+import { neuerBodenspiegel } from './boden.js?v=5f934bd6e8';
+import { eckenPass } from './ecken.js?v=5f934bd6e8';
+import { kantenPass } from './kanten.js?v=5f934bd6e8';
+import { malereiPass } from './malerei.js?v=5f934bd6e8';
+import { filmPass } from './film.js?v=5f934bd6e8';
 
 const ORT = new URL('./', import.meta.url).href;
 const TONWERT = { AgX: THREE.AgXToneMapping, Neutral: THREE.NeutralToneMapping, ACES: THREE.ACESFilmicToneMapping, Linear: THREE.LinearToneMapping };
@@ -274,7 +274,7 @@ function neueEffekte(renderer, szene, kamera, n, q) {
   c.addPass(bild);
   const ecken = n.ecken ? eckenPass(n.ecken, q.ecken) : null;
   if (ecken) { ecken.tiefe = tiefe; c.addPass(ecken); }
-  if (n.bloom && q.schein) c.addPass(new UnrealBloomPass(g.clone().multiplyScalar(0.5), n.bloom, 0.6, 0.92));
+  if (n.bloom && q.schein) c.addPass(new UnrealBloomPass(g.clone().multiplyScalar(0.5), n.bloom, 0.55, 1.6));
   c.addPass(new OutputPass());
   if (n.malerei) mitTiefe.push(malereiPass({ ...n.malerei, proben: q.proben }));
   if (n.kanten) mitTiefe.push(kantenPass(n.kanten));
@@ -297,7 +297,7 @@ function neueEffekte(renderer, szene, kamera, n, q) {
 
 export async function neueStile({ renderer, szene, kamera, sonne, fuell, ausblicke = [], raeume = [], handy = false, grundlicht = () => {}, umgefaerbt = () => {}, gezeichnet = szene, neuZeichnen = () => {} }) {
   klein = handy;
-  const daten = await (await fetch(ORT + 'stile.json?v=923e134035')).json();
+  const daten = await (await fetch(ORT + 'stile.json?v=114bede304')).json();
   let q = STUFE[handy ? 'niedrig' : 'hoch'];
   const boden = neuerBodenspiegel(renderer, szene, { teiler: q.boden });
   const spiegel = new Map();                                                  // Umgebung je Raum
@@ -411,7 +411,7 @@ export async function neueStile({ renderer, szene, kamera, sonne, fuell, ausblic
         nimmLuft();
         renderer.toneMapping = TONWERT[s.tonwert] ?? THREE.NeutralToneMapping;
         baueEffekte();
-        for (const a of ausblicke) a.userData.weg = !!s.eigenerAusblick;
+        for (const a of ausblicke) { a.userData.weg = !!s.eigenerAusblick; a.visible = !!ort && !a.userData.weg; }   // schon jetzt, sonst leuchtet sie in die Spiegelungen des Raums
         vergiss();
         grundlicht(nacht);
         licht();

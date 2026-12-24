@@ -1,9 +1,9 @@
 // Verbindet Ablauflogik, 3D-Wirkung und Bedienfeld. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 import * as THREE from 'three';
-import { neueLogik, uhr, ORTE, STD, WOCHENTAGE, TAG } from './logik.js?v=4180c620a6';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=4180c620a6';
-import { neuerRauch } from './rauch.js?v=4180c620a6';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung } from './effekte.js?v=4180c620a6';
+import { neueLogik, uhr, ORTE, STD, WOCHENTAGE, TAG } from './logik.js?v=5f934bd6e8';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=5f934bd6e8';
+import { neuerRauch } from './rauch.js?v=5f934bd6e8';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung } from './effekte.js?v=5f934bd6e8';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
