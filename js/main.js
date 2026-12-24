@@ -11,6 +11,7 @@ import { neueLeuchten } from './leuchten.js';
 import { neueDinge } from './dinge.js';
 import { klang } from './klang.js';
 import { neuesAnfassen } from './anfassen.js';
+import { neueBuendel } from './buendeln.js';
 import { neueSimulation } from './sim/simulation.js';
 import { hindernisse, gehe, schiebe, raumBei } from './kollision.js';
 
@@ -412,9 +413,12 @@ function zeigeNachtlichter() {
 // Die zweite entsteht nach dem Laden im Hintergrund, sonst stünde das Bild beim ersten Einschalten sekundenlang.
 // compileAsync hilft hier nicht: Es wartet auf die Fassung, die gerade zu sehen ist.
 async function uebersetzt() {
-  const offen = [...renderer.info.programs];
-  while (offen.some((p) => !p.isReady())) await new Promise((weiter) => { setTimeout(weiter, 30); });
+  const offen = [...renderer.info.programs], alle = renderer.info.programs;
+  while (offen.some((p) => alle.includes(p) && !p.isReady())) await new Promise((weiter) => { setTimeout(weiter, 30); });
 }
+// Die Einzelteile im Bündel werden nicht selbst gezeichnet und brauchen keine eigene Fassung.
+const gezeichnetes = new THREE.Group();
+gezeichnetes.traverse = (tu) => szene.traverse((o) => { if (o.layers.mask !== 2) tu(o); });
 const LICHTER = { hoch: [3, 6], mittel: [2, 5], niedrig: [0, 5] }; // Lampen mit Schatten, Lampen ohne
 const allePunktlichter = () => [...punktlichter, ...leuchten.lichter()];
 const mitSchatten = (l, q) => (nachtlichter.includes(l) ? q !== 'niedrig' : q === 'hoch');
@@ -426,7 +430,7 @@ async function stelleLichterEin(q) {
   const vorher = echte.map((l) => l.visible);
   echte.forEach((l) => { l.visible = false; });
   szene.add(probe);
-  renderer.compile(szene, kamera);
+  renderer.compile(gezeichnetes, kamera, szene);
   szene.remove(probe);
   echte.forEach((l, i) => { l.visible = vorher[i]; });
   await uebersetzt();
@@ -1068,13 +1072,16 @@ function bildschritt(jetzt) {
   zeigeMarken();
   zeigeNamen();
   pruefePunktlichter();
+  buendel.gleicheAb();
+  szene.matrixWorldAutoUpdate = false; // hat gleicheAb schon erledigt
   renderer.render(szene, kamera);
-  dinge.zeichne(renderer, sonne, himmel);
+  szene.matrixWorldAutoUpdate = true;
+  dinge.zeichne(renderer, sonne, himmel, buendel);
 }
 
 // ---------- Simulation und Grafikstufe ----------
 
-let simulation, bewegung, leuchten, dinge, anfassen;
+let simulation, bewegung, leuchten, dinge, anfassen, buendel;
 const holeAnsicht = (id) => { const a = [...ANSICHTEN, ...SZENEN].find((x) => x.id === id); return a.geraet && geraete.has(a.geraet) ? ansichtZu(geraete.get(a.geraet), a) : a; };
 function schalteSim(an) {
   if (zustand.sim === an) return;
@@ -1119,7 +1126,9 @@ baueAuf(await ladeModell());
 bewegung = neueBewegung(szene);
 leuchten = neueLeuchten({ szene, kamera, bewegung, welt, raumVon: (x, y) => raumBei(x, y, daten), raeume: { ...daten.raeume, Balkon: daten.balkon } });
 dinge = neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon: (x, y) => raumBei(x, y, daten) });
-anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge });
+buendel = neueBuendel({ szene, netze, eigene: new Set([...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
+buendel.baue();
+anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel });
 bewegung.melde.zu = (t) => { if (t.dauer > 0.5) klang.spiele(t.tuer ? 'tuer' : 'schrank'); };
 document.querySelectorAll('[data-ton]').forEach((b) => b.addEventListener('click', () => {
   klang.stumm = b.dataset.ton === 'aus';
@@ -1149,4 +1158,4 @@ const einstieg = /^#sim-(\w+)$/.exec(location.hash)?.[1];
 if (einstieg) { schalteSim(true); if (document.querySelector(`[data-sim="${einstieg}"]`)) simulation.starte(einstieg); }
 
 // Nur zum Prüfen in der Konsole.
-window.wohnung = { bewegung, leuchten, dinge, klang, anfassen, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };
+window.wohnung = { bewegung, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };

@@ -19,8 +19,9 @@ export function benenne(t) {
   return `${name} ${auf ? 'schließen' : 'öffnen'}`;
 }
 
-export function neuesAnfassen({ netze, bewegung, leuchten, dinge }) {
+export function neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel }) {
   const strahl = new THREE.Raycaster();
+  strahl.layers.enable(1); // auch, was im Bündel gezeichnet wird
   const zuSehen = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   const zart = (m) => [m].flat().some((x) => x.transparent && /Vorhang|Gardine|zart/i.test(x.name));
   let betont = null;
@@ -52,13 +53,14 @@ export function neuesAnfassen({ netze, bewegung, leuchten, dinge }) {
     // Hebt ein Teil unter dem Zeiger leicht hervor.
     betone(t) {
       if (betont?.t === t) return false;
-      if (betont) for (const [m, alt] of betont.netze) { [m.material].flat().forEach((x, i) => x !== [alt].flat()[i] && x.dispose()); m.material = alt; }
+      if (betont) for (const [m, alt] of betont.netze) { if (buendel.betone(m, false)) continue; [m.material].flat().forEach((x, i) => x !== [alt].flat()[i] && x.dispose()); m.material = alt; }
       const war = !!betont;
       betont = null;
       if (!t || t.lampen) return war;
       const liste = [];
       t.o.traverse((m) => {
         if (!m.isMesh) return;
+        if (buendel.betone(m, true)) { liste.push([m, m.material]); return; }
         const hell = [m.material].flat().map((x) => { if (!x.emissive) return x; const k = x.clone(); k.emissive.lerp(new THREE.Color(0x3fa7a2), 0.6); k.emissiveIntensity = 0.22; return k; });
         liste.push([m, m.material]);
         m.material = Array.isArray(m.material) ? hell : hell[0];

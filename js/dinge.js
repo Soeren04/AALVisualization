@@ -202,7 +202,7 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
       h.rel.setFromAxisAngle(_b.set(0, 1, 0), -gier).multiply(h.q).premultiply(_q.setFromAxisAngle(_b.set(1, 0, 0), flach ? 1.05 : 0.25));
     }
     h.netze = [];
-    o.traverse((m) => { if (m.isMesh && m.layers.mask === 1) { h.netze.push([m, m.receiveShadow]); m.layers.set(HAND); m.receiveShadow = false; } });
+    o.traverse((m) => { if (m.isMesh && m.layers.mask < 4) { h.netze.push([m, m.receiveShadow, m.layers.mask]); m.layers.set(HAND); m.receiveShadow = false; } });
     szene.traverse((l) => { if (l.isLight) l.layers.enable(HAND); });
     schleier.visible = true;
     zeigeText(d);
@@ -220,7 +220,7 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
     const { d, eltern, p0, q0, s0, netze } = hand;
     eltern.attach(d.o);
     d.o.position.copy(p0); d.o.quaternion.copy(q0); d.o.scale.copy(s0);
-    for (const [m, schatten] of netze) { m.layers.set(0); m.receiveShadow = schatten; }
+    for (const [m, schatten, ebene] of netze) { m.layers.mask = ebene; m.receiveShadow = schatten; }
     schleier.visible = false;
     hand = null;
   }
@@ -315,7 +315,7 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
       return was;
     },
     // Zweiter Durchgang nur für das Ding in der Hand, mit eigenem ruhigen Licht von links oben.
-    zeichne(renderer, sonne, himmel) {
+    zeichne(renderer, sonne, himmel, buendel) {
       if (!hand) return;
       const alt = [szene.background, szene.environmentIntensity, sonne.intensity, himmel.intensity];
       _a.copy(sonne.position); _b.copy(sonne.target.position);
@@ -326,10 +326,12 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
       sonne.target.position.copy(hand.d.o.position);
       sonne.position.set(-1.4, 2, 2.6).applyQuaternion(kamera.quaternion).add(hand.d.o.position);
       kamera.layers.set(HAND);
+      buendel.hand(true);
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(szene, kamera);
       renderer.autoClear = true;
+      buendel.hand(false);
       kamera.layers.set(0);
       sonne.position.copy(_a); sonne.target.position.copy(_b); sonne.color.set(farbe); himmel.color.set(f2); himmel.groundColor.set(f3);
       [szene.background, szene.environmentIntensity, sonne.intensity, himmel.intensity] = alt;
