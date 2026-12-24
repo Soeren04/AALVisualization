@@ -39,7 +39,7 @@ export function neueSimulation(api) {
   const rauchkoerper = neuerRauchkoerper(daten, 8);
   const feuerlicht = new THREE.PointLight(0xffa95e, 0, 7, 1.7);
   feuerlicht.shadow.mapSize.setScalar(512); feuerlicht.shadow.bias = -0.004; feuerlicht.shadow.normalBias = 0.03; feuerlicht.shadow.camera.near = 0.05;
-  feuerlicht.visible = false;
+  api.punktlichter.push(feuerlicht);
   const platte = new THREE.Mesh(new THREE.CircleGeometry(0.1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff4a1c, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
   platte.position.copy(welt(0.17, 1.34, 0.9235));
   szene.add(markierung.gruppe, flammen.gruppe, rauchkoerper.gruppe, feuerlicht, platte);
@@ -422,13 +422,16 @@ export function neueSimulation(api) {
     szene.fog.color.set(zustand.nacht ? 0x1a191b : 0x77736f);
   }
 
+  // Nur das Fach von heute lässt sich leeren, und nur bei offenem Schrank.
+  const heutigesFach = () => faecher[(l.s.wochentag + Math.floor(l.s.zeit / TAG)) % 7];
+  const gesperrt = (t) => !!l && faecher.includes(t.name) && !(t.name === heutigesFach() && l.s.fach === 'voll' && l.s.schrankOffen);
   // Türen und Schränke, die in den Abläufen etwas bedeuten, laufen über die Logik. Ergebnis: schon erledigt?
   function griff(t) {
     if (!l) return false;
-    const fach = faecher.indexOf(t.name);
+    if (gesperrt(t)) return true;
     if (t.tuer === 'Wohnungstuer') { tu((x) => (x.s.tuerOffen ? x.tuerZu() : x.tuerAuf())); return true; }
     if (schranktuer.includes(t.name)) { tu((x) => (x.s.schrankOffen ? x.schrankZu() : x.schrankAuf())); return true; }
-    if (fach >= 0) { if (fach === (l.s.wochentag + Math.floor(l.s.zeit / TAG)) % 7 && l.s.fach === 'voll') tu((x) => x.nimmTabletten()); return true; }
+    if (t.name === heutigesFach()) { tu((x) => x.nimmTabletten()); return true; }
     if (t.tuer in rauch.dicke) {
       const zu = t.soll > 0.5;
       if (zu) rauch.zu.add(t.tuer); else rauch.zu.delete(t.tuer);
@@ -448,9 +451,8 @@ export function neueSimulation(api) {
   }
 
   return {
-    schritt, starte, griff, aktionen,
+    schritt, starte, griff, gesperrt, aktionen,
     an() {
-      feuerlicht.visible = true;
       api.setzeNachtlichter({});
       feld.hidden = false; handys.hidden = false;
       if (!szenario) starte('bad'); else { gleicheAb(); markierung.gruppe.visible = true; }
@@ -460,14 +462,14 @@ export function neueSimulation(api) {
       feld.hidden = true; handys.hidden = true; sprechblase.hidden = true;
       signale.leere();
       for (const g of [markierung.gruppe, flammen.gruppe, rauchkoerper.gruppe]) g.visible = false;
-      feuerlicht.visible = false; feuerlicht.intensity = 0; platte.material.opacity = 0; szene.fog.density = 0;
+      feuerlicht.intensity = 0; platte.material.opacity = 0; szene.fog.density = 0;
       api.leuchte('GERAET_X8_Kochfeld_Sensortasten', null); api.leuchte('GERAET_X9_Backofen_Sensortasten', null);
       bewegung.zurueck(true);
       tabletten.forEach((t) => { if (t) t.visible = true; });
       api.setzeNachtlichter(null);
       api.schattenNeu();
     },
-    qualitaet(q) { rauchkoerper.baue({ hoch: 28, mittel: 16, niedrig: 8 }[q]); feuerlicht.castShadow = q === 'hoch'; api.zeichne(); },
+    qualitaet(q) { rauchkoerper.baue({ hoch: 28, mittel: 16, niedrig: 8 }[q]); api.zeichne(); },
     get logik() { return l; }, get rauch() { return rauch; }, springe,
     pause(an) { laeuft = !an; }, tempo(t) { tempo = t; },
   };

@@ -1,15 +1,35 @@
-// Lampen und Schalter. Wenige feste Lichtquellen wandern zu den eingeschalteten Lampen,
-// die der Kamera am nächsten sind. So bleibt die Zahl der Lichter für die Grafikkarte immer gleich.
+// Lampen und Schalter. Eine feste Zahl von Lichtquellen wandert zu den eingeschalteten Lampen, damit die
+// Grafikkarte immer gleich viel rechnet: die nächsten Lampen mit Schatten, die übrigen nur in ihrem Raum.
 import * as THREE from 'three';
 
 const LAMPE = /Deckenleuchte|Pendelleuchte|Stehlampe|Tischlampe|Nachttischlampe|Leselampe|Schreibtischlampe/;
 const GLUEHT = /^MAT_Licht_|Lampenschirm|MAT_Orientierungslicht/;
 const kurz = (s) => s.replace(/^Lampe\s+/, '').toLowerCase();
 
-export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon }) {
-  const lampen = [], vonObjekt = new Map(), lichter = []; // vonObjekt: Lampe, leuchtendes Teil oder Schalter -> [Lampen]
+// Ohne Schatten schiene ein Licht durch die Wände. Deshalb trägt sein decay zusätzlich die Raumnummer
+// (Zehner), und der Shader lässt außerhalb dieses Raums nichts übrig.
+function begrenzeAufRaeume(kaesten) {
+  const vorher = 'light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );';
+  const teil = THREE.ShaderChunk.lights_pars_begin;
+  if (!teil.includes(vorher)) return false;
+  const liste = kaesten.map(([x0, y0, x1, y1]) => `vec4( ${[x0 - 0.06, y0 - 0.06, x1 + 0.06, y1 + 0.06].map((z) => z.toFixed(3)).join(', ')} )`);
+  THREE.ShaderChunk.lights_pars_begin = teil.replace(vorher, `
+    int raum = int( pointLight.decay * 0.1 );
+    light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay - 10.0 * float( raum ) );
+    if ( raum > 0 ) {
+      const vec4 raeume[ ${liste.length} ] = vec4[ ${liste.length} ]( ${liste.join(', ')} );
+      vec3 ort = transpose( mat3( viewMatrix ) ) * ( geometryPosition - viewMatrix[ 3 ].xyz );
+      vec4 k = raeume[ raum - 1 ];
+      if ( ort.x < k.x || - ort.z < k.y || ort.x > k.z || - ort.z > k.w ) light.color = vec3( 0.0 );
+    }`);
+  return true;
+}
+
+export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon, raeume }) {
+  const lampen = [], vonObjekt = new Map(); // vonObjekt: Lampe, leuchtendes Teil oder Schalter -> [Lampen]
+  const mit = [], ohne = [];                // Lichtquellen mit und ohne Schatten
+  const nummern = Object.keys(raeume), begrenzt = begrenzeAufRaeume(Object.values(raeume));
   const gruppe = new THREE.Group();
-  gruppe.visible = false;
   let faktor = 1, neu = true;
 
   szene.traverse((o) => {
@@ -31,6 +51,7 @@ export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon }) {
         return k;
       });
       m.material = Array.isArray(m.material) ? eigene : eigene[0];
+      m.castShadow = false; // ein Schirm aus Stoff lässt das Licht durch
       box.expandByObject(m);
       stuecke.push(m);
     });
@@ -61,6 +82,14 @@ export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon }) {
     return t;
   });
 
+  function setze(p, l) {
+    p.userData.lampe = l;
+    if (!l) return;
+    p.position.copy(l.ort);
+    p.color.copy(l.farbe);
+    if (!p.castShadow) p.decay = 1.5 + 10 * (nummern.indexOf(l.raum) + 1);
+  }
+
   function schalte(liste, an = !liste.some((l) => l.an)) {
     for (const l of liste) l.an = an;
     for (const [t, von] of wippen) bewegung.stelle(t.name, von.some((l) => l.an) ? 1 : 0);
@@ -69,18 +98,20 @@ export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon }) {
 
   return {
     lampen, vonObjekt, schalte, gruppe,
+    lichter: () => [...mit, ...ohne],
     aus() { if (lampen.some((l) => l.an)) schalte(lampen, false); },
     // f: Tag schwächer, Nacht voll
     tageszeit(f) { faktor = f; neu = true; },
-    baue(anzahl, schatten) {
-      for (const p of lichter.splice(0)) { p.shadow.map?.dispose(); gruppe.remove(p); }
-      for (let i = 0; i < anzahl; i++) {
+    baue(schatten, einfach) {
+      for (const p of [...mit.splice(0), ...ohne.splice(0)]) { p.shadow.map?.dispose(); gruppe.remove(p); }
+      for (let i = 0; i < schatten + (begrenzt ? einfach : 0); i++) {
         const p = new THREE.PointLight(0xffd9a4, 0, 9, 1.5);
-        p.castShadow = schatten;
+        p.visible = false;
+        p.castShadow = i < schatten;
         p.shadow.mapSize.setScalar(512);
         Object.assign(p.shadow, { bias: -0.004, normalBias: 0.03 });
         p.shadow.camera.near = 0.12;
-        lichter.push(p);
+        (p.castShadow ? mit : ohne).push(p);
         gruppe.add(p);
       }
       neu = true;
@@ -97,22 +128,24 @@ export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon }) {
         was = 1;
       }
       const an = lampen.filter((l) => l.glut > 0);
-      if (!neu && an.length <= lichter.length) return was;
+      if (!neu && an.length <= mit.length) return was;
       neu = false;
-      gruppe.visible = an.length > 0;
-      an.sort((a, b) => a.ort.distanceToSquared(kamera.position) - b.ort.distanceToSquared(kamera.position));
-      // Wer schon ein Licht hat, behält es, sonst springen die Schatten.
-      const dran = an.slice(0, lichter.length), frei = lichter.filter((p) => !dran.includes(p.userData.lampe));
-      for (const l of dran) {
-        if (lichter.some((p) => p.userData.lampe === l)) continue;
-        const p = frei.shift();
-        p.userData.lampe = l;
-        p.position.copy(l.ort);
-        p.color.copy(l.farbe);
+      // Wer schon ein Licht mit Schatten hat, behält es möglichst, sonst springt das Bild beim Drehen.
+      for (const l of an) l.weit = l.ort.distanceTo(kamera.position) * (mit.some((p) => p.userData.lampe === l) ? 0.75 : 1);
+      an.sort((a, b) => a.weit - b.weit);
+      const nah = an.slice(0, mit.length), frei = mit.filter((p) => !nah.includes(p.userData.lampe));
+      for (const l of nah) {
+        if (mit.some((p) => p.userData.lampe === l)) continue;
+        setze(frei.shift(), l);
         was = 2;
       }
-      for (const p of lichter) {
-        const l = p.userData.lampe, k = l && dran.includes(l) ? l.glut * l.kraft * 6 * faktor : 0;
+      // Der Rest: erst eine Lampe je Raum, dann die zweiten.
+      const zahl = {}, rest = an.slice(mit.length);
+      for (const l of rest) l.rang = zahl[l.raum] = (zahl[l.raum] ?? 0) + 1;
+      rest.sort((a, b) => a.rang - b.rang);
+      ohne.forEach((p, i) => { if (p.userData.lampe !== (rest[i] ?? null)) { setze(p, rest[i] ?? null); was = Math.max(was, 1); } });
+      for (const p of [...mit, ...ohne]) {
+        const l = p.userData.lampe, k = l && an.includes(l) && (p.castShadow || !nah.includes(l)) ? l.glut * l.kraft * 6 * faktor : 0;
         if (p.intensity !== k) { p.intensity = k; was = Math.max(was, 1); }
         if (!k) p.userData.lampe = null;
       }

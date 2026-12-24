@@ -101,6 +101,7 @@ const teile = [];       // Wände, Fenster, Türen, Stürze: { art, name, huelle
 const decken = [];
 const geraete = new Map(); // Name -> { info, raum, box, mitte, objekt, materialien, marke }
 const nachtlichter = [];
+const punktlichter = []; // Orientierungslichter und Feuer, die Lampen verwaltet leuchten.js
 const netze = [];       // alle Netze der Wohnung, für den Klick
 const geraeteGruppe = new THREE.Group();
 const marken = new THREE.Group();
@@ -232,14 +233,13 @@ function baueNachtlichter() {
     if (!g) continue;
     const l = new THREE.PointLight(0xffb870, 2, 6, 1.6);
     l.position.copy(g.mitte).add(welt(dx * 0.16, dy * 0.16, 0.02));
-    l.castShadow = true;
     l.shadow.mapSize.setScalar(amHandy.matches ? 256 : 512);
     l.shadow.camera.near = 0.03;
     l.shadow.bias = -0.004;
     l.shadow.normalBias = 0.02;
-    l.visible = false;
     l.userData.raum = raum;
     nachtlichter.push(l);
+    punktlichter.push(l);
     szene.add(l);
   }
 }
@@ -396,10 +396,51 @@ function setzeLicht(nacht, automatisch = false) {
 // Außerhalb der Simulation leuchten nachts alle drei, in der Simulation entscheidet die Ablauflogik.
 const nachtlichtAn = (raum) => (zustand.nachtlichter ? !!zustand.nachtlichter[raum] : zustand.nacht);
 function zeigeNachtlichter() {
-  for (const l of nachtlichter) {
-    l.visible = zustand.sim || nachtlichtAn(l.userData.raum);
-    l.intensity = nachtlichtAn(l.userData.raum) ? 2 : 0;
+  for (const l of nachtlichter) l.intensity = nachtlichtAn(l.userData.raum) ? 2 : 0;
+  zeichne();
+}
+
+// Punktlichter: Die Grafikkarte kennt nur zwei Fassungen der Wohnung, ohne und mit allen Punktlichtern.
+// Die zweite entsteht nach dem Laden im Hintergrund, sonst stünde das Bild beim ersten Einschalten sekundenlang.
+// compileAsync hilft hier nicht: Es wartet auf die Fassung, die gerade zu sehen ist.
+async function uebersetzt() {
+  const offen = [...renderer.info.programs];
+  while (offen.some((p) => !p.isReady())) await new Promise((weiter) => { setTimeout(weiter, 30); });
+}
+const LICHTER = { hoch: [3, 6], mittel: [2, 5], niedrig: [0, 5] }; // Lampen mit Schatten, Lampen ohne
+const allePunktlichter = () => [...punktlichter, ...leuchten.lichter()];
+const mitSchatten = (l, q) => (nachtlichter.includes(l) ? q !== 'niedrig' : q === 'hoch');
+let lichtstufe = null, lichtauftrag = 0, aufwaermen = false;
+async function stelleLichterEin(q) {
+  const nr = ++lichtauftrag, probe = new THREE.Group(), echte = allePunktlichter();
+  const wieLampen = LICHTER[q].flatMap((n, i) => Array(n).fill(i === 0)), wieFeste = punktlichter.map((l) => mitSchatten(l, q));
+  for (const schatten of [...wieLampen, ...wieFeste]) probe.add(Object.assign(new THREE.PointLight(), { castShadow: schatten }));
+  const vorher = echte.map((l) => l.visible);
+  echte.forEach((l) => { l.visible = false; });
+  szene.add(probe);
+  renderer.compile(szene, kamera);
+  szene.remove(probe);
+  echte.forEach((l, i) => { l.visible = vorher[i]; });
+  await uebersetzt();
+  if (nr !== lichtauftrag) return;
+  lichtstufe = q;
+  leuchten.baue(...LICHTER[q]);
+  punktlichter.forEach((l) => { l.castShadow = mitSchatten(l, q); });
+  aufwaermen = true;
+  zeichne();
+}
+// Vor jedem Bild: Punktlichter nur, wenn eins brennt, und Schatten nur für die, die brennen.
+function pruefePunktlichter() {
+  const alle = allePunktlichter(), an = !!lichtstufe && (aufwaermen || alle.some((l) => l.intensity > 0));
+  for (const l of alle) {
+    l.visible = an;
+    if (!an || !l.castShadow) continue;
+    const brennt = l.intensity > 0;
+    if (brennt !== !!l.userData.brannte || !l.shadow.map) renderer.shadowMap.needsUpdate = true;
+    l.userData.brannte = brennt;
+    l.shadow.autoUpdate = brennt || !l.shadow.map;
   }
+  aufwaermen = false;
 }
 
 function faerbeGeraete() {
@@ -796,7 +837,8 @@ function schwebe(jetzt) {
   if (!schwebt || jetzt - schwebeZeit < 45) return;
   const e = schwebt, tipp = $('#tipp');
   schwebt = null; schwebeZeit = jetzt;
-  const t = finger.size || zustand.fahrt || e.type === 'pointerleave' ? null : treffer(e);
+  let t = finger.size || zustand.fahrt || e.type === 'pointerleave' ? null : treffer(e);
+  if (t?.teil && zustand.sim && simulation.gesperrt(t.teil)) t = null;
   bild.classList.toggle('ziel', !!t);
   if (anfassen.betone(t?.teil ?? null)) zeichne();
   const text = t?.teil ? anfassen.text(t.teil) : t?.geraet ? geraete.get(t.geraet).info.name : '';
@@ -988,6 +1030,7 @@ function bildschritt(jetzt) {
   neuZeichnen = false;
   zeigeMarken();
   zeigeNamen();
+  pruefePunktlichter();
   renderer.render(szene, kamera);
 }
 
@@ -1016,8 +1059,7 @@ function setzeQualitaet(q) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, { hoch: 2, mittel: 1.25, niedrig: 1 }[q]));
   sonne.shadow.mapSize.setScalar({ hoch: 2048, mittel: 2048, niedrig: 1024 }[q]);
   sonne.shadow.map?.dispose(); sonne.shadow.map = null;
-  nachtlichter.forEach((l) => { l.castShadow = q !== 'niedrig'; });
-  leuchten.baue({ hoch: 4, mittel: 3, niedrig: 2 }[q], q === 'hoch');
+  stelleLichterEin(q);
   simulation.qualitaet(q);
   groesse();
   schattenNeu();
@@ -1036,11 +1078,11 @@ function messe(dt) {
 
 baueAuf(await ladeModell());
 bewegung = neueBewegung(szene);
-leuchten = neueLeuchten({ szene, kamera, bewegung, welt, raumVon: (x, y) => raumBei(x, y, daten) });
+leuchten = neueLeuchten({ szene, kamera, bewegung, welt, raumVon: (x, y) => raumBei(x, y, daten), raeume: { ...daten.raeume, Balkon: daten.balkon } });
 anfassen = neuesAnfassen({ netze, bewegung, leuchten });
 szene.add(leuchten.gruppe);
 simulation = neueSimulation({
-  szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, bewegung, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
+  szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, punktlichter, bewegung, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
   setzeNachtlichter(n) { zustand.nachtlichter = n; zeigeNachtlichter(); faerbeGeraete(); },
   leuchte(name, farbe) { if (zustand.leuchten[name] === farbe) return; zustand.leuchten[name] = farbe; faerbeGeraete(); },
   karteNeu,
