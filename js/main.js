@@ -2,20 +2,20 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js';
-import { GERAETE } from './geraete.js';
-import { ANSICHTEN, SZENEN, PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js';
-import { standflaechen, nachWand } from './zerlegen.js';
-import { neueBewegung } from './bewegung.js';
-import { neueLeuchten } from './leuchten.js';
-import { neueDinge } from './dinge.js';
-import { klang } from './klang.js';
-import { neuesAnfassen } from './anfassen.js';
-import { neueBuendel } from './buendeln.js';
-import { neueSimulation } from './sim/simulation.js';
-import { neuesWasser } from './wasser/wasser.js';
-import { vorbereite, neueStile } from '../stile/daten/stil.js';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js';
+import { platzhalter } from './platzhalter.js?v=44f3bcdf6c';
+import { GERAETE } from './geraete.js?v=44f3bcdf6c';
+import { ANSICHTEN, SZENEN, PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=44f3bcdf6c';
+import { standflaechen, nachWand } from './zerlegen.js?v=44f3bcdf6c';
+import { neueBewegung } from './bewegung.js?v=44f3bcdf6c';
+import { neueLeuchten } from './leuchten.js?v=44f3bcdf6c';
+import { neueDinge } from './dinge.js?v=44f3bcdf6c';
+import { klang } from './klang.js?v=44f3bcdf6c';
+import { neuesAnfassen } from './anfassen.js?v=44f3bcdf6c';
+import { neueBuendel } from './buendeln.js?v=44f3bcdf6c';
+import { neueSimulation } from './sim/simulation.js?v=44f3bcdf6c';
+import { neuesWasser } from './wasser/wasser.js?v=44f3bcdf6c';
+import { vorbereite, neueStile } from '../stile/daten/stil.js?v=44f3bcdf6c';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=44f3bcdf6c';
 
 const $ = (s) => document.querySelector(s);
 const buehne = $('#buehne'), bild = $('#bild');
@@ -85,13 +85,13 @@ orbit.addEventListener('change', zeichne);
 
 // ---------- Wohnung laden ----------
 
-const daten = await (await fetch('daten/wohnung.json')).json();
+const daten = await (await fetch('daten/wohnung.json?v=c3d64e35e5')).json();
 const sperren = hindernisse(daten);
 
 async function ladeModell() {
   for (let versuch = 1; versuch <= 3; versuch++) {
     try {
-      const gltf = await new GLTFLoader().loadAsync('modell/wohnung.glb', (e) => {
+      const gltf = await new GLTFLoader().loadAsync('modell/wohnung.glb?v=550ffeb893', (e) => {
         if (e.total) $('#laden').textContent = `Wohnung wird geladen, ${Math.min(100, Math.round((e.loaded / e.total) * 100))} %`;
       });
       return gltf.scene;

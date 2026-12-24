@@ -28,11 +28,11 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js';
-import { eckenPass } from './ecken.js';
-import { kantenPass } from './kanten.js';
-import { malereiPass } from './malerei.js';
-import { filmPass } from './film.js';
+import { neuerBodenspiegel } from './boden.js?v=44f3bcdf6c';
+import { eckenPass } from './ecken.js?v=44f3bcdf6c';
+import { kantenPass } from './kanten.js?v=44f3bcdf6c';
+import { malereiPass } from './malerei.js?v=44f3bcdf6c';
+import { filmPass } from './film.js?v=44f3bcdf6c';
 
 const ORT = new URL('./', import.meta.url).href;
 const TONWERT = { AgX: THREE.AgXToneMapping, Neutral: THREE.NeutralToneMapping, ACES: THREE.ACESFilmicToneMapping, Linear: THREE.LinearToneMapping };
@@ -262,7 +262,7 @@ function neueEffekte(renderer, szene, kamera, n, q) {
 
 export async function neueStile({ renderer, szene, kamera, sonne, fuell, ausblicke = [], raeume = [], handy = false, grundlicht = () => {}, umgefaerbt = () => {}, gezeichnet = szene, neuZeichnen = () => {} }) {
   klein = handy;
-  const daten = await (await fetch(ORT + 'stile.json')).json();
+  const daten = await (await fetch(ORT + 'stile.json?v=8bcf7ec4a5')).json();
   let q = STUFE[handy ? 'niedrig' : 'hoch'];
   const boden = neuerBodenspiegel(renderer, szene, { teiler: q.boden });
   const spiegel = new Map();                                                  // Umgebung je Raum
