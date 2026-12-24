@@ -21,7 +21,7 @@ export const ORTE = {
 export const SENSOREN = {
   bad: 'Radar im Bad', kueche: 'Bewegungsmelder Küche', flur: 'Bewegungsmelder Flur', bettkante: 'Bewegungsmelder an der Bettkante',
   bett: 'Bettsensor', tuer: 'Türkontakt Wohnungstür', schrank: 'Türkontakt am Medikamentenschrank',
-  rauchFlur: 'Rauchmelder Flur', rauchSchlafzimmer: 'Rauchmelder Schlafzimmer', rauchGaestezimmer: 'Rauchmelder Gästezimmer',
+  rauchFlur: 'Rauchmelder Flur', rauchSchlafzimmer: 'Rauchmelder Schlafzimmer', rauchGaestezimmer: 'Rauchmelder Gästezimmer', wasser: 'Wassermelder im Bad',
 };
 const LICHTER = ['schlafzimmer', 'flur', 'bad'];
 const HERDTEIL = { ofen: 'den Backofen' }; // alles andere ist eine Kochplatte
@@ -50,7 +50,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     licht: Object.fromEntries(LICHTER.map((l) => [l, { selbst: false, wuensche: new Set() }])),
     tuerOffen: false, tuerAlarm: null, // { phase: 1|2, zuSeit, ingrid }
     stufe: 3, stufeBis: null, kameraAusBis: null, anfrage: false,
-    rauch: new Set(), rauchAlarm: false, rauchOrte: [], ansageBis: 0,
+    rauch: new Set(), rauchAlarm: false, rauchOrte: [], ansageBis: 0, wasser: false,
     morgenTag: ort !== 'bett' && start % TAG >= ZEITEN.morgen[0] ? Math.floor(start / TAG) : -1, // ist sie schon auf, war die Ansage schon
   };
   const fristen = new Map();
@@ -477,6 +477,26 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
         protokoll('10 Minuten kein Rauch mehr: Der Rauchalarm ist beendet, die Lichter sind wieder wie vorher.', 'gut', { annahme: true });
         if (s.sperreBis !== null && s.sperreBis <= s.zeit) gibHerdFrei('Sperre nach 5 Stunden beendet.');
       });
+      pruefe();
+    },
+
+    // Wassermelder auf dem Boden im Bad
+    wasserAn() {
+      if (s.wasser || !lebt('wasser')) return;
+      s.wasser = true;
+      melde('sensor', { sensor: 'wasser' });
+      protokoll('Der Wassermelder im Bad erkennt Wasser.', 'alarm');
+      if (stufe() === 0) protokoll('Stufe 0: Das System reagiert nicht.', 'warn');
+      else {
+        ansage('Mama, im Bad läuft Wasser über. Bitte dreh den Hahn zu.');
+        meldung('Julia', 'wasser', 'Wasser im Badezimmer erkannt.');
+      }
+      pruefe();
+    },
+    wasserAus() {
+      if (!s.wasser) return;
+      s.wasser = false;
+      protokoll('Der Wassermelder ist wieder trocken.', 'gut');
       pruefe();
     },
 

@@ -1,18 +1,24 @@
 // Die begehbare Wohnung in fünf Stilen. Werte in stile.json, Bilder in texturen/ und himmel/, geladen erst bei der Auswahl.
 //
 //   const modell = vorbereite(gltf.scene);              // gleich nach dem Laden, vor allem anderen
-//   const stile = await neueStile({ renderer, szene, kamera, sonne, fuell, modell, ausblicke, handy, grundlicht, umgefaerbt, neuZeichnen });
-//   await stile.setze(3, { nacht: false });             // 1 bis 5. Während des Wechsels bleibt das alte Bild stehen.
+//   const stile = await neueStile({ renderer, szene, kamera, sonne, fuell, ausblicke, raeume, handy, grundlicht, umgefaerbt, gezeichnet, neuZeichnen });
+//   await stile.setze(3, { nacht: false });             // 1 bis 5. Während des Wechsels bleibt das alte Bild stehen. Wirft, wenn Bilder fehlen.
 //   stile.tageszeit(true);                              // nur Licht und Himmel
 //   stile.raum(new THREE.Vector3(x, 1.5, z));           // Mitte des Raums, in dem die Kamera steht, oder null von außen
-//   stile.lichtNeu();                                   // wenn eine Lampe an- oder ausgeht: Spiegelungen des Raums neu rechnen
+//   stile.lichtNeu();                                   // wenn eine Lampe an- oder ausgeht: Spiegelungen des Raums kurz danach neu rechnen
+//   stile.licht();                                      // wenn die Ansicht selbst Sonne oder Himmel gesetzt hat: die Werte des Stils wieder darüber
+//   stile.stufe('mittel');                              // hoch, mittel, niedrig
 //   stile.groesse(breite, hoehe);                       // in Gerätepixeln
 //   stile.zeichne();                                    // statt renderer.render(szene, kamera)
 //   stile.lampen                                        // Faktor für die Stärke der Lampen in diesem Stil
 //
-//   ausblicke    Objekte der Landschaft hinter den Fenstern
+//   ausblicke    Objekte der Landschaft hinter den Fenstern. Ein Stil mit eigenem Himmel blendet sie aus: userData.weg
+//   raeume       Mitten der Räume, wie sie auch an raum() gehen. Ihre Spiegelungen entstehen dann schon vorab im Leerlauf.
 //   grundlicht   (nacht) => {}: setzt Licht, Himmel und Umgebung der Grundansicht. Stil 1 behält sie, die anderen überschreiben sie danach.
 //   umgefaerbt   () => {}: wird nach jedem Materialwechsel gerufen, zum Beispiel um gebündelte Netze neu zu bauen
+//   gezeichnet   Objekt, dessen traverse nur liefert, was wirklich gezeichnet wird. Vorgabe: die ganze Szene
+//
+// Wer selbst renderer.compile() ruft: stile.fuerZiel(() => renderer.compile(...)), sonst entstehen Fassungen für das falsche Ziel.
 //
 // Die Materialien werden an Ort und Stelle geändert, Verweise auf sie bleiben gültig. Leuchten (emissive) bleibt unberührt,
 // nur die Landschaft wird getönt: Ihre Materialien stehen in stile.ferne.
@@ -20,10 +26,10 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { neuerBodenspiegel } from './boden.js';
+import { eckenPass } from './ecken.js';
 import { kantenPass } from './kanten.js';
 import { malereiPass } from './malerei.js';
 import { filmPass } from './film.js';
@@ -66,11 +72,13 @@ async function hole(datei) {
   }
   return t;
 }
+const platz = (datei, meter) => `${datei} ${meter}`;
 async function kachel(datei, meter, farbe) {
-  const k = `${datei} ${meter}`;
+  const k = platz(datei, meter);
   if (kacheln.has(k)) return kacheln.get(k);
-  if (!quellen.has(datei)) quellen.set(datei, hole(datei));
+  if (!quellen.has(datei)) quellen.set(datei, hole(datei).catch((fehler) => { quellen.delete(datei); throw fehler; }));
   const t = (await quellen.get(datei)).clone();
+  if (kacheln.has(k)) return kacheln.get(k);                                  // zwei Materialien wollten sie zugleich
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1 / meter[0], 1 / meter[1]);
   t.colorSpace = farbe ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -110,7 +118,7 @@ async function ladeBilder(stil, stoffe) {
   await Promise.all(alle);
 }
 
-async function faerbe(m, stil) {
+function faerbe(m, stil) {
   const a = merke(m), e = eintrag(stil, m.name);
   zurueck(m);
   if (!e) return;
@@ -122,10 +130,10 @@ async function faerbe(m, stil) {
   if (a.map && (e.eigen || m.alphaTest || m.transparent)) {
     // eigenes Motiv oder ausgeschnittene Spitze: Das Bild aus dem Modell bleibt
   } else if (b) {
-    m.map = await kachel(b.farbe, b.meter, true);
+    m.map = kacheln.get(platz(b.farbe, b.meter));
     m.color.setRGB(...b.ton);                                                 // linear, hebt das Bild auf die gemessene Farbe
-    if (b.normal && !klein) { m.normalMap = await kachel(b.normal, b.meter, false); m.normalScale?.setScalar(b.kraft ?? 1); }
-    if (b.rau && !klein) { m.roughnessMap = await kachel(b.rau, b.meter, false); m.roughness = b.rau_faktor; }
+    if (b.normal && !klein) { m.normalMap = kacheln.get(platz(b.normal, b.meter)); m.normalScale?.setScalar(b.kraft ?? 1); }
+    if (b.rau && !klein) { m.roughnessMap = kacheln.get(platz(b.rau, b.meter)); m.roughness = b.rau_faktor; }
   } else if (stil.material[rein(m.name)] || stil.nach?.kanten) {
     m.map = null;
     m.color.set(e.farbe);
@@ -160,24 +168,29 @@ function neueFerne(ausblicke) {
 
 // ---------- Himmel, Sonne, Spiegelungen ----------
 
-const himmel = new Map();
+const himmel = new Map(), schluessel = (h) => h.datei ?? h.farbe;
+// Alle Umgebungen gleich groß: Die Größe steckt im Programm der Grafikkarte, sonst müsste es bei jedem Raumwechsel neu übersetzt werden.
+const kante = () => (klein ? 64 : 256);
 async function ladeHimmel(renderer, h) {
-  const k = h.datei ?? h.farbe;
+  const k = schluessel(h);
   if (!himmel.has(k)) {
-    const p = new THREE.PMREMGenerator(renderer);
-    let t = null, u;
+    const s = new THREE.Scene(), seiten = [];
+    let t = null;
     if (h.datei) {
       t = await lader.loadAsync(ORT + h.datei);
       t.mapping = THREE.EquirectangularReflectionMapping;
       t.colorSpace = THREE.SRGBColorSpace;
-      u = p.fromEquirectangular(t).texture;
+      s.background = t;
     } else {
       // Gleichmäßiger Himmel, der aus jeder Richtung etwas anders hell ist. So bekommt jede Wand ihren eigenen Ton.
-      const s = new THREE.Scene(), seiten = [1, 0.74, 1, 0.7, 0.9, 0.82].map((x) => new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: new THREE.Color(h.farbe).multiplyScalar(x) }));
+      seiten.push(...[1, 0.74, 1, 0.7, 0.9, 0.82].map((x) => new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: new THREE.Color(h.farbe).multiplyScalar(x) })));
       s.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), seiten));
-      u = p.fromScene(s, 0.02).texture;
-      s.children[0].geometry.dispose(); seiten.forEach((x) => x.dispose());
     }
+    const p = new THREE.PMREMGenerator(renderer), tw = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;
+    const u = p.fromScene(s, h.datei ? 0 : 0.02, 0.1, 100, { size: kante() }).texture;
+    renderer.toneMapping = tw;
+    s.children[0]?.geometry.dispose(); seiten.forEach((x) => x.dispose());
     p.dispose();
     himmel.set(k, { hintergrund: t ?? new THREE.Color(h.farbe), umgebung: u });
   }
@@ -194,10 +207,10 @@ export function sonnenrichtung(s) {
 
 /** Zeichnet die Szene in ein eigenes Bild mit Tiefe. Die beiden Wechselbilder des EffectComposer würden die Tiefe überschreiben. */
 class SzenenPass extends Pass {
-  constructor(szene, kamera, b, h, handy) {
+  constructor(szene, kamera, b, h, glaettung) {
     super();
     Object.assign(this, { szene, kamera });
-    this.ziel = new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType, samples: handy ? 0 : 4, depthTexture: new THREE.DepthTexture(b, h) });
+    this.ziel = new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType, samples: glaettung, depthTexture: new THREE.DepthTexture(b, h) });
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: this.ziel.texture }, opacity: { value: 1 } }, vertexShader: CopyShader.vertexShader, fragmentShader: CopyShader.fragmentShader, depthTest: false, depthWrite: false }));
   }
   setSize(b, h) { this.ziel.setSize(b, h); }
@@ -211,23 +224,24 @@ class SzenenPass extends Pass {
   dispose() { this.ziel.dispose(); this.quad.material.dispose(); this.quad.dispose(); }
 }
 
-function neueEffekte(renderer, szene, kamera, n, handy) {
+// glaettung: Abtastungen je Bildpunkt, ecken: Aufwand für den Eckenschatten, proben: für den Malfilter, boden: Teiler für das Spiegelbild
+const STUFE = {
+  hoch: { glaettung: 4, ecken: { teiler: 2, richtungen: 3, schritte: 4 }, proben: 42, schein: true, boden: 2 },
+  mittel: { glaettung: 4, ecken: { teiler: 2, richtungen: 2, schritte: 4 }, proben: 30, schein: true, boden: 3 },
+  niedrig: { glaettung: 0, ecken: { teiler: 3, richtungen: 2, schritte: 3 }, proben: 24, schein: false, boden: 4 },
+};
+
+function neueEffekte(renderer, szene, kamera, n, q) {
   const g = renderer.getDrawingBufferSize(new THREE.Vector2());
   const c = new EffectComposer(renderer, new THREE.WebGLRenderTarget(g.x, g.y, { type: THREE.HalfFloatType, depthBuffer: false }));
   c.setPixelRatio(1);
-  const bild = new SzenenPass(szene, kamera, g.x, g.y, handy), tiefe = bild.ziel.depthTexture, mitTiefe = [];
+  const bild = new SzenenPass(szene, kamera, g.x, g.y, q.glaettung), tiefe = bild.ziel.depthTexture, mitTiefe = [];
   c.addPass(bild);
-  if (n.ao && !handy) {
-    const p = new GTAOPass(szene, kamera, g.x, g.y);
-    p.setGBuffer(tiefe);
-    p.updateGtaoMaterial({ radius: 0.4, distanceExponent: 1.5, thickness: 1, scale: 1.15, samples: 16, distanceFallOff: 1 });
-    p.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
-    p.blendIntensity = n.ao;
-    c.addPass(p);
-  }
-  if (n.bloom && !handy) c.addPass(new UnrealBloomPass(g.clone().multiplyScalar(0.5), n.bloom, 0.6, 0.92));
+  const ecken = n.ecken ? eckenPass(n.ecken, q.ecken) : null;
+  if (ecken) { ecken.tiefe = tiefe; c.addPass(ecken); }
+  if (n.bloom && q.schein) c.addPass(new UnrealBloomPass(g.clone().multiplyScalar(0.5), n.bloom, 0.6, 0.92));
   c.addPass(new OutputPass());
-  if (n.malerei) mitTiefe.push(malereiPass(handy ? { ...n.malerei, proben: 24 } : n.malerei));
+  if (n.malerei) mitTiefe.push(malereiPass({ ...n.malerei, proben: q.proben }));
   if (n.kanten) mitTiefe.push(kantenPass(n.kanten));
   for (const p of mitTiefe) { p.uniforms.tDepth.value = tiefe; c.addPass(p); }
   const film = n.film || n.vignette || n.korn ? filmPass({ ...n.film, vignette: n.vignette, korn: n.korn }) : null;
@@ -236,6 +250,7 @@ function neueEffekte(renderer, szene, kamera, n, handy) {
     composer: c, ziel: bild.ziel,
     groesse(b, h) { c.setSize(b, h); for (const p of mitTiefe) p.stelle(kamera, b, h); film?.stelle(b, h); },
     zeichne() {
+      ecken?.stelle(kamera);
       for (const p of mitTiefe) if (p.blick !== kamera.projectionMatrix.elements[5]) { p.blick = kamera.projectionMatrix.elements[5]; p.stelle(kamera, c._width, c._height); }
       c.render();
     },
@@ -245,36 +260,53 @@ function neueEffekte(renderer, szene, kamera, n, handy) {
 
 // ---------- alles zusammen ----------
 
-export async function neueStile({ renderer, szene, kamera, sonne, fuell, modell, ausblicke = [], handy = false, grundlicht = () => {}, umgefaerbt = () => {}, neuZeichnen = () => {} }) {
+export async function neueStile({ renderer, szene, kamera, sonne, fuell, ausblicke = [], raeume = [], handy = false, grundlicht = () => {}, umgefaerbt = () => {}, gezeichnet = szene, neuZeichnen = () => {} }) {
   klein = handy;
   const daten = await (await fetch(ORT + 'stile.json')).json();
-  const boden = neuerBodenspiegel(renderer, szene, { teiler: handy ? 4 : 2 });
+  let q = STUFE[handy ? 'niedrig' : 'hoch'];
+  const boden = neuerBodenspiegel(renderer, szene, { teiler: q.boden });
   const spiegel = new Map();                                                  // Umgebung je Raum
   const ferne = neueFerne(ausblicke);
-  let nr = 0, stil = null, nacht = false, ort = null, effekte = null, b = 0, h = 0, luft = null, lauf = 0, wechselt = false;
+  let nr = 0, stil = null, nacht = false, ort = null, effekte = null, b = 0, h = 0, luft = null, lauf = 0, offen = 0, faellig = 0, vorrat = 0;
   // Türen, Wände und Geräte hängt die Ansicht in eigene Gruppen um, deshalb die ganze Szene absuchen
   const stoffe = () => { const s = new Set(); szene.traverse((o) => { if (o.isMesh && !o.isBatchedMesh) for (const m of [o.material].flat()) if (m.isMeshStandardMaterial && !ferne.stoffe.has(m)) s.add(m); }); return s; };
   for (const m of stoffe()) if (BODEN.test(m.name)) boden.erweitere(m);
 
-  function umgebung() {
-    if (!stil || nr === 1) return;
-    const l = stil[nacht ? 'nacht' : 'tag'];
-    if (!ort || !l.raum) { szene.environment = luft.umgebung; szene.environmentIntensity = l.himmel.licht; return; }
-    const k = ort.toArray().map((x) => x.toFixed(1)).join();
+  /** Rundumbild aus der Mitte eines Raums, das dort als Umgebungslicht und Spiegelung dient. */
+  function raumbild(p) {
+    const k = p.toArray().map((x) => x.toFixed(1)).join();
     if (!spiegel.has(k)) {
-      const kraft = boden.werte.x, tw = renderer.toneMapping;
+      const kraft = boden.werte.x, vorher = [renderer.toneMapping, szene.environment, szene.environmentIntensity];
       boden.werte.x = 0;
       renderer.toneMapping = THREE.NoToneMapping;
       szene.environment = luft.umgebung;
-      szene.environmentIntensity = Math.min(l.himmel.licht, 0.3);
-      const p = new THREE.PMREMGenerator(renderer);
-      spiegel.set(k, p.fromScene(szene, 0, 0.1, 60, { size: handy ? 64 : 256, position: ort }));
-      p.dispose();
-      renderer.toneMapping = tw;
+      szene.environmentIntensity = Math.min(stil[nacht ? 'nacht' : 'tag'].himmel.licht, 0.3);
+      const g = new THREE.PMREMGenerator(renderer);
+      spiegel.set(k, g.fromScene(szene, 0, 0.1, 160, { size: kante(), position: p }));
+      g.dispose();
+      [renderer.toneMapping, szene.environment, szene.environmentIntensity] = vorher;
       boden.werte.x = kraft;
     }
-    szene.environment = spiegel.get(k).texture;
-    szene.environmentIntensity = l.raum;
+    return spiegel.get(k).texture;
+  }
+
+  function umgebung() {
+    if (!stil || nr === 1) return;
+    const l = stil[nacht ? 'nacht' : 'tag'], drin = ort && l.raum;
+    szene.environment = drin ? raumbild(ort) : luft.umgebung;
+    szene.environmentIntensity = drin ? l.raum : l.himmel.licht;
+  }
+
+  // Die übrigen Räume nach und nach, damit es beim Betreten nicht stockt
+  function fuelleVorrat() {
+    clearTimeout(vorrat);
+    if (nr === 1 || !stil[nacht ? 'nacht' : 'tag'].raum) return;
+    const reihe = [...raeume];
+    const weiter = () => {
+      if (!offen && !document.hidden && reihe.length) raumbild(reihe.shift());
+      if (reihe.length) vorrat = setTimeout(weiter, 250);
+    };
+    vorrat = setTimeout(weiter, 900);
   }
 
   function licht() {
@@ -292,74 +324,93 @@ export async function neueStile({ renderer, szene, kamera, sonne, fuell, modell,
     szene.background = luft.hintergrund;
   }
 
-  /** Alle Fassungen der Materialien übersetzen, ohne das Bild anzuhalten. */
-  async function uebersetze() {
+  function fuerZiel(tu) {
     const vorher = renderer.getRenderTarget();
     renderer.setRenderTarget(effekte ? effekte.ziel : null);
-    const fertig = renderer.compileAsync(szene, kamera);
-    renderer.setRenderTarget(vorher);
-    await fertig;
+    try { return tu(); } finally { renderer.setRenderTarget(vorher); }
   }
 
-  const oeffentlich = {
+  /** Alle Fassungen der Materialien übersetzen, ohne das Bild anzuhalten. */
+  async function uebersetze() {
+    fuerZiel(() => renderer.compile(gezeichnet, kamera, szene));
+    while (renderer.info.programs.some((p) => !p.isReady())) await new Promise((weiter) => { setTimeout(weiter, 20); });
+  }
+
+  function baueEffekte() {
+    effekte?.weg();
+    const n = stil.nach ?? {}, braucht = Object.keys(n).length;
+    effekte = braucht ? neueEffekte(renderer, szene, kamera, n, q) : null;
+    if (b) effekte?.groesse(b, h);
+    const w = { staerke: 0, unschaerfe: 2, welle: 0.05, grund: 0.04, ...stil.boden };
+    boden.werte.set(q === STUFE.niedrig && !w.immer ? 0 : w.staerke, w.unschaerfe, w.welle, w.grund);
+    boden.teiler = q.boden;
+    if (b) boden.groesse(b, h);
+  }
+
+  function vergiss() { for (const x of spiegel.values()) x.dispose(); spiegel.clear(); faellig = 0; }
+  const nimmLuft = () => { luft = himmel.get(schluessel(stil[nacht ? 'nacht' : 'tag'].himmel)); };
+
+  return {
     daten, boden, ferne: ferne.stoffe,
-    get wechselt() { return wechselt; },
+    get wechselt() { return offen > 0; },
     get effekte() { return effekte; },
     get nr() { return nr; },
     get lampen() { return stil?.[nacht ? 'nacht' : 'tag'].lampen ?? 1; },
     /** Ergebnis false: Inzwischen wurde ein anderer Stil gewählt, dieser Aufruf hat nichts mehr geändert. */
-    async setze(neu, { nacht: n = nacht } = {}) {
-      const s = daten[neu], ich = ++lauf, alle = stoffe();
-      const [, t] = await Promise.all([ladeBilder(s, alle), ladeHimmel(renderer, s[n ? 'nacht' : 'tag'].himmel)]);
+    async setze(neu, { nacht: n } = {}) {
+      const s = daten[neu], ich = ++lauf;
+      await Promise.all([ladeBilder(s, stoffe()), ladeHimmel(renderer, s.tag.himmel), ladeHimmel(renderer, s.nacht.himmel)]);
       if (ich !== lauf) return false;
-      wechselt = true;
+      offen++;
       try {
-        for (const m of alle) {
+        for (const m of stoffe()) {
           const vorher = fassung(m);
-          if (neu === 1) zurueck(m); else await faerbe(m, s);
+          if (neu === 1) zurueck(m); else faerbe(m, s);
           if (vorher !== fassung(m)) m.needsUpdate = true;
         }
-        nr = neu; stil = s; nacht = n; luft = t;
+        nr = neu; stil = s; nacht = n ?? nacht;
+        nimmLuft();
         renderer.toneMapping = TONWERT[s.tonwert] ?? THREE.NeutralToneMapping;
-        const w = { staerke: 0, unschaerfe: 2, welle: 0.05, grund: 0.04, ...s.boden };
-        boden.werte.set(handy && !w.handy ? 0 : w.staerke, w.unschaerfe, w.welle, w.grund);
-        effekte?.weg();
-        effekte = Object.keys(s.nach ?? {}).length && !(handy && !s.nach.malerei && !s.nach.kanten) ? neueEffekte(renderer, szene, kamera, s.nach, handy) : null;
-        if (b) effekte?.groesse(b, h);
+        baueEffekte();
         for (const a of ausblicke) a.userData.weg = !!s.eigenerAusblick;
-        oeffentlich.lichtNeu();
+        vergiss();
         grundlicht(nacht);
         licht();
+        if (nr !== 1) szene.environment = luft.umgebung;
         umgefaerbt();
-        umgebung();
         await uebersetze();
-      } finally { if (ich === lauf) wechselt = false; }
-      neuZeichnen();
-      return ich === lauf;
+      } finally { offen--; }
+      if (ich !== lauf) return false;
+      licht(); umgebung(); fuelleVorrat(); neuZeichnen();
+      return true;
     },
-    async tageszeit(n) {
+    tageszeit(n) {
+      nacht = n;
       if (!stil) return;
-      const t = await ladeHimmel(renderer, stil[n ? 'nacht' : 'tag'].himmel);
-      nacht = n; luft = t;
-      oeffentlich.lichtNeu();
-      licht(); umgebung(); neuZeichnen();
+      nimmLuft(); vergiss();
+      licht(); umgebung(); fuelleVorrat(); neuZeichnen();
     },
     raum(p) {
       if (p === ort || (p && ort && p.equals(ort))) return;
       ort = p ? p.clone() : null;
-      if (stil) { licht(); umgebung(); }
+      if (stil && !offen) { licht(); umgebung(); }
     },
-    lichtNeu() { for (const x of spiegel.values()) x.dispose(); spiegel.clear(); },
-    licht() { if (stil) { licht(); umgebung(); } },                           // nachdem die Ansicht ihr eigenes Licht gesetzt hat
+    lichtNeu() { if (!stil || nr === 1) return; faellig = performance.now() + 350; setTimeout(neuZeichnen, 380); },
+    stufe(name) {
+      if (q === STUFE[name]) return;
+      q = STUFE[name];
+      if (stil) { baueEffekte(); if (!offen) neuZeichnen(); }
+    },
+    fuerZiel, uebersetze,
+    licht() { if (stil && !offen) { licht(); umgebung(); } },                           // nachdem die Ansicht ihr eigenes Licht gesetzt hat
     umgebung,
     groesse(x, y) { b = x; h = y; boden.groesse(x, y); effekte?.groesse(x, y); },
     zeichne() {
-      if (wechselt) return;                                                   // das letzte Bild bleibt stehen
+      if (offen) return;                                                      // das letzte Bild bleibt stehen
       kamera.updateMatrixWorld();
-      if (nr !== 1 && (szene.environment === null || (ort && !spiegel.size))) umgebung();
+      if (faellig && performance.now() > faellig) { vergiss(); umgebung(); fuelleVorrat(); }
       boden.zeichne(kamera);
       if (effekte) effekte.zeichne(); else renderer.render(szene, kamera);
     },
   };
-  return oeffentlich;
 }

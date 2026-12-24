@@ -53,8 +53,8 @@ export function neuerBodenspiegel(renderer, szene, { hoehe = 0, teiler = 2 } = {
   }
 
   return {
-    erweitere, werte: u.bodenWerte.value,
-    groesse(b, h) { ziel.setSize(Math.max(8, Math.round(b / teiler)), Math.max(8, Math.round(h / teiler))); },
+    erweitere, werte: u.bodenWerte.value, teiler,
+    groesse(b, h) { ziel.setSize(Math.max(8, Math.round(b / this.teiler)), Math.max(8, Math.round(h / this.teiler))); },
     zeichne(kamera) {
       if (!(u.bodenWerte.value.x > 0) || kamera.matrixWorld.elements[13] <= hoehe) return;
       // Kamera an der Bodenebene spiegeln. Ihre Hochachse kippt mit, sonst wäre das Bild seitenverkehrt.

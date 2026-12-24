@@ -10,6 +10,7 @@ const GERAET = {
   bett: 'GERAET_X4_Bettsensor', tuer: 'GERAET_19_Kontakt_Wohnungstuer', schrank: 'GERAET_14_Kontakt_Medikamente', kamera: 'GERAET_13_Kamera_Medikamente',
   taster: 'GERAET_06_Taster_Abbruch', knopf: 'GERAET_X5_Besuchsknopf',
   rauchFlur: 'GERAET_11_Rauch_Flur', rauchSchlafzimmer: 'GERAET_11_Rauch_Schlafzimmer', rauchGaestezimmer: 'GERAET_X10_Rauch_Gaestezimmer',
+  wasser: 'GERAET_12_Wasser_Bad',
 };
 const LAUTSPRECHER = { flur: 'GERAET_20_Lautsprecher_Flur', schlafzimmer: 'GERAET_21_Lautsprecher_Schlafzimmer' };
 // Brandherd: Möbelstück und Höhe
@@ -24,13 +25,14 @@ const FRISTNAME = {
 const LICHT = { schlafzimmer: 'Schlafzimmer', flur: 'Flur', bad: 'Bad' };
 const TEMPO = [['auto', 'Auto', 'Zeitraffer läuft, sobald eine Frist läuft'], [1, '1×', 'Echtzeit'], [10, '10×', '10-fach'], [60, '60×', '1 Minute in 1 Sekunde'], [300, '300×', '5 Minuten in 1 Sekunde']];
 const EILIG = /^(bad|herdAnsage|herdAus|notfall|tuer|ausfall-.+)$/; // Fristen, auf die man beim Zusehen wartet
+const RANDVOLL = { Wanne: 'Wanne läuft über', Waschbecken: 'Waschbecken läuft über', Spuele: 'Spüle ist voll' };
 const ZEICHEN = { an: 'M4 2.5h3v11H4zM9 2.5h3v11H9z', aus: 'M4.5 2l9 6-9 6z' };
 
 const el = (tag, mehr = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), mehr); e.append(...kinder.filter((k) => k !== null && k !== undefined)); return e; };
 const knopf = (text, tun, klasse = '') => { const b = el('button', { type: 'button', textContent: text, className: klasse }); b.addEventListener('click', tun); return b; };
 
 export function neueSimulation(api) {
-  const { szene, kamera, daten, geraete, welt, zustand, bewegung } = api;
+  const { szene, kamera, daten, geraete, welt, zustand, bewegung, wasser } = api;
   const $ = (s) => document.querySelector(s);
   let l = null, szenario = FREI, wahl = null, zusatz = new Set(), rauch = null;
   let laeuft = true, tempo = 'auto', eile = null, sprung = null, bremse = 0, lauf = 0, echt = 0, anzeigeAlt = '', antwortenAlt = '';
@@ -137,6 +139,14 @@ export function neueSimulation(api) {
   // Nach einem wichtigen Ereignis läuft die Zeit kurz langsam, damit man es mitbekommt.
   function halt() { sprung = null; bremse = 2.4; }
 
+  // Was das Wasser meldet. Der Wassermelder steht auf dem Boden neben der Wanne.
+  wasser?.hoere((e) => {
+    if (e.art === 'melder') l.wasserAn();
+    if (e.art === 'trocken') l.wasserAus();
+    if (e.art === 'voll' && e.becken === 'Spuele') { schreibe(l.s.zeit, 'Die Spüle ist voll, ihr Überlauf fängt das Wasser auf.', 'info'); halt(); }
+    if (e.art === 'ueber') { schreibe(l.s.zeit, `${e.becken === 'Wanne' ? 'Die Badewanne' : 'Das Waschbecken'} läuft über.`, 'warn'); halt(); }
+  });
+
   // ---------- Bedienfeld ----------
   const handys = $('#handys'), sprechblase = $('#ansage'), uhrEl = $('#sim-uhr'), tagEl = $('#sim-tag'), fristEl = $('#sim-frist'), pauseK = $('#sim-pause');
   const beispielEl = $('#beispiel'), wahlEl = $('#beispiel .simwahl'), schritteEl = $('#beispiel .schritte'), margareteEl = $('#margarete .schritte'), standEl = $('#sim-stand'), protokollEl = $('#sim-protokoll');
@@ -190,6 +200,9 @@ export function neueSimulation(api) {
   const simApi = {
     brennt: () => !!rauch?.ort && !rauch.geloescht,
     loesche() { rauch.loesche(); schreibe(l.s.zeit, 'Das Feuer ist gelöscht, die Wohnung wird gelüftet.', 'gut'); },
+    hahnAuf: () => !!wasser?.offen, nass: () => !!wasser?.nass && !wasser.schwappt,
+    hahnZu() { wasser.alleZu(); schreibe(l.s.zeit, 'Der Wasserhahn ist zu.', 'info'); },
+    wische() { wasser.wische(); l.wasserAus(); schreibe(l.s.zeit, 'Der Boden ist aufgewischt.', 'gut'); },
   };
 
   function schreibe(zeit, text, klasse, annahme) {
@@ -231,6 +244,7 @@ export function neueSimulation(api) {
       ['Schrankkamera', !l.kameraStrom() ? 'ohne Strom' : s.schrankOffen ? 'nimmt auf' : 'bereit, nimmt nichts auf'],
       ['Orientierungslicht', lichter.length ? lichter.join(', ') : 'aus'],
       ['Wohnungstür', s.tuerOffen ? 'offen' : 'zu'],
+      ['Wassermelder', !l.lebt('wasser') ? 'antwortet nicht' : s.wasser ? 'erkennt Wasser' : 'trocken'],
       ['Rauchmelder', s.rauch.size ? `Alarm: ${[...s.rauch].map((r) => (r === 'Gaestezimmer' ? 'Gästezimmer' : r)).join(', ')}` : 'ruhig'],
     ];
     const text = JSON.stringify(paare);
@@ -258,6 +272,8 @@ export function neueSimulation(api) {
     const s = l.s, n = l.fristen().filter((f) => FRISTNAME[f.name] || f.name.startsWith('ausfall') || f.name === 'notfall').sort((a, b) => a.wann - b.wann)[0];
     const eilig = n && EILIG.test(n.name), r = n ? Math.max(0, Math.ceil(n.wann - s.zeit)) : Infinity;
     if (!eilig && s.herdAn && s.ort === 'kueche') return [alsMargarete() ? 'Der Herd ist an. Gehst du aus der Küche, zählt die Zeit.' : 'Der Herd ist an. Geht Margarete aus der Küche, zählt die Zeit.', false];
+    const w = wasser?.bisVoll();
+    if (w && w.rest < (eilig ? r : Infinity)) { const t = Math.ceil(w.rest); return [`${RANDVOLL[w.becken]} in ${zwei(Math.floor(t / 60))}:${zwei(t % 60)}`, true]; }
     if (r > 6.1 * STD) return null;
     const name = n.name === 'notfall' ? { 1: 'Nachricht an Julia', 2: 'Nachricht an Ingrid M.', 3: 'Hausnotrufzentrale' }[s.notfall.stufe] : n.name.startsWith('ausfall') ? 'Meldung zum Sensor' : FRISTNAME[n.name];
     return [r < STD ? `${name} in ${zwei(Math.floor(r / 60))}:${zwei(r % 60)}` : `${name} um ${uhr(n.wann)} Uhr`, true];
@@ -361,7 +377,7 @@ export function neueSimulation(api) {
     tempo = tempoNeu; laeuft = true; lauf++;
     rauch = neuerRauch(daten);
     feuerOrt = null;
-    bewegung.zurueck();
+    bewegung.zurueck(); wasser?.zurueck();
     zeigeFaecher(true);
   }
   function zeigeAnfang() {
@@ -424,29 +440,32 @@ export function neueSimulation(api) {
   // Springt zügig bis zur nächsten Wirkung, das ist zugleich der Knopf für "niemand reagiert".
   function springe() {
     if (sprung !== null) return;
-    const f = l.naechste();
+    const w = wasser?.bisVoll(), f = Math.min(l.naechste() ?? Infinity, w ? l.s.zeit + w.rest + 30 : Infinity);
     const brennt = simApi.brennt() && !l.s.rauchAlarm;
-    sprung = { bis: brennt ? l.s.zeit + 900 : f ?? l.s.zeit + 600, rest: 1.1 };
+    sprung = { bis: brennt ? l.s.zeit + 900 : f < Infinity ? f : l.s.zeit + 600, rest: 1.1 };
     bremse = 0; laeuft = true;
   }
   // Auto: Echtzeit, und sobald eine Frist läuft, so schnell, dass sie in etwa zehn Sekunden da ist.
   function schnelle() {
     if (tempo !== 'auto') return tempo;
-    const f = l.fristen().filter((x) => EILIG.test(x.name)).sort((a, b) => a.wann - b.wann)[0];
-    if (!f) { eile = null; return 1; }
-    if (eile?.name !== f.name || eile.wann !== f.wann) eile = { ...f, tempo: Math.min(90, Math.max(4, (f.wann - l.s.zeit) / 10)) };
+    const w = wasser?.bisVoll(), liste = l.fristen().filter((x) => EILIG.test(x.name));
+    if (w) liste.push({ name: `wasser-${w.becken}`, wann: l.s.zeit + w.rest });
+    const f = liste.sort((a, b) => a.wann - b.wann)[0];
+    if (!f) { eile = null; return wasser?.laeuftUeber && !l.s.wasser ? 4 : wasser?.schwappt && !wasser.offen ? 8 : 1; }
+    if (eile?.name !== f.name || Math.abs(eile.wann - f.wann) > (f.name.startsWith('wasser') ? 40 : 0)) eile = { ...f, tempo: Math.min(90, Math.max(4, (f.wann - l.s.zeit) / 10)) };
     return eile.tempo;
   }
   const qualmt = () => Object.values(rauch.dicke).some((d) => d > 0.001);
   function laufeZeit(sek) {
     // In Teilschritten, damit Rauch, Handlungen und Fristen in der richtigen Reihenfolge kommen.
     const luft = rauch.glut > 0 || simApi.brennt() || qualmt();
-    const ende = l.s.zeit + sek;
+    const ende = l.s.zeit + sek, nass = wasser?.laeuft();
     while (l.s.zeit < ende - 1e-6) {
       const halte = [...warter.map((w) => w.wann), l.naechste() ?? Infinity].filter((t) => t > l.s.zeit);
-      const bis = Math.min(ende, ...halte, luft ? l.s.zeit + 1 : ende);
+      const bis = Math.min(ende, ...halte, luft || nass ? l.s.zeit + 1 : ende);
       const dt = bis - l.s.zeit;
       l.vor(dt);
+      wasser?.rechne(dt);
       if (luft) rauch.schritt(dt, (raum, an) => (an ? l.rauchAn(raum) : l.rauchAus(raum)));
       const faellig = warter.filter((w) => w.wann <= l.s.zeit + 1e-6);
       if (faellig.length) { warter = warter.filter((w) => !faellig.includes(w)); faellig.forEach((w) => w.ok()); return; }
@@ -488,7 +507,8 @@ export function neueSimulation(api) {
     rauchkoerper.schritt(echt, rauch, feuerOrt, kamera, zustand.nacht ? 0.32 : 1, zustand.innen);
     feuerlicht.intensity = rauch.glut * (zustand.nacht ? 0.75 : 0.55) * (5.5 + 1.6 * Math.sin(echt * 13.1) * Math.sin(echt * 7.7) + 1.1 * Math.sin(echt * 23.7));
     nebel();
-    return signal || pfad.length > 0 || (puls > 0 && markierung.gruppe.visible) || rauch.glut > 0 || qualmt();
+    const fliesst = wasser?.schritt(dt);
+    return fliesst || signal || pfad.length > 0 || (puls > 0 && markierung.gruppe.visible) || rauch.glut > 0 || qualmt();
   }
   let standUhr = 0;
   function nebel() {
@@ -513,6 +533,13 @@ export function neueSimulation(api) {
     if (t.tuer === 'Wohnungstuer') return tat((x) => (x.s.tuerOffen ? x.tuerZu() : x.tuerAuf()));
     if (schranktuer.includes(t.name)) return tat((x) => (x.s.schrankOffen ? x.schrankZu() : x.schrankAuf()));
     if (t.name === heutigesFach()) return tat((x) => x.nimmTabletten());
+    if (wasser?.gehoert(t.name)) {
+      const satz = wasser.klick(t.name);
+      if (satz) schreibe(l.s.zeit, satz, 'info');
+      bremse = Math.max(bremse, 2.5); sprung = null; // erst ist der Strahl zu sehen, dann läuft die Zeit schneller
+      nachTat();
+      return true;
+    }
     if (t.tuer in rauch.dicke) {
       const zu = t.soll > 0.5;
       if (zu) rauch.zu.add(t.tuer); else rauch.zu.delete(t.tuer);

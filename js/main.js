@@ -13,6 +13,7 @@ import { klang } from './klang.js';
 import { neuesAnfassen } from './anfassen.js';
 import { neueBuendel } from './buendeln.js';
 import { neueSimulation } from './sim/simulation.js';
+import { neuesWasser } from './wasser/wasser.js';
 import { hindernisse, gehe, schiebe, raumBei } from './kollision.js';
 
 const $ = (s) => document.querySelector(s);
@@ -1101,7 +1102,7 @@ function bildschritt(jetzt) {
 
 // ---------- Grafikstufe ----------
 
-let simulation, bewegung, leuchten, dinge, anfassen, buendel;
+let simulation, bewegung, leuchten, dinge, anfassen, buendel, wasser;
 const holeAnsicht = (id) => { const a = [...ANSICHTEN, ...SZENEN].find((x) => x.id === id); return a.geraet && geraete.has(a.geraet) ? ansichtZu(geraete.get(a.geraet), a) : a; };
 const STUFEN = ['niedrig', 'mittel', 'hoch'];
 function setzeQualitaet(q) {
@@ -1112,6 +1113,7 @@ function setzeQualitaet(q) {
   sonne.shadow.map?.dispose(); sonne.shadow.map = null;
   stelleLichterEin(q);
   simulation.qualitaet(q);
+  wasser?.qualitaet(q);
   groesse();
   schattenNeu();
 }
@@ -1134,7 +1136,9 @@ dinge = neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon: (x, y) => 
 buendel = neueBuendel({ szene, netze, eigene: new Set([...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
 buendel.baue();
 szene.traverse((o) => { const z = /Kochfeld_Sensortasten_(Zone_\d)$/.exec(o.name)?.[1]; if (z) platten.push([z, new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())]); });
-anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel });
+const wassermelder = geraete.get('GERAET_12_Wasser_Bad')?.mitte;
+wasser = neuesWasser({ szene, kamera, renderer, bewegung, melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null });
+anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser });
 bewegung.melde.zu = (t) => { if (t.dauer > 0.5) klang.spiele(t.tuer ? 'tuer' : 'schrank'); };
 document.querySelectorAll('[data-ton]').forEach((b) => b.addEventListener('click', () => {
   klang.stumm = b.dataset.ton === 'aus';
@@ -1142,7 +1146,7 @@ document.querySelectorAll('[data-ton]').forEach((b) => b.addEventListener('click
 }));
 szene.add(leuchten.gruppe);
 simulation = neueSimulation({
-  szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, punktlichter, bewegung, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
+  szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, punktlichter, bewegung, wasser, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
   setzeNachtlichter(n) {
     if (Object.keys(n).every((r) => !!zustand.nachtlichter[r] === n[r])) return;
     zustand.nachtlichter = n;
@@ -1169,4 +1173,4 @@ const einstieg = /^#sim-(\w+)$/.exec(location.hash)?.[1];
 if (document.querySelector(`[data-sim="${einstieg}"]`)) simulation.starte(einstieg);
 
 // Nur zum Prüfen in der Konsole.
-window.wohnung = { bewegung, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };
+window.wohnung = { bewegung, wasser, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };

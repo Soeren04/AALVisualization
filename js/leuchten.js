@@ -36,7 +36,7 @@ export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon, raeume })
     const u = o.userData;
     const nachName = u.leuchte === undefined && /^(MOEBEL|DETAIL)_/.test(o.name) && LAMPE.test(o.name) && !LAMPE.test(o.parent?.name ?? '');
     if (!u.leuchte && !nachName) return;
-    const l = { o, namen: new Set([kurz(o.name)]), an: false, glut: 0, stoffe: [], decke: /Decken|Pendel/.test(o.name) };
+    const l = { o, namen: new Set([kurz(o.name)]), an: false, glut: 0, stoffe: [], decke: /Decken|Pendel|Haengelampe|Badleuchte/.test(o.name) };
     const box = new THREE.Box3(), stuecke = [];
     o.traverse((m) => {
       if (m.userData.leuchtet_bei) { l.namen.add(kurz(m.userData.leuchtet_bei)); stuecke.push(m); }
@@ -72,7 +72,7 @@ export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon, raeume })
   szene.traverse((o) => {
     const ziel = o.userData.schaltet;
     let liste = ziel ? lampen.filter((l) => l.namen.has(kurz(ziel))) : [];
-    const raum = /^MOEBEL_([A-Za-z]+)_Lichtschalter(_\d+)?$/.exec(o.name)?.[1];
+    const raum = /^MOEBEL_([A-Za-z]+)_Lichtschalter(_\d+)?(_Wippe)?$/.exec(o.name)?.[1];
     if (!liste.length && raum) liste = lampen.filter((l) => l.raum === raum && l.decke);
     if (liste.length) { vonObjekt.set(o, liste); schalter.push([o, liste]); }
   });

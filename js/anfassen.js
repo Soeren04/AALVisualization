@@ -8,7 +8,7 @@ const NAMEN = [
   [/Revision/, 'Revisionsklappe'], [/Gefrier|Eisfach/, 'Gefrierfach'], [/Gemuese/, 'Gemüsefach'], [/Schublade|Schub_|Lade/, 'Schublade'], [/Kuehlschrank/, 'Kühlschrank'],
   [/Kleiderschrank/, 'Kleiderschrank'], [/Spiegelschrank/, 'Spiegelschrank'], [/Schrankwand|Vitrine/, 'Schrankwand'], [/Rollladen/, 'Rollladen'],
   [/Vorhang|Gardine/, 'Vorhang'], [/Karteischub/, 'Karteischublade'], [/Kastentuer/, 'Uhrkasten'], [/Uhrtuer/, 'Uhrglas'], [/Fluegel_(links|rechts)/, 'Spiegelflügel'],
-  [/Deckel/, 'Deckel'], [/Tuer/, 'Schranktür'], [/Klappe/, 'Klappe'],
+  [/Deckel/, 'Deckel'], [/Umsteller/, 'Umsteller'], [/Brausehalter/, 'Brausehalter'], [/Tuer/, 'Schranktür'], [/Klappe/, 'Klappe'],
 ];
 
 export function benenne(t) {
@@ -19,7 +19,7 @@ export function benenne(t) {
   return `${name} ${auf ? 'schließen' : 'öffnen'}`;
 }
 
-export function neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel }) {
+export function neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser }) {
   const strahl = new THREE.Raycaster();
   strahl.layers.enable(1); // auch, was im Bündel gezeichnet wird
   const zuSehen = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -49,7 +49,7 @@ export function neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel }) {
       strahl.far = weit;
       return strahl.intersectObjects(netze, false).find((t) => zuSehen(t.object) && !zart(t.object.material)) ?? null;
     },
-    text: (t) => (t.ding ? dinge.text(t.ding) : t.lampen ? `Licht ${t.lampen.some((l) => l.an) ? 'ausschalten' : 'einschalten'}` : benenne(t)),
+    text: (t) => (t.ding ? dinge.text(t.ding) : t.lampen ? `Licht ${t.lampen.some((l) => l.an) ? 'ausschalten' : 'einschalten'}` : wasser?.text(t.name) ?? benenne(t)),
     // Hebt ein Teil unter dem Zeiger leicht hervor.
     betone(t) {
       if (betont?.t === t) return false;

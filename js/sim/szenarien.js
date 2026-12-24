@@ -17,6 +17,8 @@ const schrankgang = (nehmen) => async (l, warte) => {
 export const FREI = {
   id: 'frei',
   schritte: [
+    S('Dreht den Hahn zu', (l, warte, wahl, api) => api.hahnZu(), (l, api) => api.hahnAuf()),
+    S('Wischt den Boden auf', (l, warte, wahl, api) => api.wische(), (l, api) => api.nass() && !api.hahnAuf()),
     S('Bleibt im Bad reglos', (l) => l.bewegt(false), (l) => l.s.ort === 'bad' && l.s.aktiv),
     S('Bewegt sich wieder', (l) => l.bewegt(true), (l) => !l.s.aktiv && innen(l) && !inBett(l) && (!l.s.notfall || l.s.notfall.stufe === 1)),
     S('Hilfe ist da', (l) => l.notfallErledigt(), (l) => l.s.notfall && (l.s.notfall.wer || l.s.notfall.stufe === 4)),
