@@ -20,6 +20,7 @@ const FRISTNAME = {
   bad: 'Ansage im Bad', herdAnsage: 'Ansage zum Herd', herdAus: 'Herd wird abgeschaltet', sperre: 'Herdsperre endet', laenger: '„Backofen läuft länger“ endet',
   tab10: 'Tabletten prüfen', tab1130: 'Tabletten prüfen', tuer: 'Prüfung der Wohnungstür', stufe: 'zurück auf Stufe 3', rauchEnde: 'Rauchalarm endet',
 };
+const LICHT = { schlafzimmer: 'Schlafzimmer', flur: 'Flur', bad: 'Bad' };
 const TEMPO = [[1, 'Echtzeit'], [10, '10-fach'], [60, '1 min = 1 s'], [300, '5 min = 1 s']];
 
 const el = (tag, mehr = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), mehr); e.append(...kinder.filter((k) => k !== null && k !== undefined)); return e; };
@@ -76,9 +77,20 @@ export function neueSimulation(api) {
     }
     pfad.push(ziel);
   }
+  // Geschlossene Zimmertüren gehen für die Markierung auf und danach wieder zu.
+  const durchgang = daten.tueren.filter(([n]) => n !== 'Wohnungstuer').map(([n, x0, y0, x1, y1]) => ({ name: `TUER_${n.slice(2)}_Blatt`, mitte: welt((x0 + x1) / 2, (y0 + y1) / 2, 0.03), offen: false }));
+  function oeffneFuerMarke(p) {
+    for (const d of durchgang) {
+      const t = bewegung.teile.get(d.name);
+      if (!t) continue;
+      const nah = pfad.length > 0 && p.distanceTo(d.mitte) < 1.1;
+      if (nah && t.soll < 1) { d.offen = true; bewegung.stelle(d.name, 1); } else if (!nah && d.offen) { d.offen = false; bewegung.stelle(d.name, 0); }
+    }
+  }
   function bewegeMarke(dt) {
     let rest = dt * Math.max(3.2, pfad.length * 1.1);
     const p = markierung.gruppe.position;
+    oeffneFuerMarke(p);
     while (pfad.length && rest > 0) {
       const d = p.distanceTo(pfad[0]);
       if (d <= rest) { p.copy(pfad.shift()); rest -= d; } else { p.lerp(pfad[0], rest / d); rest = 0; }
@@ -134,6 +146,7 @@ export function neueSimulation(api) {
   const titelEl = el('h2'), textEl = el('p', { className: 'leise' }), wahlEl = el('div', { className: 'simwahl' }), schritteEl = el('div', { className: 'knoepfe breit' });
   const standEl = el('dl', { id: 'sim-stand' }), stufenEl = el('div', { className: 'wahl', role: 'group', ariaLabel: 'Sicherheitsstufe' }, ...[3, 2, 1, 0].map((n) => { const b = knopf(`Stufe ${n}`, () => tu((x) => x.setzeStufe(n))); b.dataset.stufe = n; return b; }));
   const protokollEl = el('ol', { id: 'sim-protokoll' });
+  const lichtEl = el('div', { className: 'wahl', role: 'group', ariaLabel: 'Orientierungslichter von Hand' }, ...['schlafzimmer', 'flur', 'bad'].map((r) => { const b = knopf(LICHT[r], () => tu((x) => x.lichtschalter(r))); b.dataset.lichtort = r; return b; }));
   const szenenEl = el('div', { className: 'knoepfe', id: 'sim-szenen' }, ...SZENARIEN.map((s) => { const b = knopf(s.name, () => starte(s.id)); b.dataset.sim = s.id; return b; }));
   feld.append(
     el('section', {}, szenenEl),
@@ -141,6 +154,7 @@ export function neueSimulation(api) {
     el('section', { className: 'simuhr' }, el('div', { className: 'uhrzeile' }, uhrEl, tagEl), fristEl, el('div', { className: 'steuer' }, pauseK, weiterK, neuK)),
     el('section', { className: 'simtempo' }, tempoEl),
     el('section', {}, el('h2', { textContent: 'Was tut Margarete?' }), schritteEl),
+    el('section', {}, el('h2', { textContent: 'Orientierungslichter von Hand' }), lichtEl, el('p', { className: 'leise', textContent: 'Schaltet ein Ablauf das Licht, ist es danach wieder wie vorher.' })),
     el('section', {}, el('h2', { textContent: 'Sicherheitsstufe (stellt Julia ein)' }), stufenEl),
     el('section', {}, el('h2', { textContent: 'Stand' }), standEl),
     el('section', {}, el('h2', { textContent: 'Protokoll' }), protokollEl),
@@ -185,7 +199,8 @@ export function neueSimulation(api) {
       schritteEl.dataset.stand = schluessel;
       schritteEl.replaceChildren(...offen.map((x) => knopf(x.name, () => tu(x.tun))));
     }
-    const lichter = ['schlafzimmer', 'flur', 'bad'].filter(l.lichtAn).map((r) => ({ schlafzimmer: 'Schlafzimmer', flur: 'Flur', bad: 'Bad' })[r]);
+    const lichter = Object.keys(LICHT).filter(l.lichtAn).map((r) => LICHT[r]);
+    lichtEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(l.lichtAn(b.dataset.lichtort))));
     const paare = [
       ['Margarete', s.ort === 'draussen' ? 'außerhalb der Wohnung' : `${ORTE[s.ort]}${s.aktiv || s.ort === 'bett' ? '' : ', reglos'}`],
       ['Radar im Bad', !l.lebt('bad') ? 'antwortet nicht' : !s.badBelegt ? 'niemand da' : s.radarVerloren ? 'verliert sie, gilt als belegt' : s.aktiv && s.ort === 'bad' ? 'Bewegung' : 'da, keine Bewegung'],
@@ -199,6 +214,7 @@ export function neueSimulation(api) {
     const text = JSON.stringify(paare);
     const offeneAntworten = nachrichten.map((m) => antworten(m).length).join();
     if (offeneAntworten !== antwortenAlt) { antwortenAlt = offeneAntworten; zeigeHandys(); }
+    api.karteNeu();
     if (text !== anzeigeAlt) { anzeigeAlt = text; standEl.replaceChildren(...paare.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])); }
   }
   function zeigeUhr() {
@@ -406,8 +422,33 @@ export function neueSimulation(api) {
     szene.fog.color.set(zustand.nacht ? 0x1a191b : 0x77736f);
   }
 
+  // Türen und Schränke, die in den Abläufen etwas bedeuten, laufen über die Logik. Ergebnis: schon erledigt?
+  function griff(t) {
+    if (!l) return false;
+    const fach = faecher.indexOf(t.name);
+    if (t.tuer === 'Wohnungstuer') { tu((x) => (x.s.tuerOffen ? x.tuerZu() : x.tuerAuf())); return true; }
+    if (schranktuer.includes(t.name)) { tu((x) => (x.s.schrankOffen ? x.schrankZu() : x.schrankAuf())); return true; }
+    if (fach >= 0) { if (fach === (l.s.wochentag + Math.floor(l.s.zeit / TAG)) % 7 && l.s.fach === 'voll') tu((x) => x.nimmTabletten()); return true; }
+    if (t.tuer in rauch.dicke) {
+      const zu = t.soll > 0.5;
+      if (zu) rauch.zu.add(t.tuer); else rauch.zu.delete(t.tuer);
+      if (rauch.ort) schreibe(l.s.zeit, `Tür ${api.RAUMNAMEN[t.tuer]} ${zu ? 'zu: Der Rauch zieht nur noch durch die Ritzen.' : 'offen: Der Rauch kann in den Flur ziehen.'}`, 'info');
+    }
+    return false;
+  }
+  // Was man am Gerät selbst tun kann, steht als Knopf auf seiner Karte.
+  function aktionen(name) {
+    if (!l) return [];
+    const licht = /Orientierungslicht_(\w+)/.exec(name)?.[1].toLowerCase(), tat = (text, f) => [text, () => tu(f)];
+    if (licht) return [tat(`Von Hand ${l.lichtAn(licht) ? 'ausschalten' : 'einschalten'}`, (x) => x.lichtschalter(licht))];
+    if (name === GERAET.taster) return [tat('Knopf drücken', (x) => x.taster())];
+    if (name === GERAET.knopf) return [tat('Knopf drücken', (x) => x.besuchsknopf())];
+    if (/Kochfeld|Backofen/.test(name)) return [l.s.herdAn ? tat('Ausschalten', (x) => x.herdAus()) : tat('Einschalten', (x) => x.herdEin())];
+    return [];
+  }
+
   return {
-    schritt, starte,
+    schritt, starte, griff, aktionen,
     an() {
       feuerlicht.visible = true;
       api.setzeNachtlichter({});

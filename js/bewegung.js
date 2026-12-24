@@ -1,48 +1,108 @@
-// Bewegliche Teile des Modells: Türen, Klappen, Schubladen.
+// Bewegliche Teile des Modells: Türen, Klappen, Schubladen, Schalter.
 // Achse, Winkel und Zug stehen in userData und meinen die Achsen des Modells: z zeigt nach oben, y nach hinten.
 import * as THREE from 'three';
 
+const TEIL = /^(MOEBEL|DETAIL|GERAET|TUER|FENSTER)_/;
 const ACHSEN = { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] };
-const TEMPO = 1.6; // ganze Wege je Sekunde
 
 export function neueBewegung(wurzel) {
-  const teile = new Map();
+  const teile = new Map(), vonObjekt = new Map();
+  wurzel.updateMatrixWorld(true);
   wurzel.traverse((o) => {
     const u = o.userData, dreht = u.winkel_zu !== undefined && u.winkel_offen !== undefined;
     if (!dreht && !Array.isArray(u.zug)) return;
-    const start = u.zustand === 'offen' ? 1 : 0;
-    let stelle;
+    const start = u.zustand === 'offen' ? 1 : 0, tuer = /^TUER_(.+)_Blatt/.exec(o.name)?.[1] ?? null;
+    let stelle, dauer;
     if (dreht) {
       const achse = new THREE.Vector3(...(ACHSEN[u.achse] ?? ACHSEN.z));
       const winkel = (a) => ((u.winkel_zu + (u.winkel_offen - u.winkel_zu) * a) * Math.PI) / 180;
       const basis = new THREE.Quaternion().setFromAxisAngle(achse, -winkel(start)).multiply(o.quaternion);
       stelle = (a) => o.quaternion.setFromAxisAngle(achse, winkel(a)).multiply(basis);
+      dauer = tuer ? 1.15 : Math.abs(u.winkel_offen - u.winkel_zu) < 20 ? 0.12 : 0.8;
     } else {
       const zug = new THREE.Vector3(u.zug[0], u.zug[2], -u.zug[1]), basis = o.position.clone().addScaledVector(zug, -start);
       stelle = (a) => o.position.copy(basis).addScaledVector(zug, a);
+      dauer = zug.length() < 0.05 ? 0.2 : 0.7;
     }
-    teile.set(o.name, { name: o.name, o, start, ist: start, soll: start, stelle });
+    let oberst = o;
+    while (oberst.parent && TEIL.test(oberst.parent.name)) oberst = oberst.parent;
+    const t = { name: o.name, o, start, ist: start, soll: start, stelle, dreht, tuer, dauer, oberst, davor: [] };
+    teile.set(o.name, t);
+    vonObjekt.set(o, t);
   });
+
+  // Was hinter einer Klappe steckt (Rost, Innenschublade), fährt vor dem Schließen zurück.
+  const kaesten = new Map(), kasten = (t) => kaesten.get(t) ?? kaesten.set(t, new THREE.Box3().setFromObject(t.o)).get(t);
+  for (const p of teile.values()) {
+    if (!p.dreht || p.tuer || p.start) continue;
+    for (const q of teile.values()) {
+      if (q === p || q.oberst !== p.oberst || q.start || q.dauer < 0.5) continue;
+      let kind = false;
+      for (let o = q.o.parent; o; o = o.parent) if (o === p.o) kind = true;
+      if (kind) continue;
+      const a = kasten(p), mitte = kasten(q).getCenter(new THREE.Vector3()), g = a.getSize(new THREE.Vector3());
+      const duenn = g.x < g.z ? 'x' : 'z', breit = duenn === 'x' ? 'z' : 'x';
+      if (mitte.y > a.min.y && mitte.y < a.max.y && mitte[breit] > a.min[breit] && mitte[breit] < a.max[breit]
+        && Math.max(a.min[duenn] - mitte[duenn], mitte[duenn] - a.max[duenn]) < 0.7) p.davor.push(q);
+    }
+  }
+
+  // Grundlinie eines Türblatts, daraus entstehen die Hindernisse beim Laufen.
+  const _m = new THREE.Matrix4(), _b = new THREE.Box3(), _v = new THREE.Vector3();
+  function blatt(t) {
+    if (t.blatt) return t.blatt;
+    const inv = t.o.matrixWorld.clone().invert(), k = new THREE.Box3();
+    t.o.traverse((m) => {
+      if (!m.isMesh) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      k.union(_b.copy(m.geometry.boundingBox).applyMatrix4(_m.multiplyMatrices(inv, m.matrixWorld)));
+    });
+    const x = (k.min.x + k.max.x) / 2, z = (k.min.z + k.max.z) / 2, laengs = k.max.x - k.min.x > k.max.z - k.min.z;
+    return (t.blatt = laengs ? [[k.min.x, z], [k.max.x, z]] : [[x, k.min.z], [x, k.max.z]]);
+  }
+
   const setze = (t) => t.stelle(t.ist * t.ist * (3 - 2 * t.ist));
   return {
-    teile,
+    teile, vonObjekt,
     // anteil: 0 zu, 1 offen
     stelle(name, anteil, sofort = false) {
       const t = teile.get(name);
       if (!t) return;
       t.soll = anteil;
+      if (anteil < t.ist) for (const q of t.davor) q.soll = 0;
       if (sofort) { t.ist = anteil; setze(t); }
     },
+    // Ergebnis: 0 nichts bewegt sich, 1 Kleinteile, 2 der Schatten muss neu
     schritt(dt) {
-      let bewegt = false;
+      let was = 0;
       for (const t of teile.values()) {
         if (t.ist === t.soll) continue;
-        t.ist = t.ist < t.soll ? Math.min(t.soll, t.ist + dt * TEMPO) : Math.max(t.soll, t.ist - dt * TEMPO);
+        was = Math.max(was, 1);
+        if (t.soll < t.ist && t.davor.some((q) => q.ist > 0.03)) continue;
+        const weg = dt / t.dauer;
+        t.ist = t.ist < t.soll ? Math.min(t.soll, t.ist + weg) : Math.max(t.soll, t.ist - weg);
         setze(t);
-        bewegt = true;
+        if (t.tuer || t.ist === t.soll) was = 2;
       }
-      return bewegt;
+      return was;
     },
     zurueck(sofort = false) { for (const t of teile.values()) this.stelle(t.name, t.start, sofort); },
+    // Türblätter als kleine Quadrate [x0, y0, x1, y1]. Wer gerade in einem Blatt steht, kommt frei heraus.
+    sperren({ x, y }) {
+      const liste = [];
+      for (const t of teile.values()) {
+        if (!t.tuer) continue;
+        const [a, b] = blatt(t);
+        t.o.updateWorldMatrix(true, false);
+        const stuecke = [];
+        for (let i = 0; i <= 8; i++) {
+          _v.set(a[0] + ((b[0] - a[0]) * i) / 8, 0, a[1] + ((b[1] - a[1]) * i) / 8).applyMatrix4(t.o.matrixWorld);
+          stuecke.push([_v.x - 0.05, -_v.z - 0.05, _v.x + 0.05, -_v.z + 0.05]);
+        }
+        const drin = stuecke.some(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)) < 0.17);
+        if (!drin) liste.push(...stuecke);
+      }
+      return liste;
+    },
   };
 }

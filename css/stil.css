@@ -57,6 +57,7 @@ h2 { font-size: 14px; margin: 0 0 8px; }
 .wahl { flex: none; display: flex; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; }
 .wahl button { flex: 1 1 auto; border: 0; background: none; padding: 9px 6px; min-height: 40px; font-size: 14px; }
 .wahl button + button { border-left: 1px solid var(--linie); }
+.wahl a { flex: 1 1 auto; display: grid; place-content: center; border-left: 1px solid var(--linie); padding: 9px 6px; min-height: 40px; box-sizing: border-box; font-size: 14px; color: inherit; text-decoration: none; }
 .knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .knoepfe button {
   border: 1px solid var(--linie); border-radius: 12px; background: none;
@@ -64,7 +65,7 @@ h2 { font-size: 14px; margin: 0 0 8px; }
 }
 button[aria-pressed="true"] { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
 @media (hover: hover) {
-  button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--akzent) 12%, transparent); }
+  .wahl a:hover, button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--akzent) 12%, transparent); }
 }
 
 details { margin-top: 12px; }
@@ -89,6 +90,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
 #hinweis { bottom: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); font-size: 14px; transition: opacity .4s; }
 #hinweis.weg { opacity: 0; }
 #hinweis:empty { display: none; }
+#tipp { position: absolute; left: 0; top: 0; margin: 0; pointer-events: none; white-space: nowrap; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 3px 9px; font-size: 13px; z-index: 1; }
 #laden { top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
 #karte {
@@ -99,6 +101,8 @@ summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
 #karte p { margin: 0 0 8px; }
 #karte p:last-child { margin: 0; }
 #karte .ort { color: var(--leise); font-size: 14px; }
+#karte .aktionen { margin: 0 0 10px; }
+#karte .aktionen:empty { display: none; }
 #karte .teile { list-style: none; margin: 0 0 8px; padding: 8px 0 0; border-top: 1px solid var(--linie); display: grid; gap: 6px; font-size: 14px; }
 #karte .teile:empty { display: none; }
 #karte .teile li { display: flex; justify-content: space-between; gap: 14px; }
@@ -200,7 +204,7 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
   .sim #menue { display: none; }
   .sim #simulation { max-height: 35dvh; overflow: hidden auto; scrollbar-width: thin; padding: 0 2px 12px; order: -1; gap: 14px; }
   .sim .reiter { margin-bottom: 6px; }
-  .sim .reiter button, .sim #schnell button { min-height: 38px; padding: 6px; }
+  .sim .reiter button, .sim .reiter a, .sim #schnell button { min-height: 38px; padding: 6px; }
   /* Uhr und Steuerung bleiben beim Scrollen stehen, die Abläufe liegen in einer Leiste zum Wischen. */
   .simuhr { order: -1; position: sticky; top: 0; z-index: 1; background: var(--flaeche); padding-bottom: 8px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; }
   #sim-uhr { font-size: 24px; }

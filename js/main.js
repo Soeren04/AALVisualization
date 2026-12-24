@@ -7,6 +7,8 @@ import { GERAETE } from './geraete.js';
 import { ANSICHTEN, SZENEN, PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js';
 import { standflaechen, nachWand } from './zerlegen.js';
 import { neueBewegung } from './bewegung.js';
+import { neueLeuchten } from './leuchten.js';
+import { neuesAnfassen } from './anfassen.js';
 import { neueSimulation } from './sim/simulation.js';
 import { hindernisse, gehe, schiebe, raumBei } from './kollision.js';
 
@@ -99,6 +101,7 @@ const teile = [];       // Wände, Fenster, Türen, Stürze: { art, name, huelle
 const decken = [];
 const geraete = new Map(); // Name -> { info, raum, box, mitte, objekt, materialien, marke }
 const nachtlichter = [];
+const netze = [];       // alle Netze der Wohnung, für den Klick
 const geraeteGruppe = new THREE.Group();
 const marken = new THREE.Group();
 marken.visible = false;
@@ -107,7 +110,7 @@ szene.add(geraeteGruppe, marken);
 function baueAuf(modell) {
   szene.add(modell);
   modell.updateMatrixWorld(true);
-  const gefunden = [], moebel = [], [B, T] = daten.innenmass;
+  const gefunden = [], moebel = [], imWeg = [], [B, T] = daten.innenmass;
   (function suche(o) {
     const art = /^(WAND|BODEN|TUER|FENSTER|MOEBEL|DETAIL|GERAET|DECKE|STURZ)_/.exec(o.name)?.[1];
     if (art) gefunden.push([art, o]); else o.children.forEach(suche);
@@ -132,8 +135,10 @@ function baueAuf(modell) {
       teile.push({ art, name: o.name, huelle, box, aussen, s: 1, ziel: 1 });
     } else if (art === 'MOEBEL' || art === 'DETAIL') {
       // Hängende Leuchten verschwinden mit der Decke, Wandschmuck mit seiner Wand.
-      if (/Deckenleuchte|Pendelleuchte/.test(o.name)) { decken.push(o); continue; }
+      if (platz(o) === 'decke') { decken.push(o); continue; }
       moebel.push(o);
+      // Kleinteile und alles, was auf Möbeln steht, sperrt den Weg nicht.
+      if (art === 'MOEBEL' || (box.min.y < 0.1 && Math.max(box.max.x - box.min.x, box.max.z - box.min.z) > 0.2)) imWeg.push(o);
     } else if (art === 'GERAET') {
       const name = Object.keys(GERAETE).find((g) => o.name.startsWith(g));
       if (!name) { o.visible = false; continue; }
@@ -151,10 +156,20 @@ function baueAuf(modell) {
     }
   }
   baueNachtlichter();
-  sperren.push(...standflaechen(moebel));
+  sperren.push(...standflaechen(imWeg));
 
   for (const o of moebel) {
-    if (!/Bild|Vorhang|Fensterdeko|Fensterbank|Spiegel|Lichtschalter|Uhr|Oberschraenke|_Heizkoerper/.test(o.name)) continue;
+    if (platz(o) !== 'wand') continue;
+    let ganz = o.userData.art === 'wand';
+    o.traverse((k) => { if (k.userData.drehpunkt || k.userData.zug || k.userData.leuchte || k.userData.wasser) ganz = true; });
+    if (ganz) {
+      const huelle = new THREE.Group();
+      szene.add(huelle);
+      huelle.attach(o);
+      teile.push({ art: 'DEKO', name: o.name, huelle, box: new THREE.Box3().setFromObject(o), ganz, s: 1, ziel: 1 });
+      continue;
+    }
+    // Ältere Sammelobjekte hängen an mehreren Wänden und werden geteilt.
     const stuecke = nachWand(o, (x, y) => raumBei(x, y, daten), daten.raeume);
     o.removeFromParent();
     for (const huelle of stuecke) {
@@ -162,6 +177,7 @@ function baueAuf(modell) {
       teile.push({ art: 'DEKO', name: o.name, huelle, box: new THREE.Box3(), s: 1, ziel: 1 });
     }
   }
+  szene.traverse((m) => { if (m.isMesh && m.parent.parent !== punkte) netze.push(m); });
 
   // Stürze und Fenster versinken mit der Wand daneben, Türen mit ihrem Sturz.
   const waende = teile.filter((t) => t.art === 'WAND'), stuerze = teile.filter((t) => t.art === 'STURZ');
@@ -170,7 +186,7 @@ function baueAuf(modell) {
       // Die Box umfasst nur die benutzten Ecken, die Geometrie teilt sich die Punkte mit den Nachbarstücken.
       const v = new THREE.Vector3();
       t.huelle.updateMatrixWorld(true);
-      for (const m of t.huelle.children) for (const i of m.geometry.index.array) t.box.expandByPoint(v.fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld));
+      if (!t.ganz) for (const m of t.huelle.children) for (const i of m.geometry.index.array) t.box.expandByPoint(v.fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld));
       const nah = t.box.clone().expandByVector(new THREE.Vector3(0.08, 3, 0.08));
       t.halt = waende.filter((w) => w.box.intersectsBox(nah));
       const mitte = t.box.getCenter(v);
@@ -184,6 +200,10 @@ function baueAuf(modell) {
     }
   }
 }
+
+// Woran ein Gegenstand hängt. Neue Teile sagen es selbst, ältere verraten es über den Namen.
+const platz = (o) => o.userData.art ?? (/Deckenleuchte|Pendelleuchte/.test(o.name) ? 'decke'
+  : /Bild|Vorhang|Fensterdeko|Fensterbank|Spiegel|Lichtschalter|Uhr|Oberschraenke|_Heizkoerper/.test(o.name) ? 'wand' : 'boden');
 
 function markenBild() {
   const c = document.createElement('canvas');
@@ -367,6 +387,7 @@ function setzeLicht(nacht, automatisch = false) {
   sonne.color.set(nacht ? 0x8fb0ff : 0xffe6bd);
   sonne.intensity = nacht ? 0.22 : 2.5;
   zeigeNachtlichter();
+  leuchten.tageszeit(nacht ? 1 : 0.55);
   setzeSonne();
   faerbeGeraete();
   schattenNeu();
@@ -418,14 +439,15 @@ function blick() {
 }
 const blickQuat = (gier, nick) => new THREE.Quaternion().setFromEuler(new THREE.Euler(nick, -gier, 0, 'YXZ'));
 
-function starteFahrt(dauer, schritt, ende) {
+function starteFahrt(dauer, schritt, ende, halt) {
   orbit.enabled = false;
-  zustand.fahrt = { t: 0, dauer: ruhig.matches ? 0 : dauer, schritt, ende };
+  zustand.fahrt = { t: 0, dauer: ruhig.matches ? 0 : dauer, schritt, ende, halt };
   zeichne();
 }
 function bewegeFahrt(dt) {
   const f = zustand.fahrt;
   if (!f) return;
+  if (f.halt?.()) { zeichne(); return; }
   f.t = f.dauer ? Math.min(1, f.t + dt / f.dauer) : 1;
   f.schritt(f.t);
   zeichne();
@@ -525,20 +547,41 @@ function geheHinein(modus) {
   }, () => { setzeInnen(true); blick(); zeigePunkte(); zeigeRaum(); });
 }
 
-// Bewegt die Kamera im Rundgang über die verbundenen Punkte.
+// Türen auf einer Strecke, mit der Entfernung vom Anfang.
+function tuerenAmWeg(strecke) {
+  const liste = [];
+  let bisher = 0;
+  for (let i = 1; i < strecke.length; i++) {
+    const a = strecke[i - 1], b = strecke[i], lang = a.distanceTo(b);
+    for (const [name, x0, y0, x1, y1] of daten.tueren) {
+      const t = bewegung.teile.get(`TUER_${name.replace('T_', '')}_Blatt`);
+      for (let s = 0; t && s <= lang; s += 0.1) {
+        const x = mische(a.x, b.x, s / (lang || 1)), y = -mische(a.z, b.z, s / (lang || 1));
+        if (x > x0 - 0.05 && x < x1 + 0.05 && y > y0 - 0.05 && y < y1 + 0.05) { liste.push({ t, bei: bisher + s }); break; }
+      }
+    }
+    bisher += lang;
+  }
+  return liste;
+}
+
+// Bewegt die Kamera im Rundgang über die verbundenen Punkte. Geschlossene Türen gehen dabei von selbst auf.
 function gleite(ids, mindest = 0.7) {
   const strecke = [kamera.position.clone(), ...ids.map((i) => welt(...PUNKTE[i], AUGENHOEHE))];
   const laengen = strecke.slice(1).map((p, i) => p.distanceTo(strecke[i]));
   const summe = laengen.reduce((a, b) => a + b, 0);
+  const tueren = tuerenAmWeg(strecke);
+  let gelaufen = 0;
+  for (const { t } of tueren) bewegung.stelle(t.name, 1);
   zustand.punkt = ids.at(-1);
   zeigePunkte();
   starteFahrt(Math.max(mindest, Math.min(3.5, summe / 2.8)), (t) => {
-    let rest = sanft(t) * summe, i = 0;
+    let rest = gelaufen = sanft(t) * summe, i = 0;
     while (i < laengen.length - 1 && rest > laengen[i]) rest -= laengen[i++];
     kamera.position.lerpVectors(strecke[i], strecke[i + 1], laengen[i] ? Math.min(1, rest / laengen[i]) : 1);
     blick();
     zeigeRaum();
-  }, zeigePunkte);
+  }, zeigePunkte, () => tueren.some(({ t, bei }) => t.ist < 0.8 && bei > gelaufen - 0.2 && bei < gelaufen + 1));
 }
 function geheZuPunkt(id) {
   if (id === zustand.punkt || zustand.fahrt) return;
@@ -553,9 +596,9 @@ function zeigePunkte() {
 // ---------- Bedienung ----------
 
 const HINWEISE = {
-  ansicht: ['Ziehen dreht, rechte Maustaste verschiebt, Mausrad zoomt.', 'Ein Finger dreht, zwei Finger verschieben und zoomen.'],
-  rundgang: ['Punkt am Boden anklicken, zum Umschauen ziehen.', 'Punkt am Boden antippen, zum Umschauen wischen.'],
-  laufen: ['Mit WASD oder Pfeiltasten laufen, zum Umschauen ziehen.', 'Links mit dem Kreis laufen, rechts zum Umschauen wischen.'],
+  ansicht: ['Ziehen dreht, rechte Maustaste verschiebt, Mausrad zoomt. Türen, Schränke und Geräte lassen sich anklicken.', 'Ein Finger dreht, zwei Finger verschieben und zoomen. Türen, Schränke und Geräte lassen sich antippen.'],
+  rundgang: ['Punkt am Boden anklicken, zum Umschauen ziehen. Türen gehen von selbst auf.', 'Punkt am Boden antippen, zum Umschauen wischen. Türen gehen von selbst auf.'],
+  laufen: ['Mit WASD oder Pfeiltasten laufen, zum Umschauen ziehen. Türen mit einem Klick öffnen.', 'Links mit dem Kreis laufen, rechts zum Umschauen wischen. Türen antippen.'],
 };
 let hinweisUhr;
 function hinweis(modus) {
@@ -631,7 +674,19 @@ function zeigeKarte(name) {
   }));
   k.querySelector('.stand').hidden = !g.info.teile.some(([, preis]) => preis);
   k.hidden = false;
+  karteNeu();
   faerbeGeraete();
+}
+// In der Simulation lassen sich manche Geräte direkt bedienen.
+function karteNeu() {
+  if (!zustand.gewaehlt) return;
+  const feld = $('#karte .aktionen'), liste = zustand.sim ? simulation.aktionen(zustand.gewaehlt) : [];
+  if (feld.textContent === liste.map(([text]) => text).join('')) return;
+  feld.replaceChildren(...liste.map(([text, tun]) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+    b.addEventListener('click', tun);
+    return b;
+  }));
 }
 function schliesseKarte() {
   if (!zustand.gewaehlt) return;
@@ -686,11 +741,18 @@ function richte(e) {
 // Nur Wände und Stürze: Die Hülle einer offenen Tür umfasst ihren ganzen Schwenkbereich.
 const freieSicht = (p) => !teile.some((t) => t.s > 0.5 && (t.art === 'WAND' || t.art === 'STURZ') && verdeckt(kamera.position, p, t.box));
 
-const _box = new THREE.Box3();
+const _box = new THREE.Box3(), _richtung = new THREE.Vector3();
+const inZweig = (o, wurzel) => { for (; o; o = o.parent) if (o === wurzel) return true; return false; };
+// Steckt ein Gerät hinter einer geschlossenen Tür, trifft der Klick die Tür.
+function unverdeckt(g) {
+  const weit = _richtung.copy(g.mitte).sub(kamera.position).length();
+  const t = anfassen.erster(kamera.position, _richtung.normalize(), weit);
+  return !t || inZweig(t.object, g.objekt) || t.distance > weit - Math.max(0.05, g.box.getSize(_hilf).length() / 2);
+}
 function treffer(e) {
   richte(e);
-  const zoll = e.pointerType === 'touch' ? 0.028 : 0.014;
-  let bestes = null, naechstes = Infinity;
+  const vorn = anfassen.erster(auge.ray.origin, auge.ray.direction), teil = vorn && anfassen.teilVon(vorn.object);
+  const zoll = e.pointerType === 'touch' ? 0.028 : 0.014, nah = [];
   if (zustand.geraete !== 'aus') {
     for (const g of geraete.values()) {
       const d = g.mitte.distanceTo(kamera.position);
@@ -703,22 +765,49 @@ function treffer(e) {
         const px = Math.hypot((_hilf.x - zeiger.x) * bild.clientWidth, (_hilf.y - zeiger.y) * bild.clientHeight) / 2;
         if (_hilf.z < 1 && px < (e.pointerType === 'touch' ? 22 : 13)) a = Math.min(a, px / 1000);
       }
-      if (a < naechstes && (freieSicht(g.mitte) || (marken.visible && g.marke.visible))) { naechstes = a; bestes = { geraet: g.name }; }
+      if (a < Infinity) nah.push([a, g]);
     }
   }
-  if (bestes || !punkte.visible) return bestes;
+  nah.sort((a, b) => a[0] - b[0]);
+  const geraet = nah.find(([, g]) => (marken.visible && g.marke.visible) || unverdeckt(g))?.[1];
+  if (teil && geraet && inZweig(teil.o, geraet.objekt)) return { teil }; // Backofenklappe
+  if (geraet) return { geraet: geraet.name };
+  if (teil) return { teil };
+  if (!punkte.visible) return null;
   const boden = auge.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
   if (!boden || !freieSicht(boden)) return null;
-  let nah = null, abstand = 1.3;
+  let ziel = null, abstand = 1.3;
   for (const p of punkte.children) {
     const a = p.position.distanceTo(boden);
-    if (p.visible && a < abstand && freieSicht(p.position)) { abstand = a; nah = p.userData.punkt; }
+    if (p.visible && a < abstand && freieSicht(p.position)) { abstand = a; ziel = p.userData.punkt; }
   }
-  return nah && { punkt: nah };
+  return ziel && { punkt: ziel };
 }
 
 const finger = new Map();
-let klick = null;
+let klick = null, schwebt = null, schwebeZeit = 0;
+function fasseAn(t) {
+  if (t.lampen) leuchten.schalte(t.lampen);
+  else if (!(zustand.sim && simulation.griff(t))) bewegung.stelle(t.name, t.soll > 0.5 ? 0 : 1);
+  zeichne();
+}
+// Zeigt unter der Maus, was ein Klick tut.
+function schwebe(jetzt) {
+  if (!schwebt || jetzt - schwebeZeit < 45) return;
+  const e = schwebt, tipp = $('#tipp');
+  schwebt = null; schwebeZeit = jetzt;
+  const t = finger.size || zustand.fahrt || e.type === 'pointerleave' ? null : treffer(e);
+  bild.classList.toggle('ziel', !!t);
+  if (anfassen.betone(t?.teil ?? null)) zeichne();
+  const text = t?.teil ? anfassen.text(t.teil) : t?.geraet ? geraete.get(t.geraet).info.name : '';
+  tipp.hidden = !text;
+  if (!text) return;
+  tipp.textContent = text;
+  const r = bild.getBoundingClientRect();
+  tipp.style.left = `${Math.min(e.clientX - r.left + 16, r.width - tipp.offsetWidth - 8)}px`;
+  tipp.style.top = `${Math.min(e.clientY - r.top + 18, r.height - tipp.offsetHeight - 8)}px`;
+}
+bild.addEventListener('pointerleave', (e) => { schwebt = e; });
 bild.addEventListener('pointerdown', (e) => {
   document.activeElement?.blur(); // sonst lösen Tasten beim Laufen den letzten Knopf aus
   menue(false);
@@ -730,7 +819,7 @@ bild.addEventListener('pointerdown', (e) => {
 bild.addEventListener('pointermove', (e) => {
   const f = finger.get(e.pointerId);
   if (klick && Math.hypot(e.clientX - klick.x, e.clientY - klick.y) > 7) klick = null;
-  if (!f) { if (e.pointerType === 'mouse' && !zustand.fahrt) bild.classList.toggle('ziel', !!treffer(e)); return; }
+  if (!f) { if (e.pointerType === 'mouse') schwebt = e; return; }
   if (zustand.modus !== 'ansicht' && zustand.innen) {
     const andere = [...finger].find(([id]) => id !== e.pointerId)?.[1];
     if (andere) {
@@ -751,7 +840,8 @@ const loslassen = (e) => {
   if (e.type === 'pointerup' && klick && performance.now() - klick.t < 600 && !zustand.fahrt) {
     const t = treffer(e);
     if (t?.geraet) zeigeKarte(t.geraet);
-    else { schliesseKarte(); if (t?.punkt) geheZuPunkt(t.punkt); }
+    else { schliesseKarte(); if (t?.teil) fasseAn(t.teil); else if (t?.punkt) geheZuPunkt(t.punkt); }
+    if (e.pointerType === 'mouse') schwebt = e;
   }
   klick = null;
 };
@@ -817,7 +907,7 @@ function laufe(dt) {
   if (l > 1) { v /= l; s /= l; }
   const weit = (hat('schnell') ? 2.8 : 1.5) * dt;
   const p = { x: kamera.position.x, y: -kamera.position.z };
-  gehe(p, (Math.sin(zustand.gier) * v + Math.cos(zustand.gier) * s) * weit, (Math.cos(zustand.gier) * v - Math.sin(zustand.gier) * s) * weit, sperren);
+  gehe(p, (Math.sin(zustand.gier) * v + Math.cos(zustand.gier) * s) * weit, (Math.cos(zustand.gier) * v - Math.sin(zustand.gier) * s) * weit, [...sperren, ...bewegung.sperren(p)]);
   kamera.position.copy(welt(p.x, p.y, AUGENHOEHE));
   zeigeRaum();
   zeichne();
@@ -887,7 +977,9 @@ function bildschritt(jetzt) {
   bewegeFahrt(echt);
   laufe(dt);
   if (zustand.sim && simulation.schritt(echt)) { zeichne(); messe(echt); }
-  if (bewegung.schritt(echt)) schattenNeu();
+  const bewegt = Math.max(bewegung.schritt(echt), leuchten.schritt(echt));
+  if (bewegt === 2) schattenNeu(); else if (bewegt) zeichne();
+  schwebe(jetzt);
   folgeMeldung(echt);
   if (zustand.modus === 'ansicht' && !zustand.fahrt) orbit.update();
   if (neuZeichnen) pruefeWaende();
@@ -901,7 +993,7 @@ function bildschritt(jetzt) {
 
 // ---------- Simulation und Grafikstufe ----------
 
-let simulation, bewegung;
+let simulation, bewegung, leuchten, anfassen;
 const holeAnsicht = (id) => { const a = [...ANSICHTEN, ...SZENEN].find((x) => x.id === id); return a.geraet && geraete.has(a.geraet) ? ansichtZu(geraete.get(a.geraet), a) : a; };
 function schalteSim(an) {
   if (zustand.sim === an) return;
@@ -909,6 +1001,7 @@ function schalteSim(an) {
   document.body.classList.toggle('sim', an);
   document.querySelectorAll('[data-reiter]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.reiter === 'sim') === an)));
   schliesseKarte();
+  leuchten.aus();
   $('#hinweis').classList.add('weg');
   $('#handys').hidden = !an;
   groesse();
@@ -924,6 +1017,7 @@ function setzeQualitaet(q) {
   sonne.shadow.mapSize.setScalar({ hoch: 2048, mittel: 2048, niedrig: 1024 }[q]);
   sonne.shadow.map?.dispose(); sonne.shadow.map = null;
   nachtlichter.forEach((l) => { l.castShadow = q !== 'niedrig'; });
+  leuchten.baue({ hoch: 4, mittel: 3, niedrig: 2 }[q], q === 'hoch');
   simulation.qualitaet(q);
   groesse();
   schattenNeu();
@@ -942,10 +1036,14 @@ function messe(dt) {
 
 baueAuf(await ladeModell());
 bewegung = neueBewegung(szene);
+leuchten = neueLeuchten({ szene, kamera, bewegung, welt, raumVon: (x, y) => raumBei(x, y, daten) });
+anfassen = neuesAnfassen({ netze, bewegung, leuchten });
+szene.add(leuchten.gruppe);
 simulation = neueSimulation({
   szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, bewegung, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
   setzeNachtlichter(n) { zustand.nachtlichter = n; zeigeNachtlichter(); faerbeGeraete(); },
   leuchte(name, farbe) { if (zustand.leuchten[name] === farbe) return; zustand.leuchten[name] = farbe; faerbeGeraete(); },
+  karteNeu,
   fahreZu(id) { if (zustand.modus === 'ansicht') fahreZuAnsicht(holeAnsicht(id)); },
 });
 fuelleListe();
@@ -964,4 +1062,4 @@ const einstieg = /^#sim-(\w+)$/.exec(location.hash)?.[1];
 if (einstieg) { schalteSim(true); if (document.querySelector(`[data-sim="${einstieg}"]`)) simulation.starte(einstieg); }
 
 // Nur zum Prüfen in der Konsole.
-window.wohnung = { zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };
+window.wohnung = { bewegung, leuchten, anfassen, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };

@@ -62,6 +62,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   const hellDraussen = () => s.hellVorgabe ?? imFenster(s.zeit, [8 * STD, 17 * STD]);
   const kameraStrom = () => stufe() === 3 && s.kameraAusBis === null;
   const lichtAn = (l) => s.licht[l].wuensche.size > 0 || s.licht[l].selbst;
+  const wuenscht = (wer) => LICHTER.some((l) => s.licht[l].wuensche.has(wer));
 
   function frist(name, wann, tun, art = 'frist') { fristen.set(name, { wann, tun, art }); }
   const loesche = (...namen) => namen.forEach((n) => fristen.delete(n));
@@ -188,6 +189,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     s.tuerAlarm = null;
     loesche('tuer');
     verzichte('tuer');
+    protokoll('Das Licht im Flur ist wieder wie vorher.', 'gut');
   }
   function tuerFrist() {
     s.tuerAlarm.phase = 2; s.tuerAlarm.ingrid = true;
@@ -256,7 +258,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   taeglich('tab1130', ZEITEN.tablettenMeldung, () => tablettenZeit(true), 'uhr');
   taeglich('mitternacht', 0, () => { s.tabletten = 'offen'; s.genommenUm = null; s.fach = 'voll'; }, 'still');
   taeglich('nachtEnde', ZEITEN.nachtlicht[1], () => {
-    if (s.licht.flur.wuensche.has('nacht')) { verzichte('nacht'); protokoll('Die Nacht ist vorbei, Orientierungslichter aus.', 'info', { annahme: true }); }
+    if (wuenscht('nacht')) { verzichte('nacht'); protokoll('Die Nacht ist vorbei: Das Licht ist wieder wie vorher.', 'info', { annahme: true }); }
   }, 'still');
 
   // ---------- Eingriffe ----------
@@ -308,7 +310,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       if (RAUMSENSOR[ziel]) reagiert(RAUMSENSOR[ziel]);
       if (ziel === 'bett') {
         s.aktiv = false;
-        if (lebt('bett') && s.licht.flur.wuensche.has('nacht')) { verzichte('nacht'); protokoll('Margarete liegt wieder im Bett: Das Licht ist wieder wie vorher.', 'gut'); }
+        if (lebt('bett') && wuenscht('nacht')) { verzichte('nacht'); protokoll('Margarete liegt wieder im Bett: Das Licht ist wieder wie vorher.', 'gut'); }
       }
       pruefe();
     },
@@ -444,7 +446,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       if (!s.rauch.size && s.rauchAlarm) frist('rauchEnde', s.zeit + ZEITEN.rauchEnde, () => {
         s.rauchAlarm = false; s.rauchOrte = [];
         loesche('rauchAnsage'); verzichte('rauch');
-        protokoll('10 Minuten kein Rauch mehr: Der Rauchalarm ist beendet.', 'gut', { annahme: true });
+        protokoll('10 Minuten kein Rauch mehr: Der Rauchalarm ist beendet, die Lichter sind wieder wie vorher.', 'gut', { annahme: true });
         if (s.sperreBis !== null && s.sperreBis <= s.zeit) gibHerdFrei('Sperre nach 5 Stunden beendet.');
       });
       pruefe();
