@@ -74,6 +74,13 @@
         <option value="niedrig">Niedrig</option>
       </select>
     </section>
+    <section>
+      <h2>Ton</h2>
+      <div class="wahl" role="group" aria-label="Ton">
+        <button type="button" data-ton="an" aria-pressed="true">An</button>
+        <button type="button" data-ton="aus" aria-pressed="false">Aus</button>
+      </div>
+    </section>
   </div>
   <div id="simulation" hidden></div>
 </aside>
@@ -90,6 +97,10 @@
     <div><small></small><p></p></div>
   </div>
   <div id="stick" hidden aria-hidden="true"><i></i></div>
+  <div id="hand" role="status" hidden>
+    <p><strong></strong><span></span></p>
+    <button type="button">Zurückstellen</button>
+  </div>
   <article id="karte" hidden aria-live="polite">
     <button type="button" id="karte-zu" aria-label="Karte schließen">×</button>
     <h3></h3>

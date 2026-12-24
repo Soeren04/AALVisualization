@@ -92,6 +92,15 @@ summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
 #hinweis:empty { display: none; }
 #tipp { position: absolute; left: 0; top: 0; margin: 0; pointer-events: none; white-space: nowrap; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 3px 9px; font-size: 13px; z-index: 1; }
 #laden { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+/* Beschriftung für das, was man gerade in der Hand hält */
+#hand { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; width: max-content; max-width: min(560px, calc(100% - 28px)); background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px; padding: 10px 10px 10px 16px; z-index: 1; }
+#hand p { margin: 0; }
+#hand strong { display: block; font-size: 17px; line-height: 1.3; }
+#hand span { font-size: 14px; color: var(--leise); }
+#hand span:empty { display: none; }
+#hand button { flex: none; border: 0; border-radius: 12px; background: var(--akzent); color: var(--auf-akzent); padding: 0 14px; min-height: 40px; font-size: 14px; }
+#bild.haelt, #bild.haelt.ziel { cursor: grab; }
+#bild.haelt.zieht { cursor: grabbing; }
 
 #karte {
   position: absolute; right: 16px; top: 16px; width: min(330px, calc(100% - 28px));
@@ -188,9 +197,9 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
 @keyframes welle { to { transform: scaleY(1); } }
 .sim #karte { right: auto; left: 14px; top: 58px; }
 /* Rechts stehen die Handys, deshalb sitzt die Ansage mittig im freien Teil. */
-.sim #ansage, .sim #hinweis { left: calc(50% - 142px); max-width: min(560px, calc(100% - 312px)); }
+.sim #ansage, .sim #hinweis, .sim #hand { left: calc(50% - 142px); max-width: min(560px, calc(100% - 312px)); }
 
-@media (max-width: 1080px) and (min-width: 761px) { body.sim { grid-template-columns: 320px 1fr; } #handys { width: 220px; } .sim #ansage, .sim #hinweis { left: calc(50% - 117px); max-width: calc(100% - 262px); } }
+@media (max-width: 1080px) and (min-width: 761px) { body.sim { grid-template-columns: 320px 1fr; } #handys { width: 220px; } .sim #ansage, .sim #hinweis, .sim #hand { left: calc(50% - 117px); max-width: calc(100% - 262px); } }
 @media (max-width: 760px), (max-height: 460px) {
   body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
   #buehne { grid-row: 1; }
@@ -225,7 +234,7 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
   .meldung { padding: 6px 8px; }
   .antworten { margin-top: 6px; }
   #ansage { padding: 8px 12px; } #ansage p { font-size: 15px; }
-  .sim #ansage, .sim #hinweis { left: 50%; max-width: calc(100% - 28px); }
+  .sim #ansage, .sim #hinweis, .sim #hand { left: 50%; max-width: calc(100% - 28px); }
   .sim #ansage { bottom: 10px; }
   .sim #raum { display: none; }
   #schnell { display: flex; gap: 8px; }
@@ -254,7 +263,7 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
   .sim #simulation { max-height: none; overflow: visible; order: 0; padding-top: 10px; }
   .sim .simuhr { top: -8px; padding-top: 6px; }
   .sim #handys { left: auto; right: 10px; width: 210px; max-height: calc(100% - 20px); display: grid; padding: 0; }
-  .sim #ansage, .sim #hinweis { left: calc(50% - 110px); max-width: calc(100% - 244px); }
+  .sim #ansage, .sim #hinweis, .sim #hand { left: calc(50% - 110px); max-width: calc(100% - 244px); }
 }
 @media (pointer: coarse) { #hinweis { bottom: auto; top: 60px; } }
 @media (prefers-reduced-motion: reduce) { .wellen i { animation: none; transform: scaleY(.7); } #hinweis { transition: none; } }

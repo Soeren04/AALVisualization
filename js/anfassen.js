@@ -1,4 +1,4 @@
-// Findet, was unter dem Zeiger liegt, und benennt es. Bewegt wird in bewegung.js, geschaltet in leuchten.js.
+// Findet, was unter dem Zeiger liegt, und benennt es. Bewegt wird in bewegung.js, geschaltet in leuchten.js, der Rest steht in dinge.js.
 import * as THREE from 'three';
 
 const NAMEN = [
@@ -7,33 +7,38 @@ const NAMEN = [
   [/Backofen.*Rost/, 'Rost'], [/Backofen/, 'Backofen'], [/Medikamentenschrank_Tuer/, 'Medikamentenschrank'], [/Dosierer.*Klappe/, 'Fach'],
   [/Revision/, 'Revisionsklappe'], [/Gefrier|Eisfach/, 'Gefrierfach'], [/Gemuese/, 'Gemüsefach'], [/Schublade|Schub_|Lade/, 'Schublade'], [/Kuehlschrank/, 'Kühlschrank'],
   [/Kleiderschrank/, 'Kleiderschrank'], [/Spiegelschrank/, 'Spiegelschrank'], [/Schrankwand|Vitrine/, 'Schrankwand'], [/Rollladen/, 'Rollladen'],
-  [/Vorhang|Gardine/, 'Vorhang'], [/Deckel/, 'Deckel'], [/Tuer/, 'Schranktür'], [/Klappe/, 'Klappe'],
+  [/Vorhang|Gardine/, 'Vorhang'], [/Karteischub/, 'Karteischublade'], [/Kastentuer/, 'Uhrkasten'], [/Uhrtuer/, 'Uhrglas'], [/Fluegel_(links|rechts)/, 'Spiegelflügel'],
+  [/Deckel/, 'Deckel'], [/Tuer/, 'Schranktür'], [/Klappe/, 'Klappe'],
 ];
 
 export function benenne(t) {
-  const name = NAMEN.find(([m]) => m.test(t.name))?.[1] ?? 'Klappe';
+  const name = t.o.userData.titel ?? NAMEN.find(([m]) => m.test(t.name))?.[1] ?? 'Klappe';
   const auf = t.soll > 0.5;
+  if (/Deckel/.test(t.name) && !t.dreht) return `${name} ${auf ? 'aufsetzen' : 'abnehmen'}`;
   if (!t.dreht) return `${name} ${auf ? 'hineinschieben' : 'herausziehen'}`;
   return `${name} ${auf ? 'schließen' : 'öffnen'}`;
 }
 
-export function neuesAnfassen({ netze, bewegung, leuchten }) {
+export function neuesAnfassen({ netze, bewegung, leuchten, dinge }) {
   const strahl = new THREE.Raycaster();
   const zuSehen = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   const zart = (m) => [m].flat().some((x) => x.transparent && /Vorhang|Gardine|zart/i.test(x.name));
   let betont = null;
 
   // Zur Zarge gehört ihr Türblatt, zum Rahmen des Schalters die Wippe.
+  // Was zu einem Ding gehört, das man herausnehmen kann, geht erst in der Hand auf.
   function teilVon(o) {
+    let t = null;
     for (; o; o = o.parent) {
-      const lampen = leuchten.vonObjekt.get(o);
-      if (lampen) return { lampen };
-      const t = bewegung.vonObjekt.get(o);
-      if (t) return t;
-      const blatt = /^(TUER_.+)_Zarge/.exec(o.name)?.[1];
-      if (blatt && bewegung.teile.has(`${blatt}_Blatt`)) return bewegung.teile.get(`${blatt}_Blatt`);
+      const ding = dinge.vonObjekt.get(o);
+      if (ding && (!t || ding.art === 'heben')) t = { ding, o: ding.o };
+      if (t) continue;
+      const lampen = leuchten.vonObjekt.get(o), blatt = /^(TUER_.+)_Zarge/.exec(o.name)?.[1];
+      if (lampen) t = { lampen };
+      else if (bewegung.vonObjekt.has(o)) t = bewegung.vonObjekt.get(o);
+      else if (blatt) t = bewegung.teile.get(`${blatt}_Blatt`) ?? null;
     }
-    return null;
+    return t;
   }
 
   return {
@@ -43,7 +48,7 @@ export function neuesAnfassen({ netze, bewegung, leuchten }) {
       strahl.far = weit;
       return strahl.intersectObjects(netze, false).find((t) => zuSehen(t.object) && !zart(t.object.material)) ?? null;
     },
-    text: (t) => (t.lampen ? `Licht ${t.lampen.some((l) => l.an) ? 'ausschalten' : 'einschalten'}` : benenne(t)),
+    text: (t) => (t.ding ? dinge.text(t.ding) : t.lampen ? `Licht ${t.lampen.some((l) => l.an) ? 'ausschalten' : 'einschalten'}` : benenne(t)),
     // Hebt ein Teil unter dem Zeiger leicht hervor.
     betone(t) {
       if (betont?.t === t) return false;

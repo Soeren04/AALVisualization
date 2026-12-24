@@ -98,6 +98,12 @@ export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon, raeume })
 
   return {
     lampen, vonObjekt, schalte, gruppe,
+    // Lichtquelle ohne Lampe im Modell, zum Beispiel der Fernseher
+    neueLampe({ ort, farbe, kraft, raum }) {
+      const l = { o: new THREE.Object3D(), namen: new Set(), an: false, glut: 0, stoffe: [], decke: false, ort, raum, farbe: new THREE.Color(farbe), kraft };
+      lampen.push(l);
+      return l;
+    },
     lichter: () => [...mit, ...ohne],
     aus() { if (lampen.some((l) => l.an)) schalte(lampen, false); },
     // f: Tag schwächer, Nacht voll

@@ -73,6 +73,7 @@ select{font:inherit;font-size:16px;color:var(--text);background:var(--flaeche);b
 </div>
 </div>
 <div class="leiste">
+<div class="gruppe" id="raeume" role="group" aria-label="Raum"></div>
 <div class="gruppe" id="motive" role="group" aria-label="Ansicht"></div>
 <div class="gruppe" id="modus" role="group" aria-label="Darstellung">
 <button type="button" data-zwei="0">Ein Stil</button><button type="button" data-zwei="1">Zwei vergleichen</button>
@@ -90,9 +91,21 @@ const STILE={
  3:["Realistisch, 1980er Jahre","Wie ein Foto aus der gepflegten Wohnung: Furnier, Fischgrätparkett, Cord und Tageslicht."],
  4:["Hyperrealistisch mit Effekten","Wie ein Filmbild: Spiegelungen, Klarlack, Staub im Lichtstrahl, Fingerabdrücke auf Glas."],
  5:["Architektenansicht","Reine Flächen ohne Material, ein Schattenton und feine Kanten wie im CAD-Modell."]};
-const MOTIVE={vergleich:"Wohnzimmer",schrank:"Schrank",tisch:"Tisch",kueche:"Küche",schlafzimmer:"Schlafzimmer",uebersicht:"Übersicht"};
+const RAEUME={
+ "Wohnzimmer":{wohnzimmer:"Ganzer Raum",vergleich:"Fensterseite",wohnzimmer_schrank:"Schrank",wohnzimmer_tisch:"Couchtisch",wohnzimmer_nacht:"Bei Nacht"},
+ "Küche":{kueche:"Ganzer Raum",kueche_herd:"Herd",kueche_tisch:"Esstisch",kueche_nacht:"Bei Nacht"},
+ "Schlafzimmer":{schlafzimmer:"Ganzer Raum",schlafzimmer_nachttisch:"Nachttisch",schlafzimmer_schrank:"Kleiderschrank",schlafzimmer_nacht:"Bei Nacht"},
+ "Bad":{bad:"Ganzer Raum",bad_waschbecken:"Waschbecken",bad_wc:"WC",bad_nacht:"Bei Nacht"},
+ "Flur":{flur:"Ganzer Raum",flur_kommode:"Kommode",flur_garderobe:"Garderobe",flur_nacht:"Bei Nacht"},
+ "Gästezimmer":{gaestezimmer:"Ganzer Raum",gaestezimmer_schreibtisch:"Schreibtisch",gaestezimmer_bett:"Bett"},
+ "Balkon":{balkon:"Ganzer Balkon",balkon_blumen:"Blumenkästen",balkon_tisch:"Tisch"},
+ "Übersicht":{uebersicht:"Von oben",uebersicht_nacht:"Bei Nacht"}};
 const alle=window.BILDER||{},$=i=>document.getElementById(i);
-const motive=Object.keys(MOTIVE).filter(m=>alle[m]&&Object.keys(alle[m]).length);
+const voll=m=>alle[m]&&Object.keys(alle[m]).length>0;
+const raeume=Object.keys(RAEUME).filter(r=>Object.keys(RAEUME[r]).some(voll));
+const inRaum=r=>Object.keys(RAEUME[r]).filter(voll);
+const motive=raeume.flatMap(inRaum),raumVon=m=>raeume.find(r=>m in RAEUME[r]);
+const titel=m=>inRaum(raumVon(m)).length>1?`${raumVon(m)}, ${RAEUME[raumVon(m)][m]}`:raumVon(m);
 let motiv=motive[0],links=0,rechts=0,zwei=false;
 const da=()=>Object.keys(alle[motiv]).map(Number).sort((a,b)=>a-b);
 const bild=(n,klein)=>`bilder/${n}_${motiv}${klein?"_klein":""}.jpg?v=${alle[motiv][n]}`;
@@ -107,14 +120,13 @@ function setze(){
  if(!n.includes(links))links=n[0];
  if(!n.includes(rechts)||rechts===links)rechts=n.find(x=>x>links)||n.find(x=>x!==links)||links;
  const paar=zwei&&n.length>1;
- $("bl").src=bild(links);$("bl").alt=`${MOTIVE[motiv]}: ${name(links)}`;$("ml").textContent=name(links);
- if(paar){$("br").src=bild(rechts);$("br").alt=`${MOTIVE[motiv]}: ${name(rechts)}`;$("mr").textContent=name(rechts)}
+ $("bl").src=bild(links);$("bl").alt=`${titel(motiv)}: ${name(links)}`;$("ml").textContent=name(links);
+ if(paar){$("br").src=bild(rechts);$("br").alt=`${titel(motiv)}: ${name(rechts)}`;$("mr").textContent=name(rechts)}
  for(const i of["br","mr","griff","wahl"])$(i).hidden=!paar;
  $("buehne").classList.toggle("zwei",paar);
  $("gross").href=bild(links);
  $("modus").hidden=n.length<2;
  document.querySelectorAll("#modus button").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.zwei==="1")===paar));
- document.querySelectorAll("#motive button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===motiv));
  $("sr").replaceChildren(...n.filter(x=>x!==links).map(x=>new Option(name(x),x,false,x===rechts)));
  $("karten").style.setProperty("--anzahl",Math.max(3,n.length));
  document.querySelectorAll("#karten button").forEach(b=>b.setAttribute("aria-current",+b.dataset.nr===links));
@@ -127,6 +139,19 @@ function karten(){
   li.firstChild.onclick=()=>{links=n;setze()};
   return li}));
 }
+function knoepfe(id,liste,text,aktiv,klick){
+ $(id).hidden=liste.length<2;
+ const g=$(id);
+ g.replaceChildren(...liste.map(x=>{const b=document.createElement("button");b.type="button";b.textContent=text(x);b.setAttribute("aria-pressed",x===aktiv);b.onclick=()=>klick(x);return b}));
+ const b=g.children[liste.indexOf(aktiv)];
+ if(b)g.scrollLeft=b.offsetLeft-g.offsetLeft-(g.clientWidth-b.offsetWidth)/2;
+}
+function zeige(m){
+ motiv=m;const r=raumVon(m);
+ knoepfe("raeume",raeume,x=>x,r,x=>zeige(inRaum(x)[0]));
+ knoepfe("motive",inRaum(r),x=>RAEUME[r][x],m,zeige);
+ karten();setze();
+}
 function schieb(p){p=Math.max(0,Math.min(100,p));$("buehne").style.setProperty("--x",p+"%");$("griff").setAttribute("aria-valuenow",Math.round(p))}
 function zieh(e){const r=$("buehne").getBoundingClientRect();schieb((e.clientX-r.left)/r.width*100)}
 $("buehne").addEventListener("pointerdown",e=>{if(!$("griff").hidden){$("buehne").setPointerCapture(e.pointerId);zieh(e)}});
@@ -137,9 +162,7 @@ $("sr").addEventListener("change",e=>{rechts=+e.target.value;setze()});
 addEventListener("keydown",e=>{const n=+e.key;if(motiv&&da().includes(n)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target.tagName!=="SELECT"){links=n;setze()}});
 if(motiv){
  lies();
- $("motive").replaceChildren(...motive.map(m=>{const b=document.createElement("button");b.type="button";b.dataset.m=m;b.textContent=MOTIVE[m];b.onclick=()=>{motiv=m;karten();setze()};return b}));
- $("motive").hidden=motive.length<2;
- karten();schieb(50);setze();
+ schieb(50);zeige(motiv);
 }
 </script>
 </body>

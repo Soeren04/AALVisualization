@@ -10,7 +10,7 @@ export function neueBewegung(wurzel) {
   wurzel.updateMatrixWorld(true);
   wurzel.traverse((o) => {
     const u = o.userData, dreht = u.winkel_zu !== undefined && u.winkel_offen !== undefined;
-    if (!dreht && !Array.isArray(u.zug)) return;
+    if (u.schwingt || (!dreht && !Array.isArray(u.zug))) return;
     const start = u.zustand === 'offen' ? 1 : 0, tuer = /^TUER_(.+)_Blatt/.exec(o.name)?.[1] ?? null;
     let stelle, dauer;
     if (dreht) {
@@ -62,8 +62,9 @@ export function neueBewegung(wurzel) {
   }
 
   const setze = (t) => t.stelle(t.ist * t.ist * (3 - 2 * t.ist));
+  const melde = { zu: null }; // wird gerufen, wenn ein Teil ganz geschlossen ist
   return {
-    teile, vonObjekt,
+    teile, vonObjekt, melde,
     // anteil: 0 zu, 1 offen
     stelle(name, anteil, sofort = false) {
       const t = teile.get(name);
@@ -83,6 +84,7 @@ export function neueBewegung(wurzel) {
         t.ist = t.ist < t.soll ? Math.min(t.soll, t.ist + weg) : Math.max(t.soll, t.ist - weg);
         setze(t);
         if (t.tuer || t.ist === t.soll) was = 2;
+        if (t.ist === 0) melde.zu?.(t);
       }
       return was;
     },
