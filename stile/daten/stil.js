@@ -28,11 +28,11 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js?v=5f934bd6e8';
-import { eckenPass } from './ecken.js?v=5f934bd6e8';
-import { kantenPass } from './kanten.js?v=5f934bd6e8';
-import { malereiPass } from './malerei.js?v=5f934bd6e8';
-import { filmPass } from './film.js?v=5f934bd6e8';
+import { neuerBodenspiegel } from './boden.js?v=82da3f7590';
+import { eckenPass } from './ecken.js?v=82da3f7590';
+import { kantenPass } from './kanten.js?v=82da3f7590';
+import { malereiPass } from './malerei.js?v=82da3f7590';
+import { filmPass } from './film.js?v=82da3f7590';
 
 const ORT = new URL('./', import.meta.url).href;
 const TONWERT = { AgX: THREE.AgXToneMapping, Neutral: THREE.NeutralToneMapping, ACES: THREE.ACESFilmicToneMapping, Linear: THREE.LinearToneMapping };
@@ -41,7 +41,7 @@ const FELDER = ['map', 'normalMap', 'roughnessMap', 'roughness', 'metalness', 'c
 
 // ---------- Materialien ----------
 
-const FLAECHE = /^MAT_(Wand|Decke|Fassade)/;
+const FLAECHE = /^MAT_(Wand|Decke|Fassade)/, AUFDRUCK = /^MAT_Licht_|Hausapotheke|Schilder|Zeichen|Zifferblatt|Telefon_|Dosierer|Waschblende|TV_Druck|Linealteilung/;
 
 /** Wände, Decken und Fassade haben im Modell keine Bildkoordinaten. Hier bekommen sie welche in Metern: senkrecht bleibt senkrecht. */
 function legeAuf(o) {
@@ -160,9 +160,9 @@ function faerbe(m, stil) {
   m.roughness = e.rauheit ?? 0.9;
   m.metalness = e.metall ?? 0;
   m.normalMap = m.roughnessMap = null;
-  const b = e.bild;
-  if (a.map && (e.eigen || m.alphaTest || m.transparent)) {
-    // eigenes Motiv oder ausgeschnittene Spitze: Das Bild aus dem Modell bleibt
+  const b = e.bild, gemessen = !!stil.material[rein(m.name)], bleibt = e.eigen || m.alphaTest || m.transparent || AUFDRUCK.test(m.name);
+  if (a.map && (bleibt || (!stil.nach?.kanten && !(gemessen && b?.farbe)))) {
+    // Das Bild aus dem Modell bleibt, außer der Stil bringt ein eigenes mit. Der Architektenstil lässt nur Aufdrucke und Spitzen stehen.
   } else if (b) {
     m.map = b.farbe ? kacheln.get(platz(b.farbe, b.meter)) : null;
     if (b.farbe) m.color.setRGB(...b.ton);                                    // linear, hebt das Bild auf die gemessene Farbe
