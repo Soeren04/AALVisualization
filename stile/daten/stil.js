@@ -28,11 +28,11 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js?v=a9cae43ecf';
-import { eckenPass } from './ecken.js?v=a9cae43ecf';
-import { kantenPass } from './kanten.js?v=a9cae43ecf';
-import { malereiPass } from './malerei.js?v=a9cae43ecf';
-import { filmPass } from './film.js?v=a9cae43ecf';
+import { neuerBodenspiegel } from './boden.js?v=4180c620a6';
+import { eckenPass } from './ecken.js?v=4180c620a6';
+import { kantenPass } from './kanten.js?v=4180c620a6';
+import { malereiPass } from './malerei.js?v=4180c620a6';
+import { filmPass } from './film.js?v=4180c620a6';
 
 const ORT = new URL('./', import.meta.url).href;
 const TONWERT = { AgX: THREE.AgXToneMapping, Neutral: THREE.NeutralToneMapping, ACES: THREE.ACESFilmicToneMapping, Linear: THREE.LinearToneMapping };
@@ -58,6 +58,21 @@ function legeAuf(o) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
+/** Glas: Die Spiegelung bleibt in voller Stärke stehen, der helle Schleier der Fläche fast nicht. Kopien bekommen das mit.
+    Die Bilder werden in linearem Licht gemischt, dort wäre schon ein Schleier von 16 % so hell wie sonst einer von 40 %. */
+function glasig(m) {
+  if (m.userData.glas || !m.transparent || m.opacity > 0.5) return m;
+  m.userData.glas = true;
+  const f = m.color, bunt = !!m.map || Math.max(f.r, f.g, f.b) - Math.min(f.r, f.g, f.b) > 0.25, schleier = bunt ? '0.6' : '0.02';
+  const eigen = (name, value) => Object.defineProperty(m, name, { value, writable: true, configurable: true, enumerable: false });
+  eigen('onBeforeCompile', (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${bunt ? '' : 'diffuseColor.a *= 0.5;\n'}outgoingLight = totalDiffuse * ${schleier} + totalSpecular / max(diffuseColor.a, 0.03) + totalEmissiveRadiance;\n#include <opaque_fragment>`);
+  });
+  eigen('customProgramCacheKey', () => 'glas' + schleier);
+  eigen('clone', () => { const n = new m.constructor().copy(m); n.userData = { ...m.userData, glas: false }; return glasig(n); });
+  return m;
+}
+
 /** Aus einfachen Materialien solche machen, die auch Klarlack und Flor können. Kostet nichts, solange beides null ist. */
 export function vorbereite(modell) {
   modell.updateWorldMatrix(true, true);
@@ -69,7 +84,7 @@ export function vorbereite(modell) {
       const n = new THREE.MeshPhysicalMaterial();
       THREE.MeshStandardMaterial.prototype.copy.call(n, m);
       n.defines = { STANDARD: '', PHYSICAL: '' };
-      neu.set(m, n);
+      neu.set(m, /^MAT_Glas/.test(n.name) ? glasig(n) : n);
     }
     return neu.get(m);
   };
@@ -282,7 +297,7 @@ function neueEffekte(renderer, szene, kamera, n, q) {
 
 export async function neueStile({ renderer, szene, kamera, sonne, fuell, ausblicke = [], raeume = [], handy = false, grundlicht = () => {}, umgefaerbt = () => {}, gezeichnet = szene, neuZeichnen = () => {} }) {
   klein = handy;
-  const daten = await (await fetch(ORT + 'stile.json?v=e8cd52f6db')).json();
+  const daten = await (await fetch(ORT + 'stile.json?v=923e134035')).json();
   let q = STUFE[handy ? 'niedrig' : 'hoch'];
   const boden = neuerBodenspiegel(renderer, szene, { teiler: q.boden });
   const spiegel = new Map();                                                  // Umgebung je Raum
@@ -334,7 +349,11 @@ export async function neueStile({ renderer, szene, kamera, sonne, fuell, ausblic
     ferne.stelle(l.fern, !l.fern);
     renderer.toneMappingExposure = l.belichtung;
     renderer.shadowMap.needsUpdate = true;
-    if (nr === 1) return;                                                     // Licht und Himmel der Grundansicht bleiben stehen
+    if (nr === 1) {                                                           // Licht und Himmel der Grundansicht bleiben stehen, nur mit etwas mehr Tiefe
+      grundlicht(nacht);
+      fuell.intensity *= ort ? l.fuell.drinnen : 1;
+      return;
+    }
     sonne.color.set(l.sonne.farbe);
     sonne.intensity = l.sonne.staerke;
     sonne.position.copy(sonne.target.position).addScaledVector(sonnenrichtung(l.sonne), 16);
