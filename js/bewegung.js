@@ -47,6 +47,30 @@ export function neueBewegung(wurzel) {
     }
   }
 
+  // Was in Schränken und Schubladen liegt, wird nur gezeichnet, solange sie offen sind oder sich bewegen.
+  // hinter nennt die Tür, bei zwei Flügeln beide, durch Komma getrennt.
+  const faecher = new Map();
+  wurzel.traverse((o) => {
+    const { hinter } = o.userData;
+    if (!hinter) return;
+    if (!faecher.has(hinter)) faecher.set(hinter, { tueren: hinter.split(',').map((n) => teile.get(n.trim())).filter(Boolean), inhalt: [], offen: null });
+    faecher.get(hinter).inhalt.push(o);
+  });
+  function zeigeInhalt() {
+    let neu = false;
+    for (const f of faecher.values()) {
+      if (!f.tueren.length) continue;
+      const offen = f.tueren.some((t) => t.ist > 0 || t.soll > 0);
+      if (f.offen === offen) continue;
+      f.offen = offen; neu = true;
+      for (const o of f.inhalt) {
+        o.visible = offen || melde.gehalten(o);
+        if (!offen && o.visible) f.offen = null; // liegt noch in der Hand, später noch einmal nachsehen
+      }
+    }
+    return neu;
+  }
+
   // Grundlinie eines Türblatts, daraus entstehen die Hindernisse beim Laufen.
   const _m = new THREE.Matrix4(), _b = new THREE.Box3(), _v = new THREE.Vector3();
   function blatt(t) {
@@ -62,7 +86,9 @@ export function neueBewegung(wurzel) {
   }
 
   const setze = (t) => t.stelle(t.ist * t.ist * (3 - 2 * t.ist));
-  const melde = { zu: null }; // wird gerufen, wenn ein Teil ganz geschlossen ist
+  // zu: wird gerufen, wenn ein Teil ganz geschlossen ist. gehalten: Liegt das Ding gerade in der Hand?
+  const melde = { zu: null, gehalten: () => false };
+  zeigeInhalt();
   return {
     teile, vonObjekt, melde,
     // anteil: 0 zu, 1 offen
@@ -75,7 +101,7 @@ export function neueBewegung(wurzel) {
     },
     // Ergebnis: 0 nichts bewegt sich, 1 Kleinteile, 2 der Schatten muss neu
     schritt(dt) {
-      let was = 0;
+      let was = zeigeInhalt() ? 2 : 0;
       for (const t of teile.values()) {
         if (t.ist === t.soll) continue;
         was = Math.max(was, 1);

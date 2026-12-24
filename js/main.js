@@ -1210,6 +1210,7 @@ szene.traverse((o) => { const z = /Kochfeld_Sensortasten_(Zone_\d)$/.exec(o.name
 const wassermelder = geraete.get('GERAET_12_Wasser_Bad')?.mitte;
 wasser = neuesWasser({ szene, kamera, renderer, bewegung, melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null, zielbild: () => stile?.effekte?.ziel ?? null });
 anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser });
+bewegung.melde.gehalten = (o) => !!dinge.inHand && inZweig(dinge.inHand.o, o);
 bewegung.melde.zu = (t) => { if (t.dauer > 0.5) klang.spiele(t.tuer ? 'tuer' : 'schrank'); };
 document.querySelectorAll('[data-ton]').forEach((b) => b.addEventListener('click', () => {
   klang.stumm = b.dataset.ton === 'aus';
