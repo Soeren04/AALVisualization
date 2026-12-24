@@ -91,7 +91,7 @@ const sperren = hindernisse(daten);
 async function ladeModell() {
   for (let versuch = 1; versuch <= 3; versuch++) {
     try {
-      const gltf = await new GLTFLoader().loadAsync('modell/wohnung.glb?v=550ffeb893', (e) => {
+      const gltf = await new GLTFLoader().loadAsync('modell/wohnung.glb?v=3ebaee8088', (e) => {
         if (e.total) $('#laden').textContent = `Wohnung wird geladen, ${Math.min(100, Math.round((e.loaded / e.total) * 100))} %`;
       });
       return gltf.scene;
