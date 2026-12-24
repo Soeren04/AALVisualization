@@ -2,20 +2,20 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=82da3f7590';
-import { GERAETE } from './geraete.js?v=82da3f7590';
-import { ANSICHTEN, SZENEN, PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=82da3f7590';
-import { standflaechen, nachWand } from './zerlegen.js?v=82da3f7590';
-import { neueBewegung } from './bewegung.js?v=82da3f7590';
-import { neueLeuchten } from './leuchten.js?v=82da3f7590';
-import { neueDinge } from './dinge.js?v=82da3f7590';
-import { klang } from './klang.js?v=82da3f7590';
-import { neuesAnfassen } from './anfassen.js?v=82da3f7590';
-import { neueBuendel } from './buendeln.js?v=82da3f7590';
-import { neueSimulation } from './sim/simulation.js?v=82da3f7590';
-import { neuesWasser } from './wasser/wasser.js?v=82da3f7590';
-import { vorbereite, neueStile } from '../stile/daten/stil.js?v=82da3f7590';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=82da3f7590';
+import { platzhalter } from './platzhalter.js?v=cb02754b4e';
+import { GERAETE } from './geraete.js?v=cb02754b4e';
+import { ANSICHTEN, SZENEN, PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=cb02754b4e';
+import { standflaechen, nachWand } from './zerlegen.js?v=cb02754b4e';
+import { neueBewegung } from './bewegung.js?v=cb02754b4e';
+import { neueLeuchten } from './leuchten.js?v=cb02754b4e';
+import { neueDinge } from './dinge.js?v=cb02754b4e';
+import { klang } from './klang.js?v=cb02754b4e';
+import { neuesAnfassen } from './anfassen.js?v=cb02754b4e';
+import { neueBuendel } from './buendeln.js?v=cb02754b4e';
+import { neueSimulation } from './sim/simulation.js?v=cb02754b4e';
+import { neuesWasser } from './wasser/wasser.js?v=cb02754b4e';
+import { vorbereite, neueStile } from '../stile/daten/stil.js?v=cb02754b4e';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=cb02754b4e';
 
 const $ = (s) => document.querySelector(s);
 const buehne = $('#buehne'), bild = $('#bild');
@@ -92,8 +92,9 @@ async function ladeModell() {
   for (let versuch = 1; versuch <= 3; versuch++) {
     try {
       const gltf = await new GLTFLoader().loadAsync('modell/wohnung.glb?v=3ebaee8088', (e) => {
-        if (e.total) $('#laden').textContent = `Wohnung wird geladen, ${Math.min(100, Math.round((e.loaded / e.total) * 100))} %`;
+        $('#laden').textContent = `Wohnung wird geladen, ${Math.round(e.loaded / 1e6)} MB`; // e.total zählt gepackt, e.loaded entpackt
       });
+      $('#laden').textContent = 'Wohnung wird eingerichtet';
       return gltf.scene;
     } catch (fehler) {
       console.warn(`Modell nicht geladen, Versuch ${versuch} von 3.`, fehler);
@@ -1157,7 +1158,7 @@ async function waehleStil(n) {
   zeigeAusblicke();
   stelleLampen();
   wasser?.passe();
-  stelleLichterEin(zustand.qualitaet);
+  if (gestartet) stelleLichterEin(zustand.qualitaet);
   schattenNeu();
   return true;
 }
@@ -1167,6 +1168,7 @@ async function waehleStil(n) {
 let simulation, bewegung, leuchten, dinge, anfassen, buendel, wasser, stile = null;
 const holeAnsicht = (id) => { const a = [...ANSICHTEN, ...SZENEN].find((x) => x.id === id); return a.geraet && geraete.has(a.geraet) ? ansichtZu(geraete.get(a.geraet), a) : a; };
 const STUFEN = ['niedrig', 'mittel', 'hoch'];
+let gestartet = false; // Vor dem ersten Bild keine Lampenfassungen übersetzen, das hielte den Start um Sekunden auf
 function setzeQualitaet(q) {
   zustand.qualitaet = q;
   $('#grafik').value = q;
@@ -1174,7 +1176,7 @@ function setzeQualitaet(q) {
   sonne.shadow.mapSize.setScalar({ hoch: 2048, mittel: 2048, niedrig: 1024 }[q]);
   sonne.shadow.map?.dispose(); sonne.shadow.map = null;
   stile?.stufe(q);
-  stelleLichterEin(q);
+  if (gestartet) stelleLichterEin(q);
   simulation.qualitaet(q);
   wasser?.qualitaet(q);
   groesse();
@@ -1235,6 +1237,7 @@ setzeInnen(false);
 new ResizeObserver(groesse).observe(buehne);
 groesse();
 setzeQualitaet(amHandy.matches ? 'niedrig' : 'hoch');
+pruefePunktlichter();
 const wunsch = Number(new URLSearchParams(location.search).get('stil'));
 if (!(await waehleStil(STILE[wunsch - 1] ? wunsch : 1)) && wunsch > 1) await waehleStil(1);
 fahreZuAnsicht(ANSICHTEN[0], true);
@@ -1242,6 +1245,8 @@ hinweis('ansicht');
 $('#laden').hidden = true;
 $('#leiste').inert = false;
 renderer.setAnimationLoop(bildschritt);
+gestartet = true;
+setTimeout(() => stelleLichterEin(zustand.qualitaet), 400); // die Fassungen mit Lampen entstehen, während man sich schon umsieht
 // Direkter Einstieg in ein Beispiel: index.html#sim-rauch
 const einstieg = /^#sim-(\w+)$/.exec(location.hash)?.[1];
 if (document.querySelector(`[data-sim="${einstieg}"]`)) simulation.starte(einstieg);

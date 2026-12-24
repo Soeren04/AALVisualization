@@ -28,11 +28,11 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js?v=82da3f7590';
-import { eckenPass } from './ecken.js?v=82da3f7590';
-import { kantenPass } from './kanten.js?v=82da3f7590';
-import { malereiPass } from './malerei.js?v=82da3f7590';
-import { filmPass } from './film.js?v=82da3f7590';
+import { neuerBodenspiegel } from './boden.js?v=cb02754b4e';
+import { eckenPass } from './ecken.js?v=cb02754b4e';
+import { kantenPass } from './kanten.js?v=cb02754b4e';
+import { malereiPass } from './malerei.js?v=cb02754b4e';
+import { filmPass } from './film.js?v=cb02754b4e';
 
 const ORT = new URL('./', import.meta.url).href;
 const TONWERT = { AgX: THREE.AgXToneMapping, Neutral: THREE.NeutralToneMapping, ACES: THREE.ACESFilmicToneMapping, Linear: THREE.LinearToneMapping };
