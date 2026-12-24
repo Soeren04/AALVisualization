@@ -8,7 +8,7 @@ const WEISS = new THREE.Color(1, 1, 1);
 
 // Alles, was das Aussehen bestimmt, außer der Farbe.
 function fingerabdruck(m) {
-  const t = [m.type];
+  const t = [m.type, !!m.userData.boden]; // der Fußboden spiegelt
   for (const [k, v] of Object.entries(m)) {
     if (['uuid', 'name', 'color', 'userData', 'version', '_listeners'].includes(k)) continue;
     t.push(`${k}=${v === null || typeof v !== 'object' ? v : v.isTexture ? v.uuid : v.isColor ? v.getHexString() + v.r : v.toArray ? v.toArray() : JSON.stringify(v)}`);

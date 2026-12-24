@@ -163,7 +163,9 @@ vec3 entwickle(vec3 c) {
     #endif
     c = max(vec3(0.), (c - fogColor * nebel) / max(1. - nebel, .03));
   #endif
-  c = sRGBTransferEOTF(vec4(c, 1.)).rgb;
+  #ifndef LINEAR
+    c = sRGBTransferEOTF(vec4(c, 1.)).rgb;
+  #endif
   #ifdef NEUTRAL
     float spitze = max(c.r, max(c.g, c.b));
     if (spitze > .76) {
@@ -1103,10 +1105,10 @@ function neuePfuetze(teilen, boden, sperren, hoehen, ringzahl) {
 
 // ---------- Zusammenbau ----------
 
-export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, boden = BODEN, sperren = SPERREN }) {
+export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, boden = BODEN, sperren = SPERREN, zielbild = () => null }) {
   const gruppe = new THREE.Group();
   gruppe.name = 'Wasser';
-  let stufe = STUFEN.hoch, zeit = 0, abzugBild = -1, puls = 0;
+  let stufe = STUFEN.hoch, zeit = 0, abzugBild = -1, puls = 0, linear = false, bereit = false, kopie = null;
   const mass = new THREE.Vector2(), abzug = new THREE.FramebufferTexture(4, 4);
   abzug.minFilter = abzug.magFilter = THREE.LinearFilter;
   const licht = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]);
@@ -1117,7 +1119,7 @@ export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, bo
   function richte(m) {
     m.defines = { SCHRITTE: stufe.schritte, RINGE: stufe.ringe, RAEUME: boden.length };
     if (stufe.abzug) m.defines.ABZUG = '';
-    if (renderer.toneMapping === THREE.NeutralToneMapping) m.defines.NEUTRAL = '';
+    if (linear) m.defines.LINEAR = ''; else if (renderer.toneMapping === THREE.NeutralToneMapping) m.defines.NEUTRAL = '';
     m.needsUpdate = true;
   }
   // ort: ein Punkt im Raum, dessen Wände sich im Wasser spiegeln
@@ -1132,13 +1134,34 @@ export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, bo
 
   // Kopiert das bis hierher fertige Bild, einmal je Zeichnung und erst, wenn das erste Wasser an der Reihe ist.
   function vorZeichnen() {
-    const nr = renderer.info.render.frame;
-    if (abzugBild === nr || !stufe.abzug || renderer.getRenderTarget()) return;
+    const nr = renderer.info.render.frame, ziel = renderer.getRenderTarget();
+    if (abzugBild === nr || !stufe.abzug || (ziel && (!kopie || ziel !== zielbild()))) return;
     abzugBild = nr;
+    if (ziel) { loese(ziel); return; }
     renderer.getDrawingBufferSize(mass);
     if (abzug.image.width !== mass.x || abzug.image.height !== mass.y) { abzug.dispose(); abzug.image.width = mass.x; abzug.image.height = mass.y; }
     renderer.copyFramebufferToTexture(abzug);
   }
+  // Mit Nachbearbeitung entsteht das Bild in einem Zwischenbild mit mehreren Abtastungen je Punkt, die hier gemittelt werden.
+  function loese(ziel) {
+    const gl = renderer.getContext(), p = renderer.properties.get(ziel), von = p.__webglMultisampledFramebuffer ?? p.__webglFramebuffer, { width: b, height: h } = ziel;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, von);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, renderer.properties.get(kopie).__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, b, h, 0, 0, b, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, von);
+  }
+  function passe() {
+    const ziel = zielbild();
+    if (!!ziel !== linear || !bereit) { bereit = true; linear = !!ziel; stoffe.forEach(richte); uebersetze(); }
+    if (ziel && stufe.abzug && gruppe.visible && (kopie?.width !== ziel.width || kopie.height !== ziel.height)) {
+      kopie?.dispose();
+      kopie = new THREE.WebGLRenderTarget(ziel.width, ziel.height, { type: ziel.texture.type, depthBuffer: false });
+      renderer.initRenderTarget(kopie);
+    }
+    alle.uAbzug.value = linear && kopie ? kopie.texture : abzug;
+  }
+  // In Spiegelbildern und Umgebungsbildern fehlt das Wasser, dort passt der Abzug nicht.
+  szene.onBeforeRender = (r, s, k, ziel) => { gruppe.visible = !ziel || ziel === zielbild(); };
   const nimm = (netz) => { netz.onBeforeRender = vorZeichnen; netz.frustumCulled = false; gruppe.add(netz); return netz; };
 
   const strahlen = {}, mulden = {}, ueberlauf = {};
@@ -1192,6 +1215,7 @@ export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, bo
 
   function schritt(dt, stand) {
     let bewegt = false;
+    passe();
     zeit = (zeit + dt) % 3600;
     alle.uZeit.value = zeit;
     alle.uUmgebung.value = szene.environment;
@@ -1278,11 +1302,15 @@ export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, bo
   const probe = new THREE.Group(), punkt = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3));
   for (const [vertexShader, fragmentShader, mehr] of [[FLAECHE_V, FLAECHE_F, { depthWrite: true }], [FLAECHE_V, MARKE_F, { depthWrite: false, ...NUR_ALPHA }], [FILM_V, FILM_F, { depthWrite: false }], [BAND_V, BAND_F, { depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }]])
     probe.add(new THREE.Mesh(punkt, teilen({ vertexShader, fragmentShader, uniforms: {}, ...mehr }, einer)));
-  const uebersetze = () => Promise.all([probe, gruppe].map((g) => renderer.compileAsync(g, kamera, szene))).catch(() => {});
-  uebersetze();
+  function uebersetze() {
+    const vorher = renderer.getRenderTarget();
+    renderer.setRenderTarget(zielbild());
+    for (const g of [probe, gruppe]) renderer.compile(g, kamera, szene);
+    renderer.setRenderTarget(vorher);
+  }
 
   return {
-    gruppe, schritt,
+    gruppe, schritt, passe,
     qualitaet(q) { stufe = STUFEN[q] ?? STUFEN.hoch; tropfen.grenze = stufe.tropfen; stoffe.forEach(richte); uebersetze(); for (const m of Object.values(mulden)) m.wellen.stelle(-9, stufe.takt); },
     leere() {
       for (const s of Object.values(strahlen)) s.ruhe();

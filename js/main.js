@@ -14,6 +14,7 @@ import { neuesAnfassen } from './anfassen.js';
 import { neueBuendel } from './buendeln.js';
 import { neueSimulation } from './sim/simulation.js';
 import { neuesWasser } from './wasser/wasser.js';
+import { vorbereite, neueStile } from '../stile/daten/stil.js';
 import { hindernisse, gehe, schiebe, raumBei } from './kollision.js';
 
 const $ = (s) => document.querySelector(s);
@@ -114,6 +115,7 @@ marken.visible = false;
 szene.add(geraeteGruppe, marken);
 
 function baueAuf(modell) {
+  vorbereite(modell);
   szene.add(modell);
   modell.updateMatrixWorld(true);
   const gefunden = [], moebel = [], imWeg = [], [B, T] = daten.innenmass;
@@ -367,11 +369,16 @@ function bewegeWaende(dt) {
 
 function setzeInnen(an) {
   zustand.innen = an;
-  for (const d of [...decken, ...ausblicke]) d.visible = an;
+  for (const d of decken) d.visible = an;
+  zeigeAusblicke();
   setzeSonne();
   setzeHimmel();
+  stile?.licht();
   schattenNeu();
 }
+
+// Stile mit eigenem Himmel zeigen hinter den Fenstern nicht die gemalte Landschaft.
+function zeigeAusblicke() { for (const d of ausblicke) d.visible = zustand.innen && !d.userData.weg; }
 
 // ---------- Licht ----------
 
@@ -387,20 +394,29 @@ function setzeHimmel() {
   himmel.intensity = zustand.nacht ? (zustand.innen ? 0.7 : 0.35) : zustand.innen ? 1.95 : 1.45;
 }
 
-// Tag und Nacht folgen der Uhr der Simulation.
-function setzeLicht(nacht) {
-  zustand.nacht = nacht;
-  document.documentElement.dataset.licht = nacht ? 'nacht' : 'tag';
-  document.querySelectorAll('[data-licht]').forEach((b) => b.matches('button') && b.setAttribute('aria-pressed', String((b.dataset.licht === 'nacht') === nacht)));
+// Licht des ersten Stils. Die anderen Stile setzen ihr eigenes darüber.
+const studio = szene.environment;
+function grundlicht(nacht) {
   szene.background = nacht ? nachtHimmel : tagHimmel;
+  szene.environment = studio;
   szene.environmentIntensity = nacht ? 0.05 : 0.3;
   himmel.color.set(nacht ? 0x7f9bd6 : 0xe6f2ff);
   setzeHimmel();
   sonne.color.set(nacht ? 0x8fb0ff : 0xffe6bd);
   sonne.intensity = nacht ? 0.22 : 2.5;
-  zeigeNachtlichter();
-  leuchten.tageszeit(nacht ? 1 : 0.55);
   setzeSonne();
+}
+function stelleLampen() { leuchten.tageszeit((zustand.nacht ? 1 : 0.55) * (stile?.lampen ?? 1)); }
+
+// Tag und Nacht folgen der Uhr der Simulation.
+function setzeLicht(nacht) {
+  zustand.nacht = nacht;
+  document.documentElement.dataset.licht = nacht ? 'nacht' : 'tag';
+  document.querySelectorAll('[data-licht]').forEach((b) => b.matches('button') && b.setAttribute('aria-pressed', String((b.dataset.licht === 'nacht') === nacht)));
+  grundlicht(nacht);
+  stile?.tageszeit(nacht);
+  zeigeNachtlichter();
+  stelleLampen();
   faerbeGeraete();
   schattenNeu();
 }
@@ -421,18 +437,20 @@ async function uebersetzt() {
 // Die Einzelteile im Bündel werden nicht selbst gezeichnet und brauchen keine eigene Fassung.
 const gezeichnetes = new THREE.Group();
 gezeichnetes.traverse = (tu) => szene.traverse((o) => { if (o.layers.mask !== 2) tu(o); });
-const LICHTER = { hoch: [3, 6], mittel: [2, 5], niedrig: [0, 5] }; // Lampen mit Schatten, Lampen ohne
+const LICHTER = { hoch: [2, 6], mittel: [2, 5], niedrig: [0, 5] }; // Lampen mit Schatten, Lampen ohne. Mehr Schatten passen nicht in die 16 Bilder je Material
 const allePunktlichter = () => [...punktlichter, ...leuchten.lichter()];
 const mitSchatten = (l, q) => (nachtlichter.includes(l) ? q !== 'niedrig' : q === 'hoch');
-let lichtstufe = null, lichtauftrag = 0, aufwaermen = false;
-async function stelleLichterEin(q) {
+let lichtstufe = null, lichtauftrag = 0, aufwaermen = false, lichtlauf = Promise.resolve();
+function stelleLichterEin(q) { return (lichtlauf = baueLichter(q)); }
+async function baueLichter(q) {
   const nr = ++lichtauftrag, probe = new THREE.Group(), echte = allePunktlichter();
   const wieLampen = LICHTER[q].flatMap((n, i) => Array(n).fill(i === 0)), wieFeste = punktlichter.map((l) => mitSchatten(l, q));
   for (const schatten of [...wieLampen, ...wieFeste]) probe.add(Object.assign(new THREE.PointLight(), { castShadow: schatten }));
   const vorher = echte.map((l) => l.visible);
   echte.forEach((l) => { l.visible = false; });
   szene.add(probe);
-  renderer.compile(gezeichnetes, kamera, szene);
+  const uebersetze = () => renderer.compile(gezeichnetes, kamera, szene);
+  if (stile) stile.fuerZiel(uebersetze); else uebersetze();
   szene.remove(probe);
   echte.forEach((l, i) => { l.visible = vorher[i]; });
   await uebersetzt();
@@ -871,7 +889,7 @@ function fasseAn(t) {
   if (t.ding) {
     dinge.klick(t.ding);
     if (dinge.inHand) { orbit.enabled = false; bild.classList.add('haelt'); $('#hinweis').classList.add('weg'); schattenNeu(); }
-  } else if (t.lampen) { leuchten.schalte(t.lampen); klang.spiele('schalter'); }
+  } else if (t.lampen) { leuchten.schalte(t.lampen); stile?.lichtNeu(); klang.spiele('schalter'); }
   else if (!simulation.griff(t)) bewegung.stelle(t.name, t.soll > 0.5 ? 0 : 1);
   zeichne();
 }
@@ -1047,10 +1065,12 @@ function zeigeMarken() {
 
 // ---------- Ablauf ----------
 
+const _mass = new THREE.Vector2();
 function groesse() {
   const b = buehne.clientWidth, h = buehne.clientHeight;
   if (!b || !h) return;
   renderer.setSize(b, h, false);
+  renderer.getDrawingBufferSize(_mass); stile?.groesse(_mass.x, _mass.y);
   kamera.aspect = b / h;
   setzeAusschnitt();
   if (zustand.ansicht && !zustand.fahrt) fahreZuAnsicht(zustand.ansicht, true);
@@ -1071,6 +1091,15 @@ function folgeMeldung(dt) {
   setzeAusschnitt();
   if (zustand.ansicht && !zustand.fahrt) stelleKamera(zustand.ansicht);
   zeichne();
+}
+
+function zeichneBild() {
+  if (!stile) { renderer.render(szene, kamera); return; }
+  // Von oben spiegelt der Fußboden kaum, dann entfällt das zweite Zeichnen der Wohnung.
+  const { werte } = stile.boden, kraft = werte.x;
+  if (kamera.getWorldDirection(_hilf).y < -0.5) werte.x = 0;
+  stile.zeichne();
+  werte.x = kraft;
 }
 
 let vorher = 0;
@@ -1094,15 +1123,48 @@ function bildschritt(jetzt) {
   zeigeNamen();
   pruefePunktlichter();
   buendel.gleicheAb();
+  stile?.raum(zustand.innen ? raummitte[raumBei(kamera.position.x, -kamera.position.z, daten)] ?? null : null);
   szene.matrixWorldAutoUpdate = false; // hat gleicheAb schon erledigt
-  renderer.render(szene, kamera);
+  zeichneBild();
   szene.matrixWorldAutoUpdate = true;
-  dinge.zeichne(renderer, sonne, himmel, buendel);
+  if (!stile?.wechselt) dinge.zeichne(renderer, sonne, himmel, buendel);
+}
+
+// ---------- Stil ----------
+
+const STILE = ['Freundlich', 'Gemalt', '1980er', 'Effekte', 'Zeichnung'];
+STILE.forEach((name, i) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+  b.dataset.stil = i + 1;
+  b.setAttribute('aria-pressed', 'false');
+  b.addEventListener('click', () => waehleStil(i + 1));
+  $('.stile').append(b);
+});
+// Schaltet um, ohne die Seite neu zu laden: Kamera, Türen, Licht und Simulation bleiben. Ergebnis: gelungen?
+async function waehleStil(n) {
+  if (!stile) return false;
+  const knoepfe = [...document.querySelectorAll('[data-stil]')], ihrer = knoepfe[n - 1];
+  ihrer.setAttribute('aria-busy', 'true');
+  let ging = false;
+  await lichtlauf; // sonst bricht der Wechsel eine laufende Übersetzung ab
+  try { ging = await stile.setze(n, { nacht: zustand.nacht }); } catch (fehler) { console.warn(`Stil ${n} lässt sich nicht laden.`, fehler); }
+  ihrer.removeAttribute('aria-busy');
+  knoepfe.forEach((b, i) => { b.title = stile.daten[i + 1]?.name ?? ''; b.setAttribute('aria-pressed', String(i + 1 === stile.nr)); });
+  if (!ging) return false;
+  const ort = new URL(location.href);
+  if (n > 1) ort.searchParams.set('stil', n); else if (ort.searchParams.has('stil')) ort.searchParams.delete('stil');
+  if (n > 1 || /[?&]stil=/.test(location.search)) history.replaceState(null, '', ort);
+  zeigeAusblicke();
+  stelleLampen();
+  wasser?.passe();
+  stelleLichterEin(zustand.qualitaet);
+  schattenNeu();
+  return true;
 }
 
 // ---------- Grafikstufe ----------
 
-let simulation, bewegung, leuchten, dinge, anfassen, buendel, wasser;
+let simulation, bewegung, leuchten, dinge, anfassen, buendel, wasser, stile = null;
 const holeAnsicht = (id) => { const a = [...ANSICHTEN, ...SZENEN].find((x) => x.id === id); return a.geraet && geraete.has(a.geraet) ? ansichtZu(geraete.get(a.geraet), a) : a; };
 const STUFEN = ['niedrig', 'mittel', 'hoch'];
 function setzeQualitaet(q) {
@@ -1111,6 +1173,7 @@ function setzeQualitaet(q) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, { hoch: 2, mittel: 1.25, niedrig: 1 }[q]));
   sonne.shadow.mapSize.setScalar({ hoch: 2048, mittel: 2048, niedrig: 1024 }[q]);
   sonne.shadow.map?.dispose(); sonne.shadow.map = null;
+  stile?.stufe(q);
   stelleLichterEin(q);
   simulation.qualitaet(q);
   wasser?.qualitaet(q);
@@ -1133,11 +1196,19 @@ baueAuf(await ladeModell());
 bewegung = neueBewegung(szene);
 leuchten = neueLeuchten({ szene, kamera, bewegung, welt, raumVon: (x, y) => raumBei(x, y, daten), raeume: { ...daten.raeume, Balkon: daten.balkon } });
 dinge = neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon: (x, y) => raumBei(x, y, daten) });
-buendel = neueBuendel({ szene, netze, eigene: new Set([...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
+// Die fünf Stile. Fehlt das Modul oder eins seiner Bilder, bleibt die Wohnung im ersten Stil ohne Nachbearbeitung.
+const raummitte = Object.fromEntries(Object.entries(daten.raeume).map(([r, [x0, y0, x1, y1]]) => [r, welt((x0 + x1) / 2, (y0 + y1) / 2, 1.5)]));
+try {
+  stile = await neueStile({
+    renderer, szene, kamera, sonne, fuell: himmel, ausblicke, handy: amHandy.matches, raeume: Object.values(raummitte), grundlicht,
+    umgefaerbt() { szene.updateMatrixWorld(); buendel?.baue(); }, gezeichnet: gezeichnetes, neuZeichnen: zeichne,
+  });
+} catch (fehler) { console.warn('Die Stile lassen sich nicht laden.', fehler); $('#stil').hidden = true; }
+buendel = neueBuendel({ szene, netze, eigene: new Set([...(stile?.ferne ?? []), ...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
 buendel.baue();
 szene.traverse((o) => { const z = /Kochfeld_Sensortasten_(Zone_\d)$/.exec(o.name)?.[1]; if (z) platten.push([z, new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())]); });
 const wassermelder = geraete.get('GERAET_12_Wasser_Bad')?.mitte;
-wasser = neuesWasser({ szene, kamera, renderer, bewegung, melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null });
+wasser = neuesWasser({ szene, kamera, renderer, bewegung, melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null, zielbild: () => stile?.effekte?.ziel ?? null });
 anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser });
 bewegung.melde.zu = (t) => { if (t.dauer > 0.5) klang.spiele(t.tuer ? 'tuer' : 'schrank'); };
 document.querySelectorAll('[data-ton]').forEach((b) => b.addEventListener('click', () => {
@@ -1150,7 +1221,7 @@ simulation = neueSimulation({
   setzeNachtlichter(n) {
     if (Object.keys(n).every((r) => !!zustand.nachtlichter[r] === n[r])) return;
     zustand.nachtlichter = n;
-    zeigeNachtlichter(); faerbeGeraete();
+    zeigeNachtlichter(); faerbeGeraete(); stile?.lichtNeu();
   },
   leuchte(name, farbe) { if (zustand.leuchten[name] === farbe) return; zustand.leuchten[name] = farbe; faerbeGeraete(); },
   karteNeu, menue,
@@ -1163,6 +1234,8 @@ setzeInnen(false);
 new ResizeObserver(groesse).observe(buehne);
 groesse();
 setzeQualitaet(amHandy.matches ? 'niedrig' : 'hoch');
+const wunsch = Number(new URLSearchParams(location.search).get('stil'));
+if (!(await waehleStil(STILE[wunsch - 1] ? wunsch : 1)) && wunsch > 1) await waehleStil(1);
 fahreZuAnsicht(ANSICHTEN[0], true);
 hinweis('ansicht');
 $('#laden').hidden = true;
@@ -1173,4 +1246,4 @@ const einstieg = /^#sim-(\w+)$/.exec(location.hash)?.[1];
 if (document.querySelector(`[data-sim="${einstieg}"]`)) simulation.starte(einstieg);
 
 // Nur zum Prüfen in der Konsole.
-window.wohnung = { bewegung, wasser, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };
+window.wohnung = { bewegung, wasser, stile, waehleStil, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };

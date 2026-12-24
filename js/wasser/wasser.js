@@ -12,7 +12,7 @@ const KOERPER = [[6.9, 0, 8.6, 0.75], [6.42, 1.45, 6.82, 1.95]];                
 const SIEB = 0.25; // Der Siebkorb der Spüle hebt sich nur ein Stück, wenn er offen ist
 const ORT = { Wanne: 'die Badewanne', Waschbecken: 'das Waschbecken', Spuele: 'die Spüle' };
 
-export function neuesWasser({ szene, kamera, renderer, bewegung, melder }) {
+export function neuesWasser({ szene, kamera, renderer, bewegung, melder, zielbild }) {
   const becken = {}, auslaesse = {}, griffe = new Map(), stopfen = new Map(), spuelung = new Set(), v = new THREE.Vector3();
   szene.updateMatrixWorld(true);
   szene.traverse((o) => {
@@ -32,7 +32,7 @@ export function neuesWasser({ szene, kamera, renderer, bewegung, melder }) {
   if (becken.Wanne && bewegung.teile.has('MOEBEL_Wanne_Ueberlaufgriff')) stopfen.set('MOEBEL_Wanne_Ueberlaufgriff', { becken: 'Wanne', offen: 1, zu: 0 });
 
   const h = neueHydraulik({ becken, auslaesse, boden: BODEN, sperren: KOERPER, melder });
-  const bild = neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, boden: BODEN, sperren: KOERPER });
+  const bild = neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, boden: BODEN, sperren: KOERPER, zielbild });
   szene.add(bild.gruppe);
   const stand = h.stand, hoerer = [];
   let wach = false, reste = 0;
@@ -111,6 +111,7 @@ export function neuesWasser({ szene, kamera, renderer, bewegung, melder }) {
       return an;
     },
     qualitaet: (q) => bild.qualitaet(q),
+    passe: () => bild.passe(), // nach einem Stilwechsel
     zurueck() { h.zurueck(); bild.leere(); klang.dauer('wasser', false); wach = false; reste = 0; for (const b in becken) stelleStopfen(b, true); },
   };
 }

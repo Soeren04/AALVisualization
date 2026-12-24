@@ -54,6 +54,11 @@ h2 { font-size: 14px; margin: 0 0 8px; }
 #menueinhalt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 #menue { display: none; }
 
+.stile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.stile button { border: 1px solid var(--linie); border-radius: 12px; background: none; padding: 8px 2px; min-height: 40px; font-size: 14px; }
+.stile button[aria-busy] { animation: laedt .7s ease-in-out infinite alternate; }
+@keyframes laedt { to { opacity: .35; } }
+
 .wahl { flex: none; display: flex; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; }
 .wahl button { flex: 1 1 auto; border: 0; background: none; padding: 9px 6px; min-height: 40px; font-size: 14px; }
 .wahl button + button { border-left: 1px solid var(--linie); }
@@ -246,6 +251,9 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
   .antworten { margin-top: 6px; }
   #ansage { padding: 8px 12px; bottom: 10px; } #ansage p { font-size: 15px; }
   body:has(#sim-frist:not([hidden])) #ansage { bottom: 72px; }
+  #leiste:not(.offen) #stil, #stil h2 { display: none; }
+  .stile { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .stile button { min-height: 44px; font-size: 13px; }
   #schnell { display: flex; gap: 8px; }
   #schnell .wahl { flex: 1; }
   .wahl button, .knoepfe button, .schritte button, .antworten button { min-height: 44px; }
