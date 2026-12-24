@@ -1,7 +1,7 @@
-// Verbindet Ablauflogik, 3D-Wirkung und Bedienfeld.
+// Verbindet Ablauflogik, 3D-Wirkung und Bedienfeld. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 import * as THREE from 'three';
-import { neueLogik, uhr, imFenster, ORTE, ZEITEN, STD, WOCHENTAGE, TAG } from './logik.js';
-import { SZENARIEN, TERMINE } from './szenarien.js';
+import { neueLogik, uhr, ORTE, STD, WOCHENTAGE, TAG } from './logik.js';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js';
 import { neuerRauch } from './rauch.js';
 import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung } from './effekte.js';
 
@@ -14,25 +14,29 @@ const GERAET = {
 const LAUTSPRECHER = { flur: 'GERAET_20_Lautsprecher_Flur', schlafzimmer: 'GERAET_21_Lautsprecher_Schlafzimmer' };
 // Brandherd: Möbelstück und Höhe
 const HERD = { Kueche: ['MOEBEL_Kueche_Topf', 1.0], Wohnzimmer: ['MOEBEL_Wohnzimmer_Ohrensessel', 0.5], Schlafzimmer: ['MOEBEL_Nachttisch', 0.56], Gaestezimmer: ['MOEBEL_Gaestezimmer_Schreibtisch', 0.76], Flur: ['MOEBEL_Kommode', 0.82], Bad: ['MOEBEL_Bad_Waeschekorb', 0.45] };
-const PLATZ = { bett: [7.55, 7.3, 0.62], bettkante: [7.35, 6.3], schlafzimmer: [6.9, 5.7], flur: [2.5, 3.9], kueche: [1.1, 1.9], bad: [7.55, 1.55], wohnzimmer: [3.2, 6.9], gaestezimmer: [5.2, 2.2], draussen: [-0.75, 3.95] };
-const RAUM = { bett: 'Schlafzimmer', bettkante: 'Schlafzimmer', schlafzimmer: 'Schlafzimmer', flur: 'Flur', kueche: 'Kueche', bad: 'Bad', wohnzimmer: 'Wohnzimmer', gaestezimmer: 'Gaestezimmer' };
+const PLATZ = { bett: [7.55, 7.3, 0.62], bettkante: [7.35, 6.3], schlafzimmer: [6.9, 5.7], flur: [2.5, 3.9], kueche: [1.1, 1.9], bad: [7.55, 1.55], wohnzimmer: [3.2, 6.9], gaestezimmer: [5.2, 2.2], balkon: [3.65, 9.45], draussen: [-0.75, 3.95] };
+const RAUM = { bett: 'Schlafzimmer', bettkante: 'Schlafzimmer', schlafzimmer: 'Schlafzimmer', flur: 'Flur', kueche: 'Kueche', bad: 'Bad', wohnzimmer: 'Wohnzimmer', gaestezimmer: 'Gaestezimmer', balkon: 'Balkon' };
+const RAUMORT = { Schlafzimmer: 'schlafzimmer', Flur: 'flur', Kueche: 'kueche', Bad: 'bad', Wohnzimmer: 'wohnzimmer', Gaestezimmer: 'gaestezimmer', Balkon: 'balkon' };
 const FRISTNAME = {
   bad: 'Ansage im Bad', herdAnsage: 'Ansage zum Herd', herdAus: 'Herd wird abgeschaltet', sperre: 'Herdsperre endet', laenger: '„Backofen läuft länger“ endet',
-  tab10: 'Tabletten prüfen', tab1130: 'Tabletten prüfen', tuer: 'Prüfung der Wohnungstür', stufe: 'zurück auf Stufe 3', rauchEnde: 'Rauchalarm endet',
+  tab10: 'Tabletten prüfen', tab1130: 'Tabletten prüfen', tuer: 'Prüfung der Wohnungstür', stufe: 'Zurück auf Stufe 3', rauchEnde: 'Rauchalarm endet',
 };
 const LICHT = { schlafzimmer: 'Schlafzimmer', flur: 'Flur', bad: 'Bad' };
-const TEMPO = [[1, 'Echtzeit'], [10, '10-fach'], [60, '1 min = 1 s'], [300, '5 min = 1 s']];
+const TEMPO = [['auto', 'Auto', 'Zeitraffer läuft, sobald eine Frist läuft'], [1, '1×', 'Echtzeit'], [10, '10×', '10-fach'], [60, '60×', '1 Minute in 1 Sekunde'], [300, '300×', '5 Minuten in 1 Sekunde']];
+const EILIG = /^(bad|herdAnsage|herdAus|notfall|tuer|ausfall-.+)$/; // Fristen, auf die man beim Zusehen wartet
+const ZEICHEN = { an: 'M4 2.5h3v11H4zM9 2.5h3v11H9z', aus: 'M4.5 2l9 6-9 6z' };
 
 const el = (tag, mehr = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), mehr); e.append(...kinder.filter((k) => k !== null && k !== undefined)); return e; };
 const knopf = (text, tun, klasse = '') => { const b = el('button', { type: 'button', textContent: text, className: klasse }); b.addEventListener('click', tun); return b; };
 
 export function neueSimulation(api) {
-  const { szene, kamera, daten, geraete, welt, zustand } = api;
+  const { szene, kamera, daten, geraete, welt, zustand, bewegung } = api;
   const $ = (s) => document.querySelector(s);
-  let l = null, szenario = null, wahl = null, zusatz = new Set(), rauch = null;
-  let laeuft = false, tempo = 60, sprung = null, bremse = 0, lauf = 0, echt = 0, anzeigeAlt = '', antwortenAlt = '';
+  let l = null, szenario = FREI, wahl = null, zusatz = new Set(), rauch = null;
+  let laeuft = true, tempo = 'auto', eile = null, sprung = null, bremse = 0, lauf = 0, echt = 0, anzeigeAlt = '', antwortenAlt = '';
   let warteschlange = [], spricht = null, sprechRest = 0, wellenUhr = 0, piepUhr = 0;
-  let nachrichten = [], pfad = [], warter = [], karteAuf = null;
+  let nachrichten = [], pfad = [], warter = [], karteAuf = null, hier = null, puls = 0;
+  const zu = new Set(), sichtbar = {}; // weggeklickte Handys, Restzeit der übrigen
 
   // ---------- 3D ----------
   const signale = neueSignale(szene), markierung = neueMarkierung(), flammen = neueFlammen();
@@ -40,12 +44,9 @@ export function neueSimulation(api) {
   const feuerlicht = new THREE.PointLight(0xffa95e, 0, 7, 1.7);
   feuerlicht.shadow.mapSize.setScalar(512); feuerlicht.shadow.bias = -0.004; feuerlicht.shadow.normalBias = 0.03; feuerlicht.shadow.camera.near = 0.05;
   api.punktlichter.push(feuerlicht);
-  const platte = new THREE.Mesh(new THREE.CircleGeometry(0.1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff4a1c, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
-  platte.position.copy(welt(0.17, 1.34, 0.9235));
-  szene.add(markierung.gruppe, flammen.gruppe, rauchkoerper.gruppe, feuerlicht, platte);
+  szene.add(markierung.gruppe, flammen.gruppe, rauchkoerper.gruppe, feuerlicht);
 
   // Türblätter, Schranktür und Fächer des Dosierers bewegen sich mit.
-  const { bewegung } = api;
   const suche = (muster) => [...bewegung.teile.keys()].filter((n) => muster.test(n));
   const schranktuer = suche(/Medikamentenschrank.*_Tuer$/);
   const faecher = suche(/Dosierer.*Klappe_\d$/).sort();
@@ -63,9 +64,11 @@ export function neueSimulation(api) {
   const ortVon = (name) => geraete.get(name)?.mitte;
   const pulsiere = (sensor, farbe = 0x1fb5a8, wahlen) => { const o = ortVon(GERAET[sensor]); if (o) signale.ring(o, farbe, wahlen); };
 
-  function setzeMarke(ort, sofort = false) {
-    const [x, y, z = 0] = PLATZ[ort], m = markierung.gruppe;
+  // stelle: genauer Platz [x, y] statt der Mitte des Raums
+  function setzeMarke(ort, sofort = false, stelle = null) {
+    const [x, y, z = 0] = stelle ?? PLATZ[ort], m = markierung.gruppe;
     const ziel = welt(x, y, z + 0.03);
+    puls = 5;
     if (sofort) { m.position.copy(ziel); pfad = []; return; }
     // Über die Rundgangspunkte, damit die Markierung durch die Türen läuft.
     const von = [m.position.x, -m.position.z];
@@ -100,11 +103,8 @@ export function neueSimulation(api) {
   function gleicheAb() { // Aktoren in 3D nachziehen
     const s = l.s;
     api.setzeNachtlichter({ Schlafzimmer: l.lichtAn('schlafzimmer'), Flur: l.lichtAn('flur'), Bad: l.lichtAn('bad') });
-    const nacht = !l.hellDraussen();
-    if (zustand.nacht !== nacht) api.setzeLicht(nacht);
-    platte.material.opacity = s.herdAn ? 0.8 : 0;
-    api.leuchte('GERAET_X8_Kochfeld_Sensortasten', s.herdAn ? 0xff3a10 : null);
-    api.leuchte('GERAET_X9_Backofen_Sensortasten', s.herdAn ? 0xffb050 : null);
+    for (const n of [1, 2, 3, 4]) api.leuchte(`Kochfeld_Sensortasten_Zone_${n}`, s.herdTeile.has(`Zone_${n}`) ? 0xff3a10 : null);
+    api.leuchte('Backofen_Sensortasten_Innenlicht', s.herdTeile.has('ofen') ? 0xffb050 : null);
     tuer('Wohnungstuer', s.tuerOffen);
     schranktuer.forEach((n) => bewegung.stelle(n, s.schrankOffen ? 1 : 0));
     zeigeFaecher();
@@ -128,6 +128,7 @@ export function neueSimulation(api) {
     }
     if (e.art === 'meldung') {
       nachrichten.unshift({ ...e, id: Math.random() });
+      zu.delete(e.an); sichtbar[e.an] = 25;
       schreibe(e.zeit, `Nachricht an ${e.an}: ${e.text}`, e.ton === 'laut' ? 'warn' : 'nachricht', e.annahme);
       zeigeHandys(); halt();
     }
@@ -137,29 +138,17 @@ export function neueSimulation(api) {
   function halt() { sprung = null; bremse = 2.4; }
 
   // ---------- Bedienfeld ----------
-  const feld = $('#simulation'), handys = $('#handys'), sprechblase = $('#ansage');
-  const uhrEl = el('strong', { id: 'sim-uhr' }), tagEl = el('span'), fristEl = el('p', { id: 'sim-frist' });
-  const pauseK = knopf('Start', () => { laeuft = !laeuft; zeigeStand(); }, 'haupt');
-  const weiterK = knopf('Nächstes Ereignis', () => springe());
-  const neuK = knopf('Zurücksetzen', () => starte(szenario.id));
-  const tempoEl = el('div', { className: 'wahl', role: 'group', ariaLabel: 'Zeitraffer' }, ...TEMPO.map(([t, n]) => { const b = knopf(n, () => { tempo = t; laeuft = true; zeigeStand(); }); b.dataset.tempo = t; return b; }));
-  const titelEl = el('h2'), textEl = el('p', { className: 'leise' }), wahlEl = el('div', { className: 'simwahl' }), schritteEl = el('div', { className: 'knoepfe breit' });
-  const standEl = el('dl', { id: 'sim-stand' }), stufenEl = el('div', { className: 'wahl', role: 'group', ariaLabel: 'Sicherheitsstufe' }, ...[3, 2, 1, 0].map((n) => { const b = knopf(`Stufe ${n}`, () => tu((x) => x.setzeStufe(n))); b.dataset.stufe = n; return b; }));
-  const protokollEl = el('ol', { id: 'sim-protokoll' });
-  const lichtEl = el('div', { className: 'wahl', role: 'group', ariaLabel: 'Orientierungslichter von Hand' }, ...['schlafzimmer', 'flur', 'bad'].map((r) => { const b = knopf(LICHT[r], () => tu((x) => x.lichtschalter(r))); b.dataset.lichtort = r; return b; }));
-  const szenenEl = el('div', { className: 'knoepfe', id: 'sim-szenen' }, ...SZENARIEN.map((s) => { const b = knopf(s.name, () => starte(s.id)); b.dataset.sim = s.id; return b; }));
-  feld.append(
-    el('section', {}, szenenEl),
-    el('section', { className: 'simkopf' }, titelEl, textEl, wahlEl),
-    el('section', { className: 'simuhr' }, el('div', { className: 'uhrzeile' }, uhrEl, tagEl), fristEl, el('div', { className: 'steuer' }, pauseK, weiterK, neuK)),
-    el('section', { className: 'simtempo' }, tempoEl),
-    el('section', {}, el('h2', { textContent: 'Was tut Margarete?' }), schritteEl),
-    el('section', {}, el('h2', { textContent: 'Orientierungslichter von Hand' }), lichtEl, el('p', { className: 'leise', textContent: 'Schaltet ein Ablauf das Licht, ist es danach wieder wie vorher.' })),
-    el('section', {}, el('h2', { textContent: 'Sicherheitsstufe (stellt Julia ein)' }), stufenEl),
-    el('section', {}, el('h2', { textContent: 'Stand' }), standEl),
-    el('section', {}, el('h2', { textContent: 'Protokoll' }), protokollEl),
-    el('p', { className: 'leise', textContent: 'Simulation ohne Verbindung zu echten Geräten. Der Punkt am Boden zeigt, wo Margarete ist. Das System selbst kennt nur den Ort des letzten Sensors.' }),
-  );
+  const handys = $('#handys'), sprechblase = $('#ansage'), uhrEl = $('#sim-uhr'), tagEl = $('#sim-tag'), fristEl = $('#sim-frist'), pauseK = $('#sim-pause');
+  const beispielEl = $('#beispiel'), wahlEl = $('#beispiel .simwahl'), schritteEl = $('#beispiel .schritte'), margareteEl = $('#margarete .schritte'), standEl = $('#sim-stand'), protokollEl = $('#sim-protokoll');
+  const tempoEl = $('#tempo'), stufenEl = $('#sim-stufen'), szenenEl = $('#sim-szenen');
+  pauseK.addEventListener('click', () => { laeuft = !laeuft; zeigeStand(); });
+  fristEl.querySelector('button').addEventListener('click', () => springe());
+  $('#beispiel-ende').addEventListener('click', () => beende());
+  $('#handys-zeigen').addEventListener('click', () => { for (const m of nachrichten) { zu.delete(m.an); sichtbar[m.an] = 25; } zeigeHandys(); });
+  sprechblase.addEventListener('click', () => { spricht = null; sprechblase.hidden = true; });
+  for (const [t, n, titel] of TEMPO) { const b = knopf(n, () => { tempo = t; laeuft = true; zeigeStand(); }); b.dataset.tempo = t; b.title = titel; b.setAttribute('aria-label', titel); tempoEl.append(b); }
+  for (const n of [3, 2, 1, 0]) { const b = knopf(`Stufe ${n}`, () => tu((x) => x.setzeStufe(n))); b.dataset.stufe = n; stufenEl.append(b); }
+  for (const s of SZENARIEN) { const b = knopf(s.name, () => { starte(s.id); api.menue(false); }); b.dataset.sim = s.id; szenenEl.append(b); }
 
   const wartend = (sek) => new Promise((ok) => warter.push({ wann: l.s.zeit + sek, ok }));
   async function tu(f) {
@@ -169,12 +158,35 @@ export function neueSimulation(api) {
     try { await f(l, warte, wahl, simApi); } catch (e) { if (e.message !== 'abgebrochen') throw e; return; }
     if (mein === lauf) nachTat();
   }
-  let markenOrt = null;
+  let markenOrt = null, markenStelle = null;
   function nachTat() {
-    if (markenOrt !== l.s.ort) { markenOrt = l.s.ort; setzeMarke(l.s.ort); }
+    if (markenOrt !== l.s.ort || markenStelle) { markenOrt = l.s.ort; setzeMarke(l.s.ort, false, markenStelle); markenStelle = null; }
     if (szenario.id === 'medikamente' && l.s.schrankOffen) pfad = [welt(4.1, 6.3, 0.03)];
     gleicheAb(); zeigeStand(); zeigeHandys();
   }
+
+  // ---------- Margarete ----------
+  // Wer durch die Wohnung läuft, ist Margarete: Die Sensoren reagieren auf die Kamera. In einem Beispiel bleibt sie eine eigene Person.
+  const alsMargarete = () => szenario === FREI && zustand.innen && zustand.modus !== 'ansicht';
+  function folgeKamera() {
+    if (!alsMargarete()) { hier = null; return; }
+    const x = kamera.position.x, y = -kamera.position.z, raum = api.raumBei(x, y, daten);
+    if (!RAUMORT[raum]) return;
+    const ort = raum === 'Schlafzimmer' && Math.hypot(x - PLATZ.bettkante[0], y - PLATZ.bettkante[1]) < 1.1 ? 'bettkante' : RAUMORT[raum];
+    if (ort === hier) return;
+    hier = ort;
+    if (l.s.ort !== ort) { l.geh(ort); nachTat(); }
+  }
+  // Von außen gesehen geht sie dorthin, wo man etwas anfasst. Liegt sie reglos da, bleibt sie, wo sie ist.
+  function geheZu(raum, x, y, genau = false) {
+    if (alsMargarete() || !RAUMORT[raum] || l.s.ort === 'draussen' || (!l.s.aktiv && l.s.ort !== 'bett')) return;
+    const da = RAUM[l.s.ort] === raum;
+    if (da && l.s.ort === 'bett') return;
+    markenStelle = genau ? [x, y] : api.PUNKTE[api.naechsterPunkt(x, y, raum)];
+    if (da) l.bewegt(true); else l.geh(RAUMORT[raum]);
+  }
+  const imRaum = (ort) => ({ flur: 'in den Flur', balkon: 'auf den Balkon' })[ort] ?? ORTE[ort].replace(/^im /, 'ins ').replace(/^in der /, 'in die ');
+
   const simApi = {
     brennt: () => !!rauch?.ort && !rauch.geloescht,
     loesche() { rauch.loesche(); schreibe(l.s.zeit, 'Das Feuer ist gelöscht, die Wohnung wird gelüftet.', 'gut'); },
@@ -186,21 +198,31 @@ export function neueSimulation(api) {
     while (protokollEl.children.length > 80) protokollEl.lastChild.remove();
   }
 
+  function fuelleSchritte(feld, liste) {
+    const schluessel = liste.map((x) => x.name).join('|');
+    if (feld.dataset.stand === schluessel) return;
+    feld.dataset.stand = schluessel;
+    feld.replaceChildren(...liste.map((x) => knopf(x.name, () => tu(x.tun))));
+  }
+  let laeuftAlt = null;
   function zeigeStand() {
     if (!l) return;
     const s = l.s;
-    pauseK.textContent = laeuft ? 'Pause' : 'Weiter';
-    tempoEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.tempo) === tempo)));
+    if (laeuftAlt !== laeuft) {
+      laeuftAlt = laeuft;
+      pauseK.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ZEICHEN[laeuft ? 'an' : 'aus']}"/></svg>`;
+      pauseK.setAttribute('aria-label', laeuft ? 'Zeit anhalten' : 'Zeit weiterlaufen lassen');
+    }
+    if (zustand.nacht === l.hellDraussen()) api.setzeLicht(!l.hellDraussen());
+    tempoEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tempo === String(tempo))));
     szenenEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sim === szenario.id)));
     stufenEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.stufe) === l.stufe())));
     const offen = szenario.schritte.filter((x) => x.wenn(l, simApi));
-    const schluessel = offen.map((x) => x.name).join('|');
-    if (schritteEl.dataset.stand !== schluessel) {
-      schritteEl.dataset.stand = schluessel;
-      schritteEl.replaceChildren(...offen.map((x) => knopf(x.name, () => tu(x.tun))));
-    }
+    fuelleSchritte(szenario === FREI ? margareteEl : schritteEl, offen);
+    $('#margarete').hidden = szenario !== FREI;
+    $('#sim-ort').textContent = alsMargarete() ? 'Du läufst als Margarete durch die Wohnung, die Sensoren reagieren auf dich.' : `Sie ist ${s.ort === 'draussen' ? 'außerhalb der Wohnung' : ORTE[s.ort]}. Ein Klick auf den Boden schickt sie in den Raum.`;
+    $('#handys-zeigen').hidden = !nachrichten.some((m) => zu.has(m.an));
     const lichter = Object.keys(LICHT).filter(l.lichtAn).map((r) => LICHT[r]);
-    lichtEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(l.lichtAn(b.dataset.lichtort))));
     const paare = [
       ['Margarete', s.ort === 'draussen' ? 'außerhalb der Wohnung' : `${ORTE[s.ort]}${s.aktiv || s.ort === 'bett' ? '' : ', reglos'}`],
       ['Radar im Bad', !l.lebt('bad') ? 'antwortet nicht' : !s.badBelegt ? 'niemand da' : s.radarVerloren ? 'verliert sie, gilt als belegt' : s.aktiv && s.ort === 'bad' ? 'Bewegung' : 'da, keine Bewegung'],
@@ -217,15 +239,28 @@ export function neueSimulation(api) {
     api.karteNeu();
     if (text !== anzeigeAlt) { anzeigeAlt = text; standEl.replaceChildren(...paare.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])); }
   }
+  const zwei = (n) => String(n).padStart(2, '0');
+  let uhrAlt = '', fristAlt = '';
   function zeigeUhr() {
-    const s = l.s;
-    uhrEl.textContent = `${uhr(s.zeit)}:${String(Math.floor(s.zeit % 60)).padStart(2, '0')}`;
-    tagEl.textContent = WOCHENTAGE[(s.wochentag + Math.floor(s.zeit / TAG)) % 7];
-    const n = l.fristen().filter((f) => (FRISTNAME[f.name] && (!f.name.startsWith('tab') || szenario.id === 'medikamente')) || f.name.startsWith('ausfall') || f.name === 'notfall').sort((a, b) => a.wann - b.wann)[0];
-    if (!n || n.wann - s.zeit > 6.1 * STD) { fristEl.textContent = 'Keine Frist läuft.'; return; }
-    const r = Math.max(0, Math.ceil(n.wann - s.zeit)), h = Math.floor(r / 3600);
+    const s = l.s, text = uhr(s.zeit), sek = `:${zwei(Math.floor(s.zeit % 60))}`;
+    if (uhrAlt !== text + sek) { uhrAlt = text + sek; uhrEl.replaceChildren(text, el('small', { textContent: sek })); }
+    const tag = WOCHENTAGE[(s.wochentag + Math.floor(s.zeit / TAG)) % 7];
+    if (tagEl.textContent !== tag) tagEl.textContent = tag;
+    const [satz, vor] = fristText() ?? ['', false];
+    if (fristAlt === satz) return;
+    fristAlt = satz;
+    fristEl.hidden = !satz;
+    fristEl.firstElementChild.textContent = satz;
+    fristEl.lastElementChild.hidden = !vor;
+  }
+  // Was als Nächstes passiert. Ergebnis: [Satz, lässt sich vorspulen] oder null
+  function fristText() {
+    const s = l.s, n = l.fristen().filter((f) => FRISTNAME[f.name] || f.name.startsWith('ausfall') || f.name === 'notfall').sort((a, b) => a.wann - b.wann)[0];
+    const eilig = n && EILIG.test(n.name), r = n ? Math.max(0, Math.ceil(n.wann - s.zeit)) : Infinity;
+    if (!eilig && s.herdAn && s.ort === 'kueche') return [alsMargarete() ? 'Der Herd ist an. Gehst du aus der Küche, zählt die Zeit.' : 'Der Herd ist an. Geht Margarete aus der Küche, zählt die Zeit.', false];
+    if (r > 6.1 * STD) return null;
     const name = n.name === 'notfall' ? { 1: 'Nachricht an Julia', 2: 'Nachricht an Ingrid M.', 3: 'Hausnotrufzentrale' }[s.notfall.stufe] : n.name.startsWith('ausfall') ? 'Meldung zum Sensor' : FRISTNAME[n.name];
-    fristEl.textContent = `${name} in ${h ? `${h} h ` : ''}${String(Math.floor((r % 3600) / 60)).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}`;
+    return [r < STD ? `${name} in ${zwei(Math.floor(r / 60))}:${zwei(r % 60)}` : `${name} um ${uhr(n.wann)} Uhr`, true];
   }
 
   // ---------- Handys ----------
@@ -240,13 +275,15 @@ export function neueSimulation(api) {
     return a;
   }
   function zeigeHandys() {
-    const wer = ['Julia', 'Ingrid M.', 'Hausnotrufzentrale'];
-    handys.replaceChildren(...wer.filter((w) => w !== 'Hausnotrufzentrale' || nachrichten.some((m) => m.an === w)).map((w) => {
+    const wer = ['Julia', 'Ingrid M.', 'Hausnotrufzentrale'].filter((w) => !zu.has(w) && nachrichten.some((m) => m.an === w));
+    handys.replaceChildren(...wer.map((w) => {
       // Je Thema nur die neueste Nachricht, ältere Stände stehen im Protokoll.
       const alle = nachrichten.filter((m, i) => m.an === w && nachrichten.findIndex((x) => x.an === w && x.thema === m.thema) === i);
-      return el('article', { className: `handy${alle.length ? '' : ' leer'}` },
-        el('h3', { textContent: w === 'Hausnotrufzentrale' ? w : `Handy von ${w}` }),
-        ...(alle.length ? alle.slice(0, 2).map((m, i) => {
+      const weg = knopf('×', () => { zu.add(w); if (karteAuf === w) karteAuf = null; zeigeHandys(); zeigeStand(); }, 'weg');
+      weg.setAttribute('aria-label', 'Nachricht schließen');
+      return el('article', { className: 'handy' },
+        el('h3', { textContent: w === 'Hausnotrufzentrale' ? w : `Handy von ${w}` }), weg,
+        ...alle.slice(0, 2).map((m, i) => {
           const a = antworten(m);
           return el('div', { className: `meldung ${m.ton === 'laut' ? 'laut' : ''}` },
             el('small', { textContent: `${uhr(m.zeit)} Uhr${m.ton === 'laut' ? ', mit Alarmton' : m.ton === 'ohne Ton' ? ', ohne Ton' : ''}` }),
@@ -254,8 +291,17 @@ export function neueSimulation(api) {
             m.antwort ? el('small', { className: 'antwort', textContent: `Antwort: ${m.antwort}` }) : null,
             a.length || m.karte ? el('div', { className: 'antworten' }, ...a.map(([t, f]) => knopf(t, () => { m.antwort = t; tu(f); })), m.karte && i === 0 ? knopf(karteAuf === w ? 'Karte schließen' : 'Karte öffnen', () => { karteAuf = karteAuf === w ? null : w; zeigeHandys(); }) : null) : null,
             m.karte && i === 0 && karteAuf === w ? alarmkarte() : null);
-        }) : [el('p', { className: 'leise', textContent: 'Keine Nachricht' })]));
+        }));
     }));
+  }
+  // Nachrichten, auf die niemand antworten muss, verschwinden von selbst. Im Protokoll stehen sie weiter.
+  function raeumeHandys(dt) {
+    let weg = false;
+    for (const w in sichtbar) {
+      if (zu.has(w) || karteAuf === w || handys.matches(':hover, :focus-within') || nachrichten.some((m) => m.an === w && antworten(m).length)) continue;
+      if ((sichtbar[w] -= dt) <= 0) { zu.add(w); delete sichtbar[w]; weg = true; }
+    }
+    if (weg) { zeigeHandys(); zeigeStand(); }
   }
   function alarmkarte() {
     const NS = 'http://www.w3.org/2000/svg', H = daten.innenmass[1];
@@ -304,27 +350,47 @@ export function neueSimulation(api) {
   }
 
   // ---------- Ablauf ----------
-  function starte(id) {
+  // Setzt die Wohnung in die Ausgangslage und lässt die Logik neu anlaufen.
+  function beginne(neu, tempoNeu) {
     lauf++;
-    szenario = SZENARIEN.find((s) => s.id === id);
-    if (titelEl.dataset.id !== id) { wahl = szenario.wahl?.start ?? null; zusatz = new Set(); titelEl.dataset.id = id; }
-    const nachtsBrand = szenario.id === 'rauch' && zusatz.has('nachts');
-    l = neueLogik({ start: nachtsBrand ? 2 * STD : szenario.start, ort: nachtsBrand ? 'bett' : szenario.ort, wochentag: szenario.id === 'morgen' ? Number(wahl) : 2, termin: szenario.id === 'morgen' ? TERMINE[wahl] : TERMINE[2] });
+    l = neueLogik(neu);
     l.hoere(empfange);
-    nachrichten = []; warteschlange = []; spricht = null; warter = []; sprung = null; bremse = 0; karteAuf = null;
+    nachrichten = []; warteschlange = []; spricht = null; warter = []; sprung = null; bremse = 0; karteAuf = null; hier = null; eile = null; markenStelle = null; pfad = [];
+    zu.clear();
     sprechblase.hidden = true; protokollEl.replaceChildren(); signale.leere();
-    tempo = szenario.tempo; laeuft = true; lauf++;
-    titelEl.textContent = szenario.titel; textEl.textContent = szenario.text;
-    baueWahl();
-    schreibe(l.s.zeit, szenario.text, 'info');
+    tempo = tempoNeu; laeuft = true; lauf++;
     rauch = neuerRauch(daten);
+    feuerOrt = null;
     bewegung.zurueck();
     zeigeFaecher(true);
-    feuerOrt = null;
-    if (szenario.id === 'rauch') entzuende(wahl);
+  }
+  function zeigeAnfang() {
+    beispielEl.hidden = szenario === FREI;
+    document.body.classList.toggle('beispiel', szenario !== FREI);
+    szenenEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sim === szenario.id)));
     setzeMarke(l.s.ort, true); markenOrt = l.s.ort;
-    markierung.gruppe.visible = true;
     gleicheAb(); zeigeStand(); zeigeHandys(); zeigeUhr();
+  }
+  // Freier Betrieb: Uhrzeit und Wochentag stimmen beim Öffnen der Seite, im Dunkeln beginnt es am Vormittag.
+  function frei(zeit = null) {
+    const j = new Date(), jetzt = j.getHours() * STD + j.getMinutes() * 60 + j.getSeconds(), wochentag = (j.getDay() + 6) % 7;
+    const start = zeit ?? (jetzt >= 8 * STD && jetzt < 16.5 * STD ? jetzt : 9.5 * STD), nachts = start >= 21 * STD || start < 6.5 * STD;
+    szenario = FREI; wahl = null; zusatz = new Set();
+    beginne({ start, ort: nachts ? 'bett' : 'wohnzimmer', wochentag, termin: TERMINE[wochentag] ?? '' }, 'auto');
+    zeigeAnfang();
+  }
+  function beende() { frei(l.s.zeit % TAG); }
+  function starte(id) {
+    const neu = szenario.id !== id;
+    szenario = SZENARIEN.find((s) => s.id === id);
+    if (neu) { wahl = szenario.wahl?.start ?? null; zusatz = new Set(); }
+    const nachtsBrand = szenario.id === 'rauch' && zusatz.has('nachts');
+    beginne({ start: nachtsBrand ? 2 * STD : szenario.start, ort: nachtsBrand ? 'bett' : szenario.ort, wochentag: szenario.id === 'morgen' ? Number(wahl) : 2, termin: szenario.id === 'morgen' ? TERMINE[wahl] : TERMINE[2] }, szenario.tempo);
+    beispielEl.querySelector('h2').textContent = szenario.titel; beispielEl.querySelector('p').textContent = szenario.text;
+    baueWahl();
+    schreibe(l.s.zeit, szenario.text, 'info');
+    if (szenario.id === 'rauch') entzuende(wahl);
+    zeigeAnfang();
     api.fahreZu(szenario.ansicht);
     if (szenario.los) tu(szenario.los);
   }
@@ -361,11 +427,20 @@ export function neueSimulation(api) {
     const f = l.naechste();
     const brennt = simApi.brennt() && !l.s.rauchAlarm;
     sprung = { bis: brennt ? l.s.zeit + 900 : f ?? l.s.zeit + 600, rest: 1.1 };
-    bremse = 0;
+    bremse = 0; laeuft = true;
   }
+  // Auto: Echtzeit, und sobald eine Frist läuft, so schnell, dass sie in etwa zehn Sekunden da ist.
+  function schnelle() {
+    if (tempo !== 'auto') return tempo;
+    const f = l.fristen().filter((x) => EILIG.test(x.name)).sort((a, b) => a.wann - b.wann)[0];
+    if (!f) { eile = null; return 1; }
+    if (eile?.name !== f.name || eile.wann !== f.wann) eile = { ...f, tempo: Math.min(90, Math.max(4, (f.wann - l.s.zeit) / 10)) };
+    return eile.tempo;
+  }
+  const qualmt = () => Object.values(rauch.dicke).some((d) => d > 0.001);
   function laufeZeit(sek) {
     // In Teilschritten, damit Rauch, Handlungen und Fristen in der richtigen Reihenfolge kommen.
-    const luft = rauch.glut > 0 || simApi.brennt() || Object.values(rauch.dicke).some((d) => d > 0.001);
+    const luft = rauch.glut > 0 || simApi.brennt() || qualmt();
     const ende = l.s.zeit + sek;
     while (l.s.zeit < ende - 1e-6) {
       const halte = [...warter.map((w) => w.wann), l.naechste() ?? Infinity].filter((t) => t > l.s.zeit);
@@ -394,21 +469,26 @@ export function neueSimulation(api) {
       zeigeStand();
     } else if (laeuft) {
       bremse = Math.max(0, bremse - dt);
-      laufeZeit(dt * (bremse > 0 ? Math.min(tempo, 2) : tempo));
+      const mal = schnelle();
+      laufeZeit(dt * (bremse > 0 ? Math.min(mal, 2) : mal));
     }
+    folgeKamera();
     zeigeUhr();
+    raeumeHandys(dt);
     if ((standUhr -= dt) <= 0) { standUhr = 0.25; zeigeStand(); }
     sprichWeiter(dt);
     if (l.s.rauch.size && (piepUhr -= dt) <= 0) { piepUhr = 0.8; for (const r of l.s.rauch) pulsiere(`rauch${r}`, 0xff3b30, { groesse: 0.8, dauer: 0.9 }); }
 
     bewegeMarke(dt);
-    markierung.schritt(echt, l.s.aktiv || l.s.ort === 'draussen');
+    puls = Math.max(0, puls - dt);
+    markierung.gruppe.visible = !alsMargarete();
+    markierung.schritt(echt, l.s.aktiv || l.s.ort === 'draussen', puls > 0);
     const signal = signale.schritt(dt, kamera);
     flammen.schritt(echt, rauch.glut, zustand.innen);
     rauchkoerper.schritt(echt, rauch, feuerOrt, kamera, zustand.nacht ? 0.32 : 1, zustand.innen);
     feuerlicht.intensity = rauch.glut * (zustand.nacht ? 0.75 : 0.55) * (5.5 + 1.6 * Math.sin(echt * 13.1) * Math.sin(echt * 7.7) + 1.1 * Math.sin(echt * 23.7));
     nebel();
-    return laeuft || signal || pfad.length > 0 || rauch.glut > 0 || !!spricht;
+    return signal || pfad.length > 0 || (puls > 0 && markierung.gruppe.visible) || rauch.glut > 0 || qualmt();
   }
   let standUhr = 0;
   function nebel() {
@@ -426,12 +506,13 @@ export function neueSimulation(api) {
   const heutigesFach = () => faecher[(l.s.wochentag + Math.floor(l.s.zeit / TAG)) % 7];
   const gesperrt = (t) => !!l && faecher.includes(t.name) && !(t.name === heutigesFach() && l.s.fach === 'voll' && l.s.schrankOffen);
   // Türen und Schränke, die in den Abläufen etwas bedeuten, laufen über die Logik. Ergebnis: schon erledigt?
+  const tat = (f) => { f(l); nachTat(); return true; };
   function griff(t) {
     if (!l) return false;
     if (gesperrt(t)) return true;
-    if (t.tuer === 'Wohnungstuer') { tu((x) => (x.s.tuerOffen ? x.tuerZu() : x.tuerAuf())); return true; }
-    if (schranktuer.includes(t.name)) { tu((x) => (x.s.schrankOffen ? x.schrankZu() : x.schrankAuf())); return true; }
-    if (t.name === heutigesFach()) { tu((x) => x.nimmTabletten()); return true; }
+    if (t.tuer === 'Wohnungstuer') return tat((x) => (x.s.tuerOffen ? x.tuerZu() : x.tuerAuf()));
+    if (schranktuer.includes(t.name)) return tat((x) => (x.s.schrankOffen ? x.schrankZu() : x.schrankAuf()));
+    if (t.name === heutigesFach()) return tat((x) => x.nimmTabletten());
     if (t.tuer in rauch.dicke) {
       const zu = t.soll > 0.5;
       if (zu) rauch.zu.add(t.tuer); else rauch.zu.delete(t.tuer);
@@ -439,38 +520,42 @@ export function neueSimulation(api) {
     }
     return false;
   }
-  // Was man am Gerät selbst tun kann, steht als Knopf auf seiner Karte.
-  function aktionen(name) {
-    if (!l) return [];
-    const licht = /Orientierungslicht_(\w+)/.exec(name)?.[1].toLowerCase(), tat = (text, f) => [text, () => tu(f)];
-    if (licht) return [tat(`Von Hand ${l.lichtAn(licht) ? 'ausschalten' : 'einschalten'}`, (x) => x.lichtschalter(licht))];
-    if (name === GERAET.taster) return [tat('Knopf drücken', (x) => x.taster())];
-    if (name === GERAET.knopf) return [tat('Knopf drücken', (x) => x.besuchsknopf())];
-    if (/Kochfeld|Backofen/.test(name)) return [l.s.herdAn ? tat('Ausschalten', (x) => x.herdAus()) : tat('Einschalten', (x) => x.herdEin())];
-    return [];
+  // Was ein Klick am Gerät selbst tut. teil: Kochplatte. Ergebnis: { text, tun, raum } oder null
+  function bedienung(name, teil = 'Zone_1') {
+    if (!l) return null;
+    const licht = /Orientierungslicht_(\w+)/.exec(name)?.[1], s = l.s;
+    if (licht) return { raum: licht, text: `Orientierungslicht ${l.lichtAn(licht.toLowerCase()) ? 'ausschalten' : 'einschalten'}`, tun: (x) => x.lichtschalter(licht.toLowerCase()) };
+    if (name === GERAET.taster) return { raum: 'Bad', text: 'Taster drücken', tun: (x) => x.taster() };
+    if (name === GERAET.knopf) return { raum: 'Flur', text: 'Knopf „Ich habe Besuch“ drücken', tun: (x) => x.besuchsknopf() };
+    if (!/Kochfeld|Backofen/.test(name)) return null;
+    const t = /Backofen/.test(name) ? 'ofen' : teil, an = s.herdTeile.has(t);
+    return { raum: 'Kueche', text: `${t === 'ofen' ? 'Backofen' : 'Kochplatte'} ${an ? 'ausschalten' : 'einschalten'}`, tun: (x) => (an ? x.herdAus(t) : x.herdEin(t)) };
+  }
+  function bediene(name, teil) {
+    const b = bedienung(name, teil), m = ortVon(name);
+    if (!b) return false;
+    geheZu(b.raum, m.x, -m.z);
+    return tat(b.tun);
   }
 
   return {
-    schritt, starte, griff, gesperrt, aktionen,
-    an() {
-      api.setzeNachtlichter({});
-      feld.hidden = false; handys.hidden = false;
-      if (!szenario) starte('bad'); else { gleicheAb(); markierung.gruppe.visible = true; }
-    },
-    aus() {
-      lauf++; l = null; szenario = null; laeuft = false; titelEl.dataset.id = '';
-      feld.hidden = true; handys.hidden = true; sprechblase.hidden = true;
-      signale.leere();
-      for (const g of [markierung.gruppe, flammen.gruppe, rauchkoerper.gruppe]) g.visible = false;
-      feuerlicht.intensity = 0; platte.material.opacity = 0; szene.fog.density = 0;
-      api.leuchte('GERAET_X8_Kochfeld_Sensortasten', null); api.leuchte('GERAET_X9_Backofen_Sensortasten', null);
-      bewegung.zurueck(true);
-      tabletten.forEach((t) => { if (t) t.visible = true; });
-      api.setzeNachtlichter(null);
-      api.schattenNeu();
+    schritt, starte, frei, beende, griff, gesperrt, bedienung, bediene,
+    // Wer etwas anfasst, ist Margarete.
+    beruehre(raum, x, y) { if (l) { geheZu(raum, x, y); nachTat(); } },
+    schicke(raum, x, y) { if (l) { geheZu(raum, x, y, true); nachTat(); } },
+    istIn: (raum) => RAUM[l.s.ort] === raum,
+    zielText: (raum) => (alsMargarete() || !RAUMORT[raum] ? '' : `Margarete ${RAUM[l.s.ort] === raum ? 'hierher' : imRaum(RAUMORT[raum])} schicken`),
+    stelleTageszeit(nacht) {
+      if (l.hellDraussen() !== nacht) return;
+      l.s.hellVorgabe = null;
+      const ort = nacht ? 'bett' : l.s.ort === 'bett' ? 'wohnzimmer' : l.s.ort;
+      l.stelleUhr((nacht ? 22.5 : 9.5) * STD, ort);
+      hier = null; markenOrt = l.s.ort; eile = null;
+      setzeMarke(ort, true);
+      gleicheAb(); zeigeStand(); zeigeUhr();
     },
     qualitaet(q) { rauchkoerper.baue({ hoch: 28, mittel: 16, niedrig: 8 }[q]); api.zeichne(); },
-    get logik() { return l; }, get rauch() { return rauch; }, springe,
+    get logik() { return l; }, get rauch() { return rauch; }, get szenario() { return szenario; }, springe, pulsiere,
     pause(an) { laeuft = !an; }, tempo(t) { tempo = t; },
   };
 }

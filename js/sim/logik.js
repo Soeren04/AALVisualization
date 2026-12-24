@@ -16,7 +16,7 @@ export const ZEITEN = {
 export const WOCHENTAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 export const ORTE = {
   bett: 'im Bett', bettkante: 'an der Bettkante', schlafzimmer: 'im Schlafzimmer', flur: 'im Flur', kueche: 'in der Küche',
-  bad: 'im Bad', wohnzimmer: 'im Wohnzimmer', gaestezimmer: 'im Gästezimmer', draussen: 'außerhalb der Wohnung',
+  bad: 'im Bad', wohnzimmer: 'im Wohnzimmer', gaestezimmer: 'im Gästezimmer', balkon: 'auf dem Balkon', draussen: 'außerhalb der Wohnung',
 };
 export const SENSOREN = {
   bad: 'Radar im Bad', kueche: 'Bewegungsmelder Küche', flur: 'Bewegungsmelder Flur', bettkante: 'Bewegungsmelder an der Bettkante',
@@ -24,6 +24,8 @@ export const SENSOREN = {
   rauchFlur: 'Rauchmelder Flur', rauchSchlafzimmer: 'Rauchmelder Schlafzimmer', rauchGaestezimmer: 'Rauchmelder Gästezimmer',
 };
 const LICHTER = ['schlafzimmer', 'flur', 'bad'];
+const HERDTEIL = { ofen: 'den Backofen' }; // alles andere ist eine Kochplatte
+const BEREICH = { bett: 'schlafzimmer', bettkante: 'schlafzimmer', balkon: 'wohnzimmer' }; // Orte ohne Flur dazwischen
 
 export const uhr = (t) => {
   const m = Math.floor((((t % TAG) + TAG) % TAG) / 60);
@@ -43,7 +45,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     ausfall: new Set(),
     badBelegt: ort === 'bad', radarVerloren: false,
     notfall: null,              // { stufe: 1..4, wer }
-    herdAn: false, herdStrom: true, herdRef: start, sperreBis: null, laengerBis: null,
+    herdAn: false, herdTeile: new Set(), herdStrom: true, herdRef: start, sperreBis: null, laengerBis: null,
     fach, schrankOffen: false, tabletten: 'offen', genommenUm: null,
     licht: Object.fromEntries(LICHTER.map((l) => [l, { selbst: false, wuensche: new Set() }])),
     tuerOffen: false, tuerAlarm: null, // { phase: 1|2, zuSeit, ingrid }
@@ -155,7 +157,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   function sperreHerd(grund) {
     if (s.sperreBis !== null) return;
     const lief = s.herdAn;
-    s.herdAn = false; s.herdStrom = false; s.laengerBis = null;
+    s.herdAn = false; s.herdTeile.clear(); s.herdStrom = false; s.laengerBis = null;
     loesche('laenger');
     s.sperreBis = s.zeit + ZEITEN.herdSperre;
     // Solange es brennt, bleibt der Herd aus. Eine abgelaufene Sperre endet dann mit dem Rauchalarm.
@@ -248,15 +250,20 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     if (war) { protokoll(`Wieder Stufe 3: ${grund}`, 'gut'); melde('aktor', { was: 'kamera' }); }
   }
 
+  const taegliche = new Map(); // Name -> stellt die Frist neu
   function taeglich(name, um, tun, art) {
-    let wann = Math.floor(s.zeit / TAG) * TAG + um;
-    if (wann <= s.zeit) wann += TAG;
     const los = () => { tun(); frist(name, s.zeit + TAG, los, art); };
-    frist(name, wann, los, art);
+    const stelle = () => {
+      const wann = Math.floor(s.zeit / TAG) * TAG + um;
+      frist(name, wann <= s.zeit ? wann + TAG : wann, los, art);
+    };
+    taegliche.set(name, stelle);
+    stelle();
   }
+  const neuerTag = () => { s.tabletten = 'offen'; s.genommenUm = null; s.fach = 'voll'; };
   taeglich('tab10', ZEITEN.tablettenAnsage, () => tablettenZeit(false), 'uhr');
   taeglich('tab1130', ZEITEN.tablettenMeldung, () => tablettenZeit(true), 'uhr');
-  taeglich('mitternacht', 0, () => { s.tabletten = 'offen'; s.genommenUm = null; s.fach = 'voll'; }, 'still');
+  taeglich('mitternacht', 0, neuerTag, 'still');
   taeglich('nachtEnde', ZEITEN.nachtlicht[1], () => {
     if (wuenscht('nacht')) { verzichte('nacht'); protokoll('Die Nacht ist vorbei: Das Licht ist wieder wie vorher.', 'info', { annahme: true }); }
   }, 'still');
@@ -294,7 +301,6 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     geh(ziel) {
       const von = s.ort;
       if (von === ziel) { l.bewegt(true); return; }
-      const imSchlafzimmer = (o) => ['bett', 'bettkante', 'schlafzimmer'].includes(o);
       s.aktiv = true;
       s.ort = ziel;
       if (von === 'bett') {
@@ -304,7 +310,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
           if (dunkel) { wuensche('nacht'); protokoll('Margarete steht auf: Orientierungslichter an.'); } else protokoll('Es ist hell genug, das Licht bleibt aus.');
         }
       }
-      const durchFlur = von !== 'flur' && ziel !== 'flur' && !(imSchlafzimmer(von) && imSchlafzimmer(ziel));
+      const durchFlur = von !== 'flur' && ziel !== 'flur' && (BEREICH[von] ?? von) !== (BEREICH[ziel] ?? ziel);
       if (durchFlur) reagiert('flur');
       if (ziel === 'draussen') { pruefe(); return; }
       if (RAUMSENSOR[ziel]) reagiert(RAUMSENSOR[ziel]);
@@ -323,6 +329,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     taster() {
       melde('sensor', { sensor: 'taster' });
       if (s.notfall?.stufe === 1) beendeNotfall('Margarete hat den Taster gedrückt.');
+      else protokoll('Taster gedrückt. Es wartet keine Nachfrage auf eine Antwort.');
       pruefe();
     },
 
@@ -331,13 +338,18 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     ingridKommtNichtRein() { if (s.notfall?.stufe === 3) { protokoll('Ingrid M. kommt nicht hinein.', 'warn'); s.notfall.wer = null; zentrale(); pruefe(); } },
     notfallErledigt() { if (s.notfall) { s.ort = 'bad'; s.aktiv = true; beendeNotfall('Margarete ist versorgt.'); reagiert('bad'); pruefe(); } },
 
-    herdEin() {
-      if (!s.herdStrom) { protokoll('Das Kochfeld reagiert nicht, der Strom ist getrennt.'); return false; }
-      s.herdAn = true; s.herdRef = s.zeit;
-      melde('aktor', { was: 'herd' }); protokoll('Margarete schaltet den Herd ein.'); pruefe();
+    // teil: Name einer Kochplatte oder 'ofen'. Ohne Angabe schaltet herdAus alles ab.
+    herdEin(teil = 'Zone_1') {
+      if (!s.herdStrom) { protokoll('Der Herd reagiert nicht, der Strom ist getrennt.', 'warn'); return false; }
+      s.herdTeile.add(teil); s.herdAn = true; s.herdRef = s.zeit;
+      melde('aktor', { was: 'herd' }); protokoll(`Margarete schaltet ${HERDTEIL[teil] ?? 'eine Kochplatte'} ein.`); pruefe();
       return true;
     },
-    herdAus() { s.herdAn = false; loesche('laenger'); s.laengerBis = null; melde('aktor', { was: 'herd' }); protokoll('Der Herd ist aus.', 'gut'); pruefe(); },
+    herdAus(teil) {
+      if (teil) s.herdTeile.delete(teil); else s.herdTeile.clear();
+      if (s.herdTeile.size) { melde('aktor', { was: 'herd' }); protokoll(teil === 'ofen' ? 'Der Backofen ist aus.' : 'Eine Kochplatte ist aus.'); pruefe(); return; }
+      s.herdAn = false; loesche('laenger'); s.laengerBis = null; melde('aktor', { was: 'herd' }); protokoll('Der Herd ist aus.', 'gut'); pruefe();
+    },
     herdFreigeben() {
       if (s.sperreBis === null) return;
       if (s.rauchAlarm) { meldung('Julia', 'herd', 'Während des Rauchalarms bleibt der Herd aus. Danach kannst du ihn freigeben.', { annahme: true }); return; }
@@ -383,6 +395,22 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       pruefe();
     },
     setzeHell(an) { s.hellVorgabe = an; pruefe(); },
+
+    // Stellt die Uhr vor, ohne dass dazwischen etwas passiert. Laufende Fristen behalten ihre Restzeit.
+    stelleUhr(uhrzeit, neuerOrt = s.ort) {
+      const tag = Math.floor(s.zeit / TAG), ziel = tag * TAG + uhrzeit + (uhrzeit <= s.zeit % TAG ? TAG : 0), um = ziel - s.zeit;
+      for (const [name, f] of [...fristen]) if (!taegliche.has(name)) f.wann += um;
+      for (const k in s.letzte) s.letzte[k] += um;
+      if (s.zuletzt) s.zuletzt.zeit += um;
+      for (const k of ['herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis']) if (s[k] !== null) s[k] += um;
+      s.zeit = ziel;
+      if (Math.floor(ziel / TAG) !== tag) neuerTag();
+      for (const f of taegliche.values()) f();
+      if (!imFenster(ziel, ZEITEN.nachtlicht) && wuenscht('nacht')) verzichte('nacht');
+      s.ort = neuerOrt; s.aktiv = neuerOrt !== 'bett'; s.badBelegt = neuerOrt === 'bad'; s.radarVerloren = false;
+      if (RAUMSENSOR[neuerOrt]) { s.letzte[RAUMSENSOR[neuerOrt]] = ziel; s.zuletzt = { sensor: RAUMSENSOR[neuerOrt], zeit: ziel }; }
+      pruefe();
+    },
 
     tuerAuf() {
       if (s.tuerOffen) return;

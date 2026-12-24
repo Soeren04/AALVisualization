@@ -31,7 +31,7 @@ export function neueBewegung(wurzel) {
     vonObjekt.set(o, t);
   });
 
-  // Was hinter einer Klappe steckt (Rost, Innenschublade), fährt vor dem Schließen zurück.
+  // Was hinter einer Klappe steckt (Rost, Innenschublade), fährt vor dem Schließen zurück. Kleine Fächer wie am Dosierer stören nicht.
   const kaesten = new Map(), kasten = (t) => kaesten.get(t) ?? kaesten.set(t, new THREE.Box3().setFromObject(t.o)).get(t);
   for (const p of teile.values()) {
     if (!p.dreht || p.tuer || p.start) continue;
@@ -39,7 +39,7 @@ export function neueBewegung(wurzel) {
       if (q === p || q.oberst !== p.oberst || q.start || q.dauer < 0.5) continue;
       let kind = false;
       for (let o = q.o.parent; o; o = o.parent) if (o === p.o) kind = true;
-      if (kind) continue;
+      if (kind || kasten(q).getSize(new THREE.Vector3()).length() < 0.12) continue;
       const a = kasten(p), mitte = kasten(q).getCenter(new THREE.Vector3()), g = a.getSize(new THREE.Vector3());
       const duenn = g.x < g.z ? 'x' : 'z', breit = duenn === 'x' ? 'z' : 'x';
       if (mitte.y > a.min.y && mitte.y < a.max.y && mitte[breit] > a.min[breit] && mitte[breit] < a.max[breit]

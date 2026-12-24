@@ -284,11 +284,11 @@ export function neueMarkierung() {
   g.visible = false;
   return {
     gruppe: g,
-    schritt(zeit, aktiv) {
+    schritt(zeit, aktiv, pulst) {
       for (const m of [punkt, ring, welle]) m.material.color.set(aktiv ? 0xe0633a : 0x8a7f8f);
       const p = (zeit * 0.8) % 1;
       welle.scale.setScalar(1 + p * 1.1);
-      welle.material.opacity = aktiv ? 0.7 * (1 - p) : 0;
+      welle.material.opacity = aktiv && pulst ? 0.7 * (1 - p) : 0;
     },
   };
 }

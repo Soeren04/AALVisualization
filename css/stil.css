@@ -27,7 +27,7 @@
 html, body { height: 100%; margin: 0; }
 body {
   display: grid;
-  grid-template-columns: 292px 1fr;
+  grid-template-columns: 308px 1fr;
   height: 100dvh;
   overflow: hidden;
   background: var(--grund);
@@ -58,7 +58,7 @@ h2 { font-size: 14px; margin: 0 0 8px; }
 .wahl button { flex: 1 1 auto; border: 0; background: none; padding: 9px 6px; min-height: 40px; font-size: 14px; }
 .wahl button + button { border-left: 1px solid var(--linie); }
 .wahl a { flex: 1 1 auto; display: grid; place-content: center; border-left: 1px solid var(--linie); padding: 9px 6px; min-height: 40px; box-sizing: border-box; font-size: 14px; color: inherit; text-decoration: none; }
-.knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.knoepfe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .knoepfe button {
   border: 1px solid var(--linie); border-radius: 12px; background: none;
   padding: 8px 10px; min-height: 40px; text-align: left; font-size: 14px;
@@ -88,7 +88,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
 }
 #raum { top: 14px; left: 14px; font-weight: 600; }
 #hinweis { bottom: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); font-size: 14px; transition: opacity .4s; }
-#hinweis.weg { opacity: 0; }
+#hinweis.weg, #buehne:has(#ansage:not([hidden])) #hinweis { opacity: 0; }
 #hinweis:empty { display: none; }
 #tipp { position: absolute; left: 0; top: 0; margin: 0; pointer-events: none; white-space: nowrap; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 3px 9px; font-size: 13px; z-index: 1; }
 #laden { top: 50%; left: 50%; transform: translate(-50%, -50%); }
@@ -103,9 +103,10 @@ summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
 #bild.haelt.zieht { cursor: grabbing; }
 
 #karte {
-  position: absolute; right: 16px; top: 16px; width: min(330px, calc(100% - 28px));
+  position: absolute; left: 14px; top: 14px; width: min(330px, calc(100% - 28px)); z-index: 2;
   background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px;
 }
+#raum:not([hidden]) ~ #karte { top: 58px; }
 #karte h3 { margin: 0 34px 2px 0; font-size: 17px; line-height: 1.3; }
 #karte p { margin: 0 0 8px; }
 #karte p:last-child { margin: 0; }
@@ -126,32 +127,43 @@ summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
 }
 #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: #0f5a5c; }
 
-/* Simulation */
-body.sim { grid-template-columns: 380px 1fr; }
-.sim #menueinhalt { display: none; }
+/* Uhr und Zeitraffer */
 select { font: inherit; font-size: 14px; color: inherit; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 8px 10px; min-height: 40px; max-width: 100%; }
-#simulation { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-#simulation p { margin: 0; }
-.leise { color: var(--leise); font-size: 14px; }
-#sim-szenen { grid-template-columns: repeat(3, 1fr); }
-#sim-szenen button { padding: 8px 6px; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
-.simkopf h2 { font-size: 17px; margin-bottom: 4px; }
-.simwahl { display: grid; gap: 8px; margin-top: 10px; font-size: 14px; }
+.leise { margin: 0; color: var(--leise); font-size: 14px; }
+.leise a { color: inherit; }
+.uhrzeile { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px 10px; }
+#sim-pause { display: grid; place-content: center; width: 40px; height: 40px; border: 1px solid var(--linie); border-radius: 12px; background: none; padding: 0; }
+#sim-pause svg { width: 16px; height: 16px; fill: currentColor; }
+#sim-uhr { font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+#sim-uhr small { font-size: 15px; font-weight: 500; color: var(--leise); }
+#sim-tag { color: var(--leise); font-size: 14px; text-align: right; }
+#tempo { grid-column: 1 / -1; }
+#tempo button { padding: 6px 2px; min-height: 36px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#sim-frist { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+#sim-frist button, .schritte button, #handys-zeigen, #beispiel-ende { border: 1px solid var(--linie); border-radius: 12px; background: none; padding: 6px 12px; min-height: 36px; font-size: 14px; }
+#sim-frist button { flex: none; }
+.schritte { display: grid; gap: 6px; margin-top: 10px; }
+.schritte:empty { display: none; }
+.schritte button { min-height: 40px; text-align: left; }
+#handys-zeigen { margin-bottom: 10px; }
+
+/* Laufendes Beispiel */
+#beispiel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; border: 1px solid var(--akzent); border-radius: 14px; padding: 12px; }
+#beispiel h2 { margin: 0; font-size: 16px; line-height: 1.25; }
+#beispiel > :not(h2):not(#beispiel-ende) { grid-column: 1 / -1; }
+#beispiel .schritte { margin-top: 4px; }
+#beispiel .schritte button { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
+#beispiel .schritte button:hover { background: color-mix(in srgb, var(--akzent) 82%, black); }
+.simwahl { display: grid; gap: 8px; font-size: 14px; }
 .simwahl:empty { display: none; }
 .simwahl .haken { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .simwahl input { width: 20px; height: 20px; accent-color: var(--akzent); }
-.uhrzeile { display: flex; align-items: baseline; gap: 10px; }
-#sim-uhr { font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-#sim-frist { font-variant-numeric: tabular-nums; font-size: 14px; margin: 2px 0 10px !important; }
-.steuer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
-.steuer button, .antworten button { border: 1px solid var(--linie); border-radius: 12px; background: none; padding: 8px 12px; min-height: 40px; font-size: 14px; }
-.steuer .haupt { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); min-width: 78px; }
-.simtempo { margin-top: -10px; }
-.simtempo .wahl button { font-size: 13px; padding: 8px 4px; }
+
 #sim-stand { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
 #sim-stand dt { color: var(--leise); }
 #sim-stand dd { margin: 0; }
-#sim-protokoll { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 14px; }
+#sim-protokoll { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 14px; max-height: 340px; overflow-y: auto; scrollbar-width: thin; }
+#sim-protokoll:empty::before { content: "Noch nichts passiert."; color: var(--leise); }
 #sim-protokoll li { display: grid; grid-template-columns: 44px 1fr; gap: 0 6px; }
 #sim-protokoll time { font-variant-numeric: tabular-nums; color: var(--leise); }
 #sim-protokoll em { grid-column: 2; font-style: normal; font-size: 12px; color: var(--leise); }
@@ -159,17 +171,19 @@ select { font: inherit; font-size: 14px; color: inherit; background: var(--flaec
 #sim-protokoll .alarm span { color: var(--alarm); }
 #sim-protokoll .gut span { color: var(--akzent); }
 
-#handys { position: absolute; right: 14px; top: 14px; width: 270px; max-height: calc(100% - 28px); overflow-y: auto; display: grid; gap: 10px; }
-.handy { background: var(--flaeche); border: 5px solid #2b2f38; border-radius: 22px; padding: 10px 11px 12px; display: grid; gap: 7px; }
+/* Handys, erscheinen nur mit einer Nachricht */
+#handys { position: absolute; right: 14px; top: 14px; width: 270px; max-height: calc(100% - 28px); overflow-y: auto; display: grid; gap: 10px; z-index: 1; }
+#handys:empty { display: none; }
+.handy { position: relative; background: var(--flaeche); border: 5px solid #2b2f38; border-radius: 22px; padding: 10px 11px 12px; display: grid; gap: 7px; }
 .handy h3 { margin: 0; font-size: 13px; color: var(--leise); text-align: center; }
 .handy p { margin: 0; font-size: 14px; line-height: 1.38; }
-.handy.leer p { text-align: center; }
+.handy .weg { position: absolute; right: 2px; top: 0; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; line-height: 1; border-radius: 12px; }
 .meldung { background: color-mix(in srgb, var(--akzent) 9%, var(--flaeche)); border-radius: 12px; padding: 8px 10px; }
 .meldung.laut { background: color-mix(in srgb, var(--alarm) 13%, var(--flaeche)); }
 .meldung + .meldung { opacity: .72; }
 .meldung small { color: var(--leise); font-size: 12px; }
 .antworten { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.antworten button { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); flex: 1 1 auto; }
+.antworten button { flex: 1 1 auto; border: 0; border-radius: 10px; background: var(--akzent); color: var(--auf-akzent); padding: 6px 12px; min-height: 40px; font-size: 14px; }
 .antworten button:hover { background: color-mix(in srgb, var(--akzent) 82%, black) !important; }
 figure { margin: 8px 0 0; }
 figcaption { font-size: 13px; display: grid; gap: 2px; margin-top: 4px; }
@@ -183,7 +197,7 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
 
 #ansage {
   position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100% - 28px));
-  display: flex; align-items: center; gap: 14px; background: var(--flaeche); border: 2px solid var(--stimme); border-radius: 18px; padding: 10px 18px; pointer-events: none;
+  display: flex; align-items: center; gap: 14px; background: var(--flaeche); border: 2px solid var(--stimme); border-radius: 18px; padding: 10px 18px; cursor: pointer;
 }
 #ansage small { color: var(--leise); font-size: 13px; }
 #ansage p { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
@@ -195,11 +209,7 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
 .wellen i { width: 5px; height: 100%; border-radius: 3px; background: var(--stimme); animation: welle .8s ease-in-out infinite alternate; transform: scaleY(.25); }
 .wellen i:nth-child(2) { animation-delay: -.5s; } .wellen i:nth-child(3) { animation-delay: -.2s; } .wellen i:nth-child(4) { animation-delay: -.65s; } .wellen i:nth-child(5) { animation-delay: -.35s; }
 @keyframes welle { to { transform: scaleY(1); } }
-.sim #karte { right: auto; left: 14px; top: 58px; }
-/* Rechts stehen die Handys, deshalb sitzt die Ansage mittig im freien Teil. */
-.sim #ansage, .sim #hinweis, .sim #hand { left: calc(50% - 142px); max-width: min(560px, calc(100% - 312px)); }
-
-@media (max-width: 1080px) and (min-width: 761px) { body.sim { grid-template-columns: 320px 1fr; } #handys { width: 220px; } .sim #ansage, .sim #hinweis, .sim #hand { left: calc(50% - 117px); max-width: calc(100% - 262px); } }
+@media (max-width: 1080px) and (min-width: 761px) { body { grid-template-columns: 272px 1fr; } #handys { width: 230px; } }
 @media (max-width: 760px), (max-height: 460px) {
   body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
   #buehne { grid-row: 1; }
@@ -208,38 +218,37 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); position: relative;
   }
   header { display: none; }
-  .reiter { margin-bottom: 8px; }
-  body.sim { grid-template-columns: 1fr; }
-  .sim #menue { display: none; }
-  .sim #simulation { max-height: 35dvh; overflow: hidden auto; scrollbar-width: thin; padding: 0 2px 12px; order: -1; gap: 14px; }
-  .sim .reiter { margin-bottom: 6px; }
-  .sim .reiter button, .sim .reiter a, .sim #schnell button { min-height: 38px; padding: 6px; }
-  /* Uhr und Steuerung bleiben beim Scrollen stehen, die Abläufe liegen in einer Leiste zum Wischen. */
-  .simuhr { order: -1; position: sticky; top: 0; z-index: 1; background: var(--flaeche); padding-bottom: 8px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; }
-  #sim-uhr { font-size: 24px; }
-  .uhrzeile span { display: none; }
-  #sim-frist { margin: 0 0 6px !important; font-size: 13px; text-align: right; }
-  .steuer { grid-column: 1 / -1; }
-  .simtempo { margin-top: 0; }
-  #sim-szenen { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
-  #sim-szenen button { flex: none; padding: 8px 13px; }
+  #zeit { order: 0; margin-bottom: 8px; position: relative; }
+  .uhrzeile { grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; }
+  #sim-uhr { font-size: 20px; }
+  #sim-uhr small, #sim-tag { display: none; }
+  #tempo { grid-column: auto; }
+  #tempo button { min-height: 40px; }
+  /* Die laufende Frist steht über der Leiste im Bild. */
+  #sim-frist { position: absolute; left: 0; right: 0; bottom: calc(100% + 16px); margin: 0 auto; width: max-content; max-width: 100%; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px; padding: 4px 4px 4px 12px; min-height: 44px; }
+  #sim-frist:has(button[hidden]) { padding-right: 12px; }
+  .offen #sim-frist { display: none; }
+  #beispiel { margin-bottom: 8px; padding: 8px 10px; gap: 4px 8px; }
+  #beispiel h2 { font-size: 14px; }
+  #beispiel > p.leise { display: none; }
+  #beispiel .simwahl { display: flex; overflow-x: auto; scrollbar-width: none; font-size: 13px; white-space: nowrap; gap: 14px; }
+  #beispiel .simwahl select { min-height: 36px; padding: 4px 8px; }
+  #beispiel .schritte { display: flex; overflow-x: auto; scrollbar-width: none; }
+  #beispiel .schritte button { flex: none; min-height: 42px; }
   #handys { left: 0; right: 0; top: 10px; width: auto; max-height: 48%; display: flex; align-items: flex-start; gap: 8px; padding: 0 10px; overflow: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .handy:has(.alarmkarte) { position: fixed; inset: 8px 8px auto; z-index: 5; max-height: calc(100dvh - 16px); overflow-y: auto; }
   .handy { flex: 0 0 100%; scroll-snap-align: center; border-width: 1px; border-color: var(--linie); border-radius: 14px; padding: 6px 10px 8px; gap: 4px; }
   .handy:not(:only-child) { flex-basis: 93%; }
-  .handy.leer { display: none; }
   .handy .meldung + .meldung { display: none; }
   .handy h3 { text-align: left; font-size: 12px; }
   .handy p { font-size: 13px; line-height: 1.32; }
   .meldung { padding: 6px 8px; }
   .antworten { margin-top: 6px; }
-  #ansage { padding: 8px 12px; } #ansage p { font-size: 15px; }
-  .sim #ansage, .sim #hinweis, .sim #hand { left: 50%; max-width: calc(100% - 28px); }
-  .sim #ansage { bottom: 10px; }
-  .sim #raum { display: none; }
+  #ansage { padding: 8px 12px; bottom: 10px; } #ansage p { font-size: 15px; }
+  body:has(#sim-frist:not([hidden])) #ansage { bottom: 72px; }
   #schnell { display: flex; gap: 8px; }
   #schnell .wahl { flex: 1; }
-  .wahl button, .knoepfe button { min-height: 44px; }
+  .wahl button, .knoepfe button, .schritte button, .antworten button { min-height: 44px; }
   #menue { display: block; border: 1px solid var(--linie); border-radius: 12px; background: none; padding: 0 14px; }
   #menueinhalt {
     display: none; position: absolute; left: 0; right: 0; bottom: 100%; max-height: 62dvh; overflow-y: auto;
@@ -250,20 +259,17 @@ figcaption .z-person::before { background: #1f5fc4; border-radius: 50%; }
   #karte { right: 14px; top: 14px; width: min(400px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow-y: auto; }
   #raumnamen span { font-size: 12px; padding: 0 5px; }
 }
-/* Telefon im Querformat: Das Bedienfeld der Simulation steht neben dem Bild. */
+/* Telefon im Querformat: Die Leiste steht neben dem Bild. */
 @media (max-height: 460px) and (min-width: 600px) {
-  #leiste { flex-direction: row; gap: 10px; }
-  .reiter { flex: 0 0 34%; margin: 0; }
-  #schnell { flex: 1; }
-  body.sim { grid-template-columns: 300px 1fr; grid-template-rows: 1fr; }
-  .sim #buehne { grid-column: 2; }
-  .sim #leiste { grid-row: 1; border-top: 0; border-right: 1px solid var(--linie); overflow: hidden auto; scrollbar-width: thin; flex-direction: column; gap: 6px; }
-  .sim .reiter, .sim #schnell { flex: none; }
-  .sim .steuer button { padding: 6px 8px; font-size: 13px; }
-  .sim #simulation { max-height: none; overflow: visible; order: 0; padding-top: 10px; }
-  .sim .simuhr { top: -8px; padding-top: 6px; }
-  .sim #handys { left: auto; right: 10px; width: 210px; max-height: calc(100% - 20px); display: grid; padding: 0; }
-  .sim #ansage, .sim #hinweis, .sim #hand { left: calc(50% - 110px); max-width: calc(100% - 244px); }
+  body { grid-template-columns: 300px 1fr; grid-template-rows: 1fr; }
+  #buehne { grid-column: 2; }
+  #leiste { grid-row: 1; border-top: 0; border-right: 1px solid var(--linie); overflow: hidden auto; scrollbar-width: thin; gap: 8px; }
+  #zeit, #beispiel { margin: 0; }
+  #sim-frist { position: static; border: 0; padding: 0; margin: 6px 0 0; width: auto; }
+  #menueinhalt { position: static; max-height: none; border: 0; padding: 6px 0 0; }
+  #handys { left: auto; right: 10px; width: 210px; max-height: calc(100% - 20px); display: grid; padding: 0; }
+  body:has(#sim-frist:not([hidden])) #ansage { bottom: 10px; }
+  #handys:not(:empty) ~ #ansage { left: 10px; right: 230px; transform: none; width: auto; max-width: none; }
 }
 @media (pointer: coarse) { #hinweis { bottom: auto; top: 60px; } }
 @media (prefers-reduced-motion: reduce) { .wellen i { animation: none; transform: scaleY(.7); } #hinweis { transition: none; } }

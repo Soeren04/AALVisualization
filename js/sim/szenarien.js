@@ -13,6 +13,21 @@ const schrankgang = (nehmen) => async (l, warte) => {
   l.schrankZu();
 };
 
+// Ohne Beispiel: Was sich nicht durch Anfassen in der Wohnung ergibt, steht als Knopf in der Leiste.
+export const FREI = {
+  id: 'frei',
+  schritte: [
+    S('Bleibt im Bad reglos', (l) => l.bewegt(false), (l) => l.s.ort === 'bad' && l.s.aktiv),
+    S('Bewegt sich wieder', (l) => l.bewegt(true), (l) => !l.s.aktiv && innen(l) && !inBett(l) && (!l.s.notfall || l.s.notfall.stufe === 1)),
+    S('Hilfe ist da', (l) => l.notfallErledigt(), (l) => l.s.notfall && (l.s.notfall.wer || l.s.notfall.stufe === 4)),
+    S('Geht ins Bett', (l) => l.geh('bett'), (l) => innen(l) && !inBett(l) && l.s.aktiv),
+    S('Steht auf', (l) => l.geh('bettkante'), inBett),
+    S('Geht aus der Wohnung', async (l, warte) => { l.geh('flur'); await warte(5); l.tuerAuf(); await warte(5); l.geh('draussen'); }, (l) => innen(l) && l.s.aktiv),
+    S('Kommt zurück', async (l, warte) => { l.tuerAuf(); await warte(5); l.geh('flur'); await warte(5); l.tuerZu(); }, (l) => !innen(l)),
+    S('Julia: Backofen läuft 60 min länger', (l) => l.ofenLaenger(60), (l) => l.s.herdAn && l.s.laengerBis === null),
+  ],
+};
+
 export const SZENARIEN = [
   {
     id: 'bad', name: 'Bad', titel: 'Keine Bewegung im Bad', start: 9 * STD + 10 * MIN, ort: 'bad', tempo: 60, ansicht: 's-bad',

@@ -5,6 +5,7 @@ export const RAUMNAMEN = {
   Wohnzimmer: 'Wohnzimmer', Schlafzimmer: 'Schlafzimmer', Balkon: 'Balkon',
 };
 
+// Szenen ohne Namen gehören nur zu einem Beispiel und haben keinen Knopf.
 // azimut 0 blickt von vorne, 90 von rechts. b und h: halbe Breite und Höhe, die ins Bild passen sollen.
 export const ANSICHTEN = [
   { id: 'uebersicht', name: 'Übersicht', ziel: [4.4, 4.7, 0], azimut: 40, neigung: 48, b: 7.4, h: 6.1 },
@@ -19,12 +20,12 @@ export const ANSICHTEN = [
 ];
 
 export const SZENEN = [
-  { id: 's-bad', name: 'Bad', ziel: [7.6, 1.8, 0.8], azimut: 62, neigung: 34, b: 2.2, h: 2.2, fokus: ['Bad'] },
+  { id: 's-bad', ziel: [7.6, 1.8, 0.8], azimut: 62, neigung: 34, b: 2.2, h: 2.2, fokus: ['Bad'] },
   { id: 's-herd', name: 'Herd', ziel: [0.35, 1.5, 0.8], azimut: 110, neigung: 28, b: 1.15, h: 1.05, fov: 56, fokus: ['Kueche'] },
   // Lage und Blickrichtung kommen aus dem Modell
-  { id: 's-tabletten', name: 'Tabletten', geraet: 'GERAET_13_Kamera_Medikamente', neigung: 14, b: 0.85, h: 0.75 },
-  { id: 's-nachtlicht', name: 'Nachtlicht', ziel: [5.1, 4.4, 0.2], azimut: 88, neigung: 55, b: 5.0, h: 2.8, fokus: ['Schlafzimmer', 'Flur', 'Bad'], nacht: true },
-  { id: 's-tuer', name: 'Wohnungstür', ziel: [0.3, 3.95, 1.15], azimut: 90, neigung: 16, b: 1.3, h: 1.45, fokus: ['Flur'] },
+  { id: 's-tabletten', name: 'Medikamente', geraet: 'GERAET_13_Kamera_Medikamente', neigung: 14, b: 0.85, h: 0.75 },
+  { id: 's-nachtlicht', ziel: [5.1, 4.4, 0.2], azimut: 88, neigung: 55, b: 5.0, h: 2.8, fokus: ['Schlafzimmer', 'Flur', 'Bad'] },
+  { id: 's-tuer', name: 'Wohnungstür', ziel: [0.3, 3.7, 1.15], azimut: 114, neigung: 10, b: 0.7, h: 1.5, fov: 74, fokus: ['Flur'] }, // Besuchsknopf links neben der Tür
 ];
 
 export const AUGENHOEHE = 1.55;

@@ -23,11 +23,22 @@
     <p>72 m², drei Zimmer. Margarete ist eine erfundene Persona.</p>
   </header>
 
-  <div class="wahl reiter" role="group" aria-label="Bereich">
-    <button type="button" data-reiter="wohnung" aria-pressed="true">Wohnung</button>
-    <button type="button" data-reiter="sim" aria-pressed="false">Simulation</button>
-    <a href="stile/">Stile</a>
-  </div>
+  <section id="zeit" aria-label="Uhr und Zeitraffer">
+    <div class="uhrzeile">
+      <button type="button" id="sim-pause" aria-label="Zeit anhalten"></button>
+      <strong id="sim-uhr"></strong><span id="sim-tag"></span>
+      <div class="wahl" id="tempo" role="group" aria-label="Zeitraffer"></div>
+    </div>
+    <div id="sim-frist" hidden><span></span><button type="button">Vorspulen</button></div>
+  </section>
+
+  <section id="beispiel" aria-label="Laufendes Beispiel" hidden>
+    <h2></h2>
+    <button type="button" id="beispiel-ende">Beenden</button>
+    <p class="leise"></p>
+    <div class="simwahl"></div>
+    <div class="schritte"></div>
+  </section>
 
   <div id="schnell">
     <div class="wahl" role="group" aria-label="Fortbewegung" id="modus">
@@ -40,19 +51,24 @@
 
   <div id="menueinhalt">
     <section>
-      <h2>Licht</h2>
-      <div class="wahl" role="group" aria-label="Licht" id="licht">
+      <h2>Tageszeit</h2>
+      <div class="wahl" role="group" aria-label="Tageszeit" id="licht">
         <button type="button" data-licht="tag" aria-pressed="true">Tag</button>
         <button type="button" data-licht="nacht" aria-pressed="false">Nacht</button>
       </div>
     </section>
     <section>
-      <h2>Ansichten</h2>
-      <div class="knoepfe" id="ansichten"></div>
+      <h2>Beispiele</h2>
+      <div class="knoepfe" id="sim-szenen"></div>
+    </section>
+    <section id="margarete">
+      <h2>Margarete</h2>
+      <p class="leise" id="sim-ort"></p>
+      <div class="schritte"></div>
     </section>
     <section>
-      <h2>Szenenorte</h2>
-      <div class="knoepfe" id="szenen"></div>
+      <h2>Ansichten</h2>
+      <div class="knoepfe" id="ansichten"></div>
     </section>
     <section>
       <h2>Geräte</h2>
@@ -65,6 +81,19 @@
         <summary>Alle Geräte nach Raum</summary>
         <div id="geraeteliste"></div>
       </details>
+      <details>
+        <summary>Was das System gerade weiß</summary>
+        <dl id="sim-stand"></dl>
+      </details>
+    </section>
+    <section>
+      <h2>Sicherheitsstufe (stellt Julia ein)</h2>
+      <div class="wahl" id="sim-stufen" role="group" aria-label="Sicherheitsstufe"></div>
+    </section>
+    <section>
+      <h2>Protokoll</h2>
+      <button type="button" id="handys-zeigen" hidden>Nachrichten zeigen</button>
+      <ol id="sim-protokoll"></ol>
     </section>
     <section>
       <h2>Grafik</h2>
@@ -81,8 +110,9 @@
         <button type="button" data-ton="aus" aria-pressed="false">Aus</button>
       </div>
     </section>
+    <p class="leise">Simulation ohne Verbindung zu echten Geräten. Der Punkt am Boden zeigt, wo Margarete ist. Das System selbst kennt nur den Ort des letzten Sensors.</p>
+    <p class="leise"><a href="stile/">Bilder der fünf Stile</a></p>
   </div>
-  <div id="simulation" hidden></div>
 </aside>
 
 <main id="buehne">
@@ -91,7 +121,7 @@
   <p id="raum" aria-live="polite" hidden></p>
   <p id="hinweis"></p>
   <p id="tipp" aria-hidden="true" hidden></p>
-  <div id="handys" hidden aria-live="polite"></div>
+  <div id="handys" aria-live="polite"></div>
   <div id="ansage" role="status" hidden>
     <span class="wellen" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
     <div><small></small><p></p></div>
