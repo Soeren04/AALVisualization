@@ -28,11 +28,11 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js?v=44f3bcdf6c';
-import { eckenPass } from './ecken.js?v=44f3bcdf6c';
-import { kantenPass } from './kanten.js?v=44f3bcdf6c';
-import { malereiPass } from './malerei.js?v=44f3bcdf6c';
-import { filmPass } from './film.js?v=44f3bcdf6c';
+import { neuerBodenspiegel } from './boden.js?v=a9cae43ecf';
+import { eckenPass } from './ecken.js?v=a9cae43ecf';
+import { kantenPass } from './kanten.js?v=a9cae43ecf';
+import { malereiPass } from './malerei.js?v=a9cae43ecf';
+import { filmPass } from './film.js?v=a9cae43ecf';
 
 const ORT = new URL('./', import.meta.url).href;
 const TONWERT = { AgX: THREE.AgXToneMapping, Neutral: THREE.NeutralToneMapping, ACES: THREE.ACESFilmicToneMapping, Linear: THREE.LinearToneMapping };
@@ -41,8 +41,27 @@ const FELDER = ['map', 'normalMap', 'roughnessMap', 'roughness', 'metalness', 'c
 
 // ---------- Materialien ----------
 
+const FLAECHE = /^MAT_(Wand|Decke|Fassade)/;
+
+/** Wände, Decken und Fassade haben im Modell keine Bildkoordinaten. Hier bekommen sie welche in Metern: senkrecht bleibt senkrecht. */
+function legeAuf(o) {
+  const g = o.geometry, { position: p, normal: n } = g.attributes;
+  if (g.attributes.uv || !n) return;
+  const uv = new Float32Array(p.count * 2), v = new THREE.Vector3(), r = new THREE.Vector3(), dreh = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+    r.fromBufferAttribute(n, i).applyMatrix3(dreh);
+    const x = Math.abs(r.x), y = Math.abs(r.y), z = Math.abs(r.z);
+    uv[2 * i] = x > y && x > z ? -v.z * Math.sign(r.x) : v.x * (z > y ? Math.sign(r.z) : 1);
+    uv[2 * i + 1] = y >= x && y >= z ? -v.z : v.y;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
 /** Aus einfachen Materialien solche machen, die auch Klarlack und Flor können. Kostet nichts, solange beides null ist. */
 export function vorbereite(modell) {
+  modell.updateWorldMatrix(true, true);
+  modell.traverse((o) => { if (o.isMesh && FLAECHE.test(o.material.name)) legeAuf(o); });
   const neu = new Map();
   const physisch = (m) => {
     if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) return m;
@@ -130,8 +149,9 @@ function faerbe(m, stil) {
   if (a.map && (e.eigen || m.alphaTest || m.transparent)) {
     // eigenes Motiv oder ausgeschnittene Spitze: Das Bild aus dem Modell bleibt
   } else if (b) {
-    m.map = kacheln.get(platz(b.farbe, b.meter));
-    m.color.setRGB(...b.ton);                                                 // linear, hebt das Bild auf die gemessene Farbe
+    m.map = b.farbe ? kacheln.get(platz(b.farbe, b.meter)) : null;
+    if (b.farbe) m.color.setRGB(...b.ton);                                    // linear, hebt das Bild auf die gemessene Farbe
+    else m.color.set(e.farbe);
     if (b.normal && !klein) { m.normalMap = kacheln.get(platz(b.normal, b.meter)); m.normalScale?.setScalar(b.kraft ?? 1); }
     if (b.rau && !klein) { m.roughnessMap = kacheln.get(platz(b.rau, b.meter)); m.roughness = b.rau_faktor; }
   } else if (stil.material[rein(m.name)] || stil.nach?.kanten) {
@@ -262,7 +282,7 @@ function neueEffekte(renderer, szene, kamera, n, q) {
 
 export async function neueStile({ renderer, szene, kamera, sonne, fuell, ausblicke = [], raeume = [], handy = false, grundlicht = () => {}, umgefaerbt = () => {}, gezeichnet = szene, neuZeichnen = () => {} }) {
   klein = handy;
-  const daten = await (await fetch(ORT + 'stile.json?v=8bcf7ec4a5')).json();
+  const daten = await (await fetch(ORT + 'stile.json?v=e8cd52f6db')).json();
   let q = STUFE[handy ? 'niedrig' : 'hoch'];
   const boden = neuerBodenspiegel(renderer, szene, { teiler: q.boden });
   const spiegel = new Map();                                                  // Umgebung je Raum
