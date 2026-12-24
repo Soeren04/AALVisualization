@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Stile im Vergleich</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--grund:#1c1b19;--flaeche:#272522;--linie:#45413b;--text:#f1ece3;--leise:#b9b0a2;--akzent:#e9a64c;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--grund);color:var(--text);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+a{color:var(--text);text-underline-offset:3px}
+header{display:flex;flex-wrap:wrap;gap:2px 24px;align-items:baseline;padding:14px 24px 10px;max-width:1920px;margin:auto}
+h1{font-size:20px;line-height:1.3;font-weight:600;margin:0}
+header p{margin:0;color:var(--leise);font-size:15px}
+header a{margin-left:auto;font-size:15px}
+main{padding:0 24px 32px;max-width:1920px;margin:auto}
+.buehne{position:relative;aspect-ratio:16/9;max-height:calc(100vh - 270px);min-height:200px;margin:auto;background:#000;overflow:hidden;border-radius:4px;user-select:none;-webkit-user-select:none}
+.buehne img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.buehne.zwei{touch-action:pan-y;cursor:ew-resize}
+.buehne.zwei #br{clip-path:inset(0 0 0 var(--x,50%))}
+.griff{position:absolute;top:0;bottom:0;left:var(--x,50%);width:48px;margin-left:-24px;background:none;border:0;padding:0;cursor:ew-resize;touch-action:pan-y}
+.griff::before{content:"";position:absolute;left:23px;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 4px #0008}
+.griff::after{content:"\2039\2005\203A";position:absolute;left:6px;top:50%;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:#fff;color:#1c1b19;font:600 20px/31px system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px #0008}
+.marke{position:absolute;bottom:10px;max-width:46%;padding:3px 10px;background:#000b;border-radius:3px;font-size:14px;pointer-events:none}
+.marke.l{left:10px}.marke.r{right:10px}
+.leiste{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:12px 0 16px}
+.gruppe{display:flex;border:1px solid var(--linie);border-radius:4px;overflow:hidden;max-width:100%}
+.gruppe button{font:inherit;font-size:15px;color:var(--text);background:none;border:0;padding:8px 14px;min-height:44px;cursor:pointer;white-space:nowrap}
+.gruppe button+button{border-left:1px solid var(--linie)}
+.gruppe button[aria-pressed=true]{background:var(--akzent);color:#1c1b19}
+.leiste label{display:flex;gap:8px;align-items:center;color:var(--leise);font-size:15px}
+select{font:inherit;font-size:16px;color:var(--text);background:var(--flaeche);border:1px solid var(--linie);border-radius:4px;padding:7px 10px;min-height:44px;max-width:100%}
+.leiste a{margin-left:auto;font-size:15px;padding:10px 0}
+.karten{display:grid;grid-template-columns:repeat(var(--anzahl,5),minmax(0,1fr));gap:12px;padding:0;margin:0;list-style:none}
+.karten button{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;height:100%;background:var(--flaeche);border-radius:4px;overflow:hidden;outline:2px solid transparent;outline-offset:2px}
+.karten button[aria-current=true]{outline-color:var(--akzent)}
+.karten img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#000}
+.karten .text{display:block;padding:10px 12px 14px}
+.karten b{display:block;font-weight:600;margin:0 0 2px}
+.karten .satz{display:block;font-size:14px;line-height:1.45;color:var(--leise)}
+:focus-visible,.karten button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:1000px){.karten{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+ header{padding:12px 14px 4px}header a{margin:0;padding:8px 0}
+ main{padding:0 0 28px}
+ .oben{position:sticky;top:0;z-index:1;background:var(--grund)}
+ .buehne{border-radius:0;max-height:none;min-height:0}
+ .leiste{margin:0;padding:10px 14px;gap:8px 10px}
+ .gruppe{overflow-x:auto}
+ .marke{font-size:13px;padding:2px 8px;bottom:6px}
+ .karten{grid-template-columns:1fr;gap:8px;padding:6px 14px}
+ .karten button{display:grid;grid-template-columns:116px 1fr;align-items:center}
+ .karten img{height:100%;min-height:84px;aspect-ratio:auto}
+ .karten .text{padding:8px 12px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Stile im Vergleich</h1>
+<p>Dieselbe Wohnung, dieselbe Kamera. Es ändern sich nur Material, Licht und Machart.</p>
+<a href="../index.html">Zur begehbaren Wohnung</a>
+</header>
+<main>
+<div class="oben">
+<div class="buehne" id="buehne">
+<img id="bl" alt=""><img id="br" alt="" hidden>
+<span class="marke l" id="ml"></span><span class="marke r" id="mr" hidden></span>
+<button type="button" class="griff" id="griff" hidden role="slider" aria-label="Grenze zwischen beiden Stilen" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></button>
+</div>
+</div>
+<div class="leiste">
+<div class="gruppe" id="motive" role="group" aria-label="Ansicht"></div>
+<div class="gruppe" id="modus" role="group" aria-label="Darstellung">
+<button type="button" data-zwei="0">Ein Stil</button><button type="button" data-zwei="1">Zwei vergleichen</button>
+</div>
+<label id="wahl" hidden>Rechts <select id="sr"></select></label>
+<a id="gross" target="_blank" rel="noopener">Bild in voller Größe</a>
+</div>
+<ul class="karten" id="karten"></ul>
+</main>
+<script src="bilder.js"></script>
+<script>
+const STILE={
+ 1:["Matt und freundlich","Matte Farben, weiches Licht und klare Formen, wie in einem gezeichneten Möbelkatalog."],
+ 2:["Gemalter Hintergrund","Wie mit Gouache gemalt: sichtbare Pinselstriche, farbige Schatten, warmes Nachmittagslicht."],
+ 3:["Realistisch, 1980er Jahre","Wie ein Foto aus der gepflegten Wohnung: Furnier, Fischgrätparkett, Cord und Tageslicht."],
+ 4:["Hyperrealistisch mit Effekten","Wie ein Filmbild: Spiegelungen, Klarlack, Staub im Lichtstrahl, Fingerabdrücke auf Glas."],
+ 5:["Architektenansicht","Reine Flächen ohne Material, ein Schattenton und feine Kanten wie im CAD-Modell."]};
+const MOTIVE={vergleich:"Wohnzimmer",schrank:"Schrank",tisch:"Tisch",kueche:"Küche",schlafzimmer:"Schlafzimmer",uebersicht:"Übersicht"};
+const alle=window.BILDER||{},$=i=>document.getElementById(i);
+const motive=Object.keys(MOTIVE).filter(m=>alle[m]&&Object.keys(alle[m]).length);
+let motiv=motive[0],links=0,rechts=0,zwei=false;
+const da=()=>Object.keys(alle[motiv]).map(Number).sort((a,b)=>a-b);
+const bild=(n,klein)=>`bilder/${n}_${motiv}${klein?"_klein":""}.jpg?v=${alle[motiv][n]}`;
+const name=n=>`${n}. ${STILE[n][0]}`;
+function lies(){
+ const t=/^#(\w+)\/(\d)(?:-(\d))?$/.exec(location.hash);
+ if(!t||!motive.includes(t[1]))return;
+ motiv=t[1];links=+t[2];if(t[3]){rechts=+t[3];zwei=true}
+}
+function setze(){
+ const n=da();
+ if(!n.includes(links))links=n[0];
+ if(!n.includes(rechts)||rechts===links)rechts=n.find(x=>x>links)||n.find(x=>x!==links)||links;
+ const paar=zwei&&n.length>1;
+ $("bl").src=bild(links);$("bl").alt=`${MOTIVE[motiv]}: ${name(links)}`;$("ml").textContent=name(links);
+ if(paar){$("br").src=bild(rechts);$("br").alt=`${MOTIVE[motiv]}: ${name(rechts)}`;$("mr").textContent=name(rechts)}
+ for(const i of["br","mr","griff","wahl"])$(i).hidden=!paar;
+ $("buehne").classList.toggle("zwei",paar);
+ $("gross").href=bild(links);
+ $("modus").hidden=n.length<2;
+ document.querySelectorAll("#modus button").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.zwei==="1")===paar));
+ document.querySelectorAll("#motive button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===motiv));
+ $("sr").replaceChildren(...n.filter(x=>x!==links).map(x=>new Option(name(x),x,false,x===rechts)));
+ $("karten").style.setProperty("--anzahl",Math.max(3,n.length));
+ document.querySelectorAll("#karten button").forEach(b=>b.setAttribute("aria-current",+b.dataset.nr===links));
+ history.replaceState(null,"",`#${motiv}/${links}${paar?"-"+rechts:""}`);
+}
+function karten(){
+ $("karten").replaceChildren(...da().map(n=>{
+  const li=document.createElement("li");
+  li.innerHTML=`<button type="button" data-nr="${n}"><img alt="" width="640" height="360" src="${bild(n,1)}"><span class="text"><b>${name(n)}</b><span class="satz">${STILE[n][1]}</span></span></button>`;
+  li.firstChild.onclick=()=>{links=n;setze()};
+  return li}));
+}
+function schieb(p){p=Math.max(0,Math.min(100,p));$("buehne").style.setProperty("--x",p+"%");$("griff").setAttribute("aria-valuenow",Math.round(p))}
+function zieh(e){const r=$("buehne").getBoundingClientRect();schieb((e.clientX-r.left)/r.width*100)}
+$("buehne").addEventListener("pointerdown",e=>{if(!$("griff").hidden){$("buehne").setPointerCapture(e.pointerId);zieh(e)}});
+$("buehne").addEventListener("pointermove",e=>{if(!$("griff").hidden&&e.buttons)zieh(e)});
+$("griff").addEventListener("keydown",e=>{const w={ArrowLeft:-2,ArrowRight:2,PageDown:-10,PageUp:10}[e.key];if(w){schieb(+$("griff").getAttribute("aria-valuenow")+w);e.preventDefault()}});
+$("modus").addEventListener("click",e=>{if(e.target.dataset.zwei){zwei=e.target.dataset.zwei==="1";setze()}});
+$("sr").addEventListener("change",e=>{rechts=+e.target.value;setze()});
+addEventListener("keydown",e=>{const n=+e.key;if(motiv&&da().includes(n)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target.tagName!=="SELECT"){links=n;setze()}});
+if(motiv){
+ lies();
+ $("motive").replaceChildren(...motive.map(m=>{const b=document.createElement("button");b.type="button";b.dataset.m=m;b.textContent=MOTIVE[m];b.onclick=()=>{motiv=m;karten();setze()};return b}));
+ $("motive").hidden=motive.length<2;
+ karten();schieb(50);setze();
+}
+</script>
+</body>
+</html>

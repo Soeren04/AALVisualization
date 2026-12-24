@@ -398,12 +398,14 @@ function faerbeGeraete() {
 const sanft = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const innenFov = () => (kamera.aspect < 0.8 ? 82 : 68);
 
-// In der Simulation liegen rechts die Handys über dem Bild.
-const randRechts = () => (zustand.sim && bild.clientWidth > 640 ? $('#handys').clientWidth + 24 : 0);
+// In der Simulation liegen die Handys über dem Bild: rechts, am Telefon im Hochformat oben.
+const randRechts = () => (zustand.sim && $('#handys').offsetLeft > bild.clientWidth * 0.3 ? $('#handys').clientWidth + 24 : 0);
+let oben = 0; // Höhe der eingeblendeten Meldung am Telefon, gleitet nach
+const randOben = () => (zustand.sim && !randRechts() && !$('.alarmkarte') ? $('#handys').offsetHeight : 0);
 function lage(a) {
   const fov = a.fov ?? 38;
   const v = Math.tan((fov * grad) / 2);
-  let r = Math.max(a.h / v, a.b / (v * kamera.aspect * (1 - randRechts() / bild.clientWidth)));
+  let r = Math.max(a.h / (v * (1 - oben / bild.clientHeight)), a.b / (v * kamera.aspect * (1 - randRechts() / bild.clientWidth)));
   if (randRechts()) r *= 1.05;
   const phi = Math.max(0.0005, (90 - a.neigung) * grad), theta = a.azimut * grad;
   const ziel = welt(...a.ziel);
@@ -433,6 +435,15 @@ function bewegeFahrt(dt) {
 const mische = (a, b, t) => a + (b - a) * t;
 function setzeFov(f) { kamera.fov = f; kamera.updateProjectionMatrix(); }
 
+function stelleKamera(a) {
+  const n = lage(a);
+  setzeFov(n.fov);
+  kamera.position.copy(n.ort);
+  orbit.target.copy(n.ziel);
+  orbit.enabled = true;
+  orbit.update();
+}
+
 function fahreZuAnsicht(a, sofort = false) {
   if (!a.ziel) return;
   const warInnen = zustand.innen || zustand.modus !== 'ansicht';
@@ -445,14 +456,7 @@ function fahreZuAnsicht(a, sofort = false) {
   else if (a.nacht && !zustand.nacht) setzeLicht(true, true);
   else if (!a.nacht && zustand.nachtAutomatisch) setzeLicht(false);
   const n = lage(a);
-  const ende = () => {
-    setzeFov(n.fov);
-    kamera.position.copy(n.ort);
-    orbit.target.copy(n.ziel);
-    orbit.enabled = true;
-    orbit.update();
-    pruefeWaende();
-  };
+  const ende = () => { stelleKamera(a); pruefeWaende(); };
   if (sofort) {
     zustand.fahrt = null;
     ende();
@@ -621,10 +625,11 @@ function zeigeKarte(name) {
     const li = document.createElement('li'), name = document.createElement(link ? 'a' : 'span');
     name.textContent = was;
     if (link) Object.assign(name, { href: link, target: '_blank', rel: 'noopener noreferrer' });
-    li.append(name, Object.assign(document.createElement('span'), { className: 'preis', textContent: preis }));
+    li.append(name);
+    if (preis) li.append(Object.assign(document.createElement('span'), { className: 'preis', textContent: preis }));
     return li;
   }));
-  k.querySelector('.stand').hidden = !g.info.teile.some(([, preis]) => preis.includes('€'));
+  k.querySelector('.stand').hidden = !g.info.teile.some(([, preis]) => preis);
   k.hidden = false;
   faerbeGeraete();
 }
@@ -854,9 +859,24 @@ function groesse() {
   if (!b || !h) return;
   renderer.setSize(b, h, false);
   kamera.aspect = b / h;
-  if (randRechts()) kamera.setViewOffset(b, h, randRechts() / 2, 0, b, h); else kamera.clearViewOffset();
-  kamera.updateProjectionMatrix();
+  setzeAusschnitt();
   if (zustand.ansicht && !zustand.fahrt) fahreZuAnsicht(zustand.ansicht, true);
+  zeichne();
+}
+
+// Hält den freien Teil des Bildes in der Mitte.
+function setzeAusschnitt() {
+  const b = bild.clientWidth, h = bild.clientHeight;
+  if (randRechts() || oben) kamera.setViewOffset(b, h, randRechts() / 2, -oben / 2, b, h); else kamera.clearViewOffset();
+  kamera.updateProjectionMatrix();
+}
+function folgeMeldung(dt) {
+  if ($('.alarmkarte')) return;
+  const soll = randOben();
+  if (oben === soll) return;
+  oben = Math.abs(soll - oben) < 1 ? soll : oben + (soll - oben) * (1 - Math.exp(-dt * 6));
+  setzeAusschnitt();
+  if (zustand.ansicht && !zustand.fahrt) stelleKamera(zustand.ansicht);
   zeichne();
 }
 
@@ -868,6 +888,7 @@ function bildschritt(jetzt) {
   laufe(dt);
   if (zustand.sim && simulation.schritt(echt)) { zeichne(); messe(echt); }
   if (bewegung.schritt(echt)) schattenNeu();
+  folgeMeldung(echt);
   if (zustand.modus === 'ansicht' && !zustand.fahrt) orbit.update();
   if (neuZeichnen) pruefeWaende();
   bewegeWaende(echt);

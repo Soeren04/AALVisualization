@@ -138,7 +138,8 @@ export function neueSimulation(api) {
   feld.append(
     el('section', {}, szenenEl),
     el('section', { className: 'simkopf' }, titelEl, textEl, wahlEl),
-    el('section', { className: 'simuhr' }, el('div', { className: 'uhrzeile' }, uhrEl, tagEl), fristEl, el('div', { className: 'steuer' }, pauseK, weiterK, neuK), tempoEl),
+    el('section', { className: 'simuhr' }, el('div', { className: 'uhrzeile' }, uhrEl, tagEl), fristEl, el('div', { className: 'steuer' }, pauseK, weiterK, neuK)),
+    el('section', { className: 'simtempo' }, tempoEl),
     el('section', {}, el('h2', { textContent: 'Was tut Margarete?' }), schritteEl),
     el('section', {}, el('h2', { textContent: 'Sicherheitsstufe (stellt Julia ein)' }), stufenEl),
     el('section', {}, el('h2', { textContent: 'Stand' }), standEl),
@@ -280,7 +281,8 @@ export function neueSimulation(api) {
       spricht = warteschlange.shift();
       sprechRest = Math.min(6, 2 + spricht.text.length * 0.045); wellenUhr = 0;
       sprechblase.hidden = false;
-      sprechblase.querySelector('p').textContent = `„${spricht.text}“`;
+      sprechblase.classList.toggle('kurz', spricht.wiederholung);
+      sprechblase.querySelector('p').textContent = spricht.wiederholung ? 'Die Durchsage läuft weiter.' : `„${spricht.text}“`;
       sprechblase.querySelector('small').textContent = `Julias Stimme, ${spricht.orte.map((o) => (o === 'flur' ? 'Flur' : 'Schlafzimmer')).join(' und ')}${spricht.annahme ? ' (Annahme)' : ''}`;
     }
   }
