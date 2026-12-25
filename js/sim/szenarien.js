@@ -1,5 +1,5 @@
 // Ausgangslagen der Vorführung. Was danach passiert, entscheidet allein die Ablauflogik.
-import { STD, MIN, SENSOREN } from './logik.js?v=48be04cb59';
+import { STD, MIN, SENSOREN } from './logik.js?v=c99b739daf';
 
 const S = (name, tun, wenn = () => true) => ({ name, tun, wenn });
 const inBett = (l) => l.s.ort === 'bett';

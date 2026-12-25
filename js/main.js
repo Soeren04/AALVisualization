@@ -2,26 +2,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=48be04cb59';
-import { GERAETE } from './geraete.js?v=48be04cb59';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=48be04cb59';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=48be04cb59';
-import { neuesBlaettern } from './blaettern.js?v=48be04cb59';
-import { neueFigur } from './figur.js?v=48be04cb59';
-import { FILM, WEITERE } from './sim/film.js?v=48be04cb59';
-import { standflaechen, nachWand } from './zerlegen.js?v=48be04cb59';
-import { neueBewegung } from './bewegung.js?v=48be04cb59';
-import { neueLeuchten } from './leuchten.js?v=48be04cb59';
-import { neueDinge } from './dinge.js?v=48be04cb59';
-import { klang } from './klang.js?v=48be04cb59';
-import { neuesAnfassen } from './anfassen.js?v=48be04cb59';
-import { neueBuendel } from './buendeln.js?v=48be04cb59';
-import { neuerSchrank } from './ki/schrank.js?v=48be04cb59';
-import { neueSimulation } from './sim/simulation.js?v=48be04cb59';
-import { neuesWasser } from './wasser/wasser.js?v=48be04cb59';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=48be04cb59';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=48be04cb59';
+import { platzhalter } from './platzhalter.js?v=c99b739daf';
+import { GERAETE } from './geraete.js?v=c99b739daf';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=c99b739daf';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=c99b739daf';
+import { neuesBlaettern } from './blaettern.js?v=c99b739daf';
+import { neueFigur } from './figur.js?v=c99b739daf';
+import { FILM, WEITERE } from './sim/film.js?v=c99b739daf';
+import { standflaechen, nachWand } from './zerlegen.js?v=c99b739daf';
+import { neueBewegung } from './bewegung.js?v=c99b739daf';
+import { neueLeuchten } from './leuchten.js?v=c99b739daf';
+import { neueDinge } from './dinge.js?v=c99b739daf';
+import { klang } from './klang.js?v=c99b739daf';
+import { neuesAnfassen } from './anfassen.js?v=c99b739daf';
+import { neueBuendel } from './buendeln.js?v=c99b739daf';
+import { neuerSchrank } from './ki/schrank.js?v=c99b739daf';
+import { neueSimulation } from './sim/simulation.js?v=c99b739daf';
+import { neuesWasser } from './wasser/wasser.js?v=c99b739daf';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=c99b739daf';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=c99b739daf';
 
+const { laden } = window;
 const $ = (s) => document.querySelector(s);
 // index.html?einbetten zeigt nur das Bild, ohne Text und Knöpfe, zum Beispiel in einem Rahmen auf einer anderen Seite.
 const eingebettet = new URLSearchParams(location.search).has('einbetten');
@@ -102,17 +103,20 @@ const daten = await (await fetch('daten/wohnung.json?v=9b73170b40')).json();
 const sperren = hindernisse(daten);
 
 async function ladeModell() {
+  let da = true;
   for (let versuch = 1; versuch <= 3; versuch++) {
     try {
-      const gltf = await new GLTFLoader().loadAsync('modell/wohnung.glb?v=3ebaee8088', (e) => {
-        $('#laden').style.setProperty('--da', Math.min(1, e.loaded / 34.4e6)); // e.total zählt gepackt, e.loaded entpackt
-      });
+      // Der erste Abruf läuft schon, seit die Seite offen ist, siehe index.html.
+      const gltf = await new GLTFLoader().parseAsync(await (versuch === 1 ? laden.modell : laden.hole()), '');
       return gltf.scene;
     } catch (fehler) {
       console.warn(`Modell nicht geladen, Versuch ${versuch} von 3.`, fehler);
+      da = !/404/.test(fehler.message);
     }
   }
-  return platzhalter(daten);
+  if (!da) return platzhalter(daten); // Kein Modell im Ordner: einfache Körper aus dem Grundriss
+  laden.fehler();
+  return new Promise(() => {});
 }
 
 const teile = [];       // Wände, Fenster, Türen, Stürze: { art, name, huelle, box, s, ziel }
@@ -1397,8 +1401,11 @@ if (zustand.ort === 'frei') { // gleich dort anfangen, ohne Fahrt
   // Beim Öffnen wachsen die Wände einmal aus dem Boden.
   if (!ruhig.matches && !document.hidden && blaettern.u < 0.2) for (const t of teile) { t.s = 0; stelleTeil(t, 0); }
 }
-$('#laden').hidden = true;
+// Erst wenn das erste Bild gezeichnet ist und die Schrift da ist, verschwindet der Ladebildschirm.
+bildschritt(performance.now());
+await Promise.race([document.fonts.ready, new Promise((r) => { setTimeout(r, 1500); })]);
 document.body.classList.add('bereit');
+laden.fertig();
 renderer.setAnimationLoop(bildschritt);
 gestartet = true;
 setTimeout(() => stelleLichterEin(zustand.qualitaet), 400); // die Fassungen mit Lampen entstehen, während man schon liest

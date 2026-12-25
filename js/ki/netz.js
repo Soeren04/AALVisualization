@@ -45,7 +45,7 @@ let laden = null;
 export const ladeNetz = () => (laden ??= baue().catch((e) => { laden = null; throw e; }));
 async function baue() {
   const [ort, wasm, info] = await Promise.all([
-    import('../../ki/rechner.mjs?v=48be04cb59'),
+    import('../../ki/rechner.mjs?v=c99b739daf'),
     hole('rechner.bin').then((a) => new Response(a.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
     hole('netz.json').then((a) => a.json()),
   ]);

@@ -132,13 +132,8 @@ body:not(.bereit) .knopf { visibility: hidden; }
 #hand strong { display: block; font-size: 18px; font-weight: 560; }
 #hand button { flex: none; }
 
-/* ---------- Laden ---------- */
-#laden { position: fixed; left: var(--rand); bottom: clamp(26px, 5vw, 60px); width: 180px; height: 3px; background: color-mix(in srgb, var(--tinte) 18%, transparent); }
-#laden::before { content: ""; position: absolute; inset: 0; background: var(--tinte); transform-origin: 0 0; scale: var(--da, 0) 1; transition: scale .3s; }
-#laden span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-
 /* ---------- Eingebettet: ?einbetten zeigt nur das Bild ---------- */
-.einbetten #film, .einbetten #oben, .einbetten #stellen, .einbetten #laden { display: none; }
+.einbetten #film, .einbetten #oben, .einbetten #stellen { display: none; }
 
 /* ---------- Hochkant: Bild oben, Text unten ---------- */
 @media (max-aspect-ratio: 4/5) {

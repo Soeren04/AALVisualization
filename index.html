@@ -8,7 +8,19 @@
 <title>Margaretes Wohnung</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="schrift/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/stil.css?v=48be04cb59">
+<style>
+#laden { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 18px; padding: 0 clamp(22px, 5vw, 88px); background: #bed8e1; color: #0e2a30; font: 400 18px/1.45 Hanken, system-ui, sans-serif; transition: opacity .6s; }
+#laden p { margin: 0; }
+#laden .was { font-size: clamp(26px, 3vw, 44px); font-weight: 560; letter-spacing: -.03em; line-height: 1.1; }
+#laden .balken { width: min(420px, 100%); height: 6px; border-radius: 9px; overflow: hidden; background: rgba(14, 42, 48, .16); }
+#laden .balken i { display: block; height: 100%; border-radius: 9px; background: #0e2a30; transform-origin: 0 0; transform: scaleX(0); transition: transform .25s; }
+#laden .wieviel { font-variant-numeric: tabular-nums; min-height: 1.45em; }
+#laden .knopf { visibility: visible; }
+#laden.fort { opacity: 0; pointer-events: none; }
+#laden.fort > * { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #laden, #laden .balken i { transition: none; } }
+</style>
+<link rel="stylesheet" href="css/stil.css?v=c99b739daf">
 <script type="importmap">
 {
   "imports": {
@@ -18,7 +30,6 @@
 }
 </script>
 <!-- Alles zugleich holen statt nacheinander. Die eigenen Module ergänzt das Skript zum Veröffentlichen. -->
-<link rel="preload" href="modell/wohnung.glb?v=3ebaee8088" as="fetch" crossorigin>
 <link rel="preload" href="daten/wohnung.json?v=9b73170b40" as="fetch" crossorigin>
 <link rel="preload" href="stile/daten/stile.json?v=026e24bae1" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
@@ -31,44 +42,90 @@
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/OutputPass.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/CopyShader.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/OutputShader.js">
-<link rel="modulepreload" href="js/main.js?v=48be04cb59">
-<link rel="modulepreload" href="js/platzhalter.js?v=48be04cb59">
-<link rel="modulepreload" href="js/geraete.js?v=48be04cb59">
-<link rel="modulepreload" href="js/orte.js?v=48be04cb59">
-<link rel="modulepreload" href="js/kamera.js?v=48be04cb59">
-<link rel="modulepreload" href="js/blaettern.js?v=48be04cb59">
-<link rel="modulepreload" href="js/figur.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/film.js?v=48be04cb59">
-<link rel="modulepreload" href="js/zerlegen.js?v=48be04cb59">
-<link rel="modulepreload" href="js/bewegung.js?v=48be04cb59">
-<link rel="modulepreload" href="js/leuchten.js?v=48be04cb59">
-<link rel="modulepreload" href="js/dinge.js?v=48be04cb59">
-<link rel="modulepreload" href="js/klang.js?v=48be04cb59">
-<link rel="modulepreload" href="js/anfassen.js?v=48be04cb59">
-<link rel="modulepreload" href="js/buendeln.js?v=48be04cb59">
-<link rel="modulepreload" href="js/ki/schrank.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/simulation.js?v=48be04cb59">
-<link rel="modulepreload" href="js/wasser/wasser.js?v=48be04cb59">
-<link rel="modulepreload" href="stile/daten/stil.js?v=48be04cb59">
-<link rel="modulepreload" href="js/kollision.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/logik.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/rauch.js?v=48be04cb59">
-<link rel="modulepreload" href="js/ki/netz.js?v=48be04cb59">
-<link rel="modulepreload" href="js/ki/kamera.js?v=48be04cb59">
-<link rel="modulepreload" href="js/ki/netzbild.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/szenarien.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/leerlauf.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/knopf.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/anzeige.js?v=48be04cb59">
-<link rel="modulepreload" href="js/sim/effekte.js?v=48be04cb59">
-<link rel="modulepreload" href="js/wasser/hydraulik.js?v=48be04cb59">
-<link rel="modulepreload" href="js/wasser/bild_a.js?v=48be04cb59">
-<link rel="modulepreload" href="stile/daten/boden.js?v=48be04cb59">
-<link rel="modulepreload" href="stile/daten/ecken.js?v=48be04cb59">
-<link rel="modulepreload" href="stile/daten/film.js?v=48be04cb59">
-<link rel="modulepreload" href="ki/rechner.mjs?v=48be04cb59">
+<link rel="modulepreload" href="js/main.js?v=c99b739daf">
+<link rel="modulepreload" href="js/platzhalter.js?v=c99b739daf">
+<link rel="modulepreload" href="js/geraete.js?v=c99b739daf">
+<link rel="modulepreload" href="js/orte.js?v=c99b739daf">
+<link rel="modulepreload" href="js/kamera.js?v=c99b739daf">
+<link rel="modulepreload" href="js/blaettern.js?v=c99b739daf">
+<link rel="modulepreload" href="js/figur.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/film.js?v=c99b739daf">
+<link rel="modulepreload" href="js/zerlegen.js?v=c99b739daf">
+<link rel="modulepreload" href="js/bewegung.js?v=c99b739daf">
+<link rel="modulepreload" href="js/leuchten.js?v=c99b739daf">
+<link rel="modulepreload" href="js/dinge.js?v=c99b739daf">
+<link rel="modulepreload" href="js/klang.js?v=c99b739daf">
+<link rel="modulepreload" href="js/anfassen.js?v=c99b739daf">
+<link rel="modulepreload" href="js/buendeln.js?v=c99b739daf">
+<link rel="modulepreload" href="js/ki/schrank.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/simulation.js?v=c99b739daf">
+<link rel="modulepreload" href="js/wasser/wasser.js?v=c99b739daf">
+<link rel="modulepreload" href="stile/daten/stil.js?v=c99b739daf">
+<link rel="modulepreload" href="js/kollision.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/logik.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/rauch.js?v=c99b739daf">
+<link rel="modulepreload" href="js/ki/netz.js?v=c99b739daf">
+<link rel="modulepreload" href="js/ki/kamera.js?v=c99b739daf">
+<link rel="modulepreload" href="js/ki/netzbild.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/szenarien.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/leerlauf.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/knopf.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/anzeige.js?v=c99b739daf">
+<link rel="modulepreload" href="js/sim/effekte.js?v=c99b739daf">
+<link rel="modulepreload" href="js/wasser/hydraulik.js?v=c99b739daf">
+<link rel="modulepreload" href="js/wasser/bild_a.js?v=c99b739daf">
+<link rel="modulepreload" href="stile/daten/boden.js?v=c99b739daf">
+<link rel="modulepreload" href="stile/daten/ecken.js?v=c99b739daf">
+<link rel="modulepreload" href="stile/daten/film.js?v=c99b739daf">
+<link rel="modulepreload" href="ki/rechner.mjs?v=c99b739daf">
 </head>
 <body>
+<div id="laden">
+  <p class="was" role="status">Die Wohnung lädt.</p>
+  <div class="balken" aria-hidden="true"><i></i></div>
+  <p class="wieviel"></p>
+  <button type="button" class="knopf" hidden>Noch mal versuchen</button>
+</div>
+<script>
+// Läuft vor allem anderen: holt das Modell, zählt die Bytes und meldet sich, wenn es klemmt.
+window.laden = (() => {
+  const feld = document.querySelector('#laden'), was = feld.querySelector('.was'), balken = feld.querySelector('i'), wieviel = feld.querySelector('.wieviel'), knopf = feld.querySelector('button');
+  const GROESSE = 34374796, mb = (n) => (n / 1e6).toFixed(0); // so groß ist modell/wohnung.glb, ausgepackt
+  let da = 0, zuletzt = performance.now(), fertig = false, hakt = false;
+  knopf.onclick = () => location.reload();
+  function sage(text, dazu, neu) { was.textContent = text; wieviel.textContent = dazu; knopf.hidden = !neu; }
+  function zeige() {
+    if (fertig) return;
+    const alles = Math.max(GROESSE, da);
+    balken.style.transform = `scaleX(${da / alles})`;
+    if (da < alles) sage('Die Wohnung lädt.', `${mb(da)} von ${mb(alles)} MB`, false);
+    else sage('Die Wohnung wird eingerichtet.', '', false);
+  }
+  async function hole() {
+    const a = await fetch('modell/wohnung.glb?v=3ebaee8088');
+    if (!a.ok) throw new Error(`Modell: ${a.status}`);
+    const teile = [], strom = a.body.getReader();
+    da = 0;
+    for (;;) {
+      const { done, value } = await strom.read();
+      if (done) break;
+      teile.push(value); da += value.length; zuletzt = performance.now(); hakt = false;
+      zeige();
+    }
+    da = Math.max(da, GROESSE); zeige();
+    return new Blob(teile).arrayBuffer();
+  }
+  function fehler() { if (!fertig) { hakt = true; sage('Die Wohnung lässt sich gerade nicht laden.', 'Prüfe die Internetverbindung.', true); } }
+  // Fehlt ein Skript, startet die Seite nie.
+  addEventListener('error', (e) => { if (e.error || e.target?.tagName === 'SCRIPT') fehler(); }, true);
+  const wache = setInterval(() => {
+    if (!hakt && !document.hidden && performance.now() - zuletzt > 25000) { hakt = true; sage('Das dauert länger als sonst.', da < GROESSE ? `${mb(da)} von ${mb(GROESSE)} MB. Die Verbindung ist langsam.` : 'Dein Gerät braucht noch etwas.', true); }
+  }, 1000);
+  const modell = hole();
+  modell.catch(() => {});
+  return { modell, hole, fehler, fertig() { fertig = true; clearInterval(wache); feld.classList.add('fort'); setTimeout(() => { feld.hidden = true; }, 700); } };
+})();
+</script>
 <div id="buehne">
   <canvas id="bild" tabindex="0" aria-label="Margaretes Wohnung in 3D"></canvas>
   <canvas id="blende" aria-hidden="true"></canvas>
@@ -170,7 +227,6 @@
   </section>
   <p id="tipp" aria-hidden="true" hidden></p>
 </div>
-<p id="laden" role="status"><span>Die Wohnung lädt.</span></p>
-<script type="module" src="js/main.js?v=48be04cb59"></script>
+<script type="module" src="js/main.js?v=c99b739daf"></script>
 </body>
 </html>
