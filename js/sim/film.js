@@ -1,10 +1,11 @@
 // Die Szenen zum Hinunterscrollen. Jede stellt nur die Ausgangslage und sagt, was Margarete tut. Was die Wohnung daraus macht, entscheidet logik.js.
 // Eine Stelle im Film ist ein Zeitpunkt in Sekunden. Rückwärts rechnet die Szene von vorn bis dorthin, so ist sie vor und zurück gleich.
-import { neueLogik, STD, MIN } from './logik.js?v=70e93ab69c';
-import { neuerRauch } from './rauch.js?v=70e93ab69c';
+import { neueLogik, STD, MIN } from './logik.js?v=407e146e9a';
+import { neuerRauch } from './rauch.js?v=407e146e9a';
 
 // schnitt: Ausschnitt der Wohnung [x0, y0, x1, y1], alles andere ist weggeschnitten, mit fünfter Zahl auch alles unter dieser Höhe. rahmen: was ins Bild passen muss, sonst der Schnitt.
 // tun: [Sekunde, Handlung]. weg: wo Margarete ist, [Sekunde, x, y, liegt 0 bis 1]. zeit: [Anteil am Teil, Sekunde], je Teil eine Liste.
+// folgt: Die Szene schließt an die davor an, Schranktür und Margarete bleiben, wie sie sind.
 // ohne: Möbel, die an einer weggeschnittenen Wand hängen, und was vor einer Türöffnung im Weg wäre (WAND_19 sind die 20 cm links neben der Badtür). tuer: von wann bis wann die Wohnungstür aufgeht. vor: wie lange die Szene vor dem ersten Text schon läuft.
 const NACHT_OHNE = ['MOEBEL_Waschbecken', 'MOEBEL_Bad_Hochschrank', 'MOEBEL_Bad_Spiegelschrank', 'MOEBEL_Bad_Seifenspender', 'MOEBEL_Bad_Zahnputzbecher', 'MOEBEL_Bad_Waeschekorb', 'TUER_Bad_Blatt', 'WAND_19'];
 export const FILM = [
@@ -25,15 +26,15 @@ export const FILM = [
   {
     id: 'medikamente', start: 10 * STD - 20, ort: 'wohnzimmer',
     schnitt: [2.7, 5.75, 5.03, 9.05], azimut: -50, neigung: 28,
-    tun: [[60, (l) => l.schrankAuf()], [80, (l) => l.nimmTabletten()], [100, (l) => l.schrankZu()]],
-    weg: [[0, 3.05, 7.6], [40, 3.05, 7.6], [56, 4.05, 6.35]],
+    tun: [[60, (l) => l.schrankAuf()], [80, (l) => l.nimmTabletten()]], // offen bleibt er für die nächste Szene
+    weg: [[0, 3.05, 7.6], [40, 3.05, 7.6], [56, 4.05, 6.35], [84, 4.05, 6.35], [100, 3.05, 7.6]],
     zeit: [[[0, 0], [0.5, 21]], [[0, 21], [0.3, 60], [0.5, 80], [0.85, 101]]],
   },
   {
-    id: 'erkennung', start: 10 * STD, ort: 'wohnzimmer', nah: true, // dasselbe Zimmer, nur näher am offenen Schrank
-    schnitt: [4.0, 5.72, 5.03, 6.92, 1.12], hoehen: [1.12, 2.4], azimut: -72, neigung: 24,
-    tun: [[0, (l) => l.schrankAuf()]],
-    weg: [[0, 4.04, 6.3625], [0.5, 4.05, 6.35], [2, 4.05, 6.35]],
+    id: 'erkennung', start: 10 * STD, ort: 'wohnzimmer', folgt: 'medikamente', // geht ohne Schnitt weiter: Die Kamera fährt an den offenen Schrank heran
+    schnitt: [2.7, 5.75, 5.03, 9.05], rahmen: [4.0, 5.72, 5.03, 6.92], hoehen: [1.12, 2.4], azimut: -72, neigung: 24,
+    tun: [[0, (l) => l.schrankAuf()], [0, (l) => l.nimmTabletten()]],
+    weg: [[0, 3.05, 7.6], [2, 3.05, 7.6]],
     zeit: [[[0, 0], [1, 1]], [[0, 1], [1, 2]]],
   },
   {

@@ -2,25 +2,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=70e93ab69c';
-import { GERAETE } from './geraete.js?v=70e93ab69c';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=70e93ab69c';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=70e93ab69c';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=70e93ab69c';
-import { neueFigur } from './figur.js?v=70e93ab69c';
-import { FILM, WEITERE } from './sim/film.js?v=70e93ab69c';
-import { standflaechen, nachWand } from './zerlegen.js?v=70e93ab69c';
-import { neueBewegung } from './bewegung.js?v=70e93ab69c';
-import { neueLeuchten } from './leuchten.js?v=70e93ab69c';
-import { neueDinge } from './dinge.js?v=70e93ab69c';
-import { klang } from './klang.js?v=70e93ab69c';
-import { neuesAnfassen } from './anfassen.js?v=70e93ab69c';
-import { neueBuendel } from './buendeln.js?v=70e93ab69c';
-import { neuerSchrank } from './ki/schrank.js?v=70e93ab69c';
-import { neueSimulation } from './sim/simulation.js?v=70e93ab69c';
-import { neuesWasser } from './wasser/wasser.js?v=70e93ab69c';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=70e93ab69c';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=70e93ab69c';
+import { platzhalter } from './platzhalter.js?v=407e146e9a';
+import { GERAETE } from './geraete.js?v=407e146e9a';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=407e146e9a';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=407e146e9a';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=407e146e9a';
+import { neueFigur } from './figur.js?v=407e146e9a';
+import { FILM, WEITERE } from './sim/film.js?v=407e146e9a';
+import { standflaechen, nachWand } from './zerlegen.js?v=407e146e9a';
+import { neueBewegung } from './bewegung.js?v=407e146e9a';
+import { neueLeuchten } from './leuchten.js?v=407e146e9a';
+import { neueDinge } from './dinge.js?v=407e146e9a';
+import { klang } from './klang.js?v=407e146e9a';
+import { neuesAnfassen } from './anfassen.js?v=407e146e9a';
+import { neueBuendel } from './buendeln.js?v=407e146e9a';
+import { neuerSchrank } from './ki/schrank.js?v=407e146e9a';
+import { neueSimulation } from './sim/simulation.js?v=407e146e9a';
+import { neuesWasser } from './wasser/wasser.js?v=407e146e9a';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=407e146e9a';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=407e146e9a';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -685,7 +685,7 @@ function fahre(L, fertig, direkt = false) {
 
 // ---------- Film ----------
 
-let filmBild = null, filmNah = false;
+let filmBild = null;
 function zeigeFilm(dt) {
   if (zustand.fahrt || !blaettern) return;
   const f = blaettern.schritt(dt);
@@ -696,13 +696,12 @@ function zeigeFilm(dt) {
   const bildNr = ruhig.matches ? (f.fahrt < 0.5 ? nr - 1 : nr) : null;
   if (ruhig.matches && filmBild !== null && filmBild !== bildNr) blende(500);
   filmBild = bildNr ?? nr;
-  // Eine nahe Szene zeigt nur ein Stück Wand. Dorthin und von dort wird überblendet, sonst sähe man das Zimmer in Stücken.
-  const hin = !!FILM[nr]?.nah, her = !!FILM[nr - 1]?.nah, nah = ruhig.matches ? !!FILM[bildNr]?.nah : hin && f.fahrt >= 0.5, gewechselt = nah !== filmNah;
-  if (gewechselt) { if (!ruhig.matches) blende(500); filmNah = nah; }
   const b = filmlage(nr);
-  stelleLage(nr < 0 ? b : ruhig.matches ? filmlage(bildNr) : f.fahrt >= 1 ? b : hin ? filmlage(nah ? nr : nr - 1)
-    : dazwischen(filmlage(her ? nr - 2 : nr - 1), b, weich(f.fahrt), filmlage(-1)));
-  if (gewechselt) { pruefeWaende(); for (const t of teile) if (t.s !== t.ziel) { t.s = t.ziel; stelleTeil(t, t.s); } schattenNeu(); }
+  stelleLage(nr < 0 ? b : ruhig.matches ? filmlage(bildNr) : f.fahrt >= 1 ? b
+    // Schließt eine Szene an die davor an, fährt die Kamera geradewegs heran, sonst über die ganze Wohnung.
+    : dazwischen(filmlage(nr - 1), b, weich(f.fahrt), FILM[nr]?.folgt ? null : filmlage(-1)));
+  const weg = ruhig.matches ? (FILM[bildNr]?.folgt ? 1 : 0) : FILM[nr]?.folgt ? weich(f.fahrt) : FILM[nr - 1]?.folgt ? 1 - weich(Math.min(1, f.fahrt * 2.5)) : 0;
+  $('#schleier').style.opacity = weg.toFixed(3);
   if (f.szene) {
     const v = blaettern.zu(nr);
     simulation.zeigeFilm(v, f.sek);
@@ -906,7 +905,9 @@ function verlasse() {
   document.body.classList.remove('frei', 'szene');
   document.documentElement.classList.remove('fest');
   zustand.ort = 'film'; filmBild = null;
-  fahre(filmlage(stelleBei(blaettern.u).nr), () => { blaettern.neu(); }, true); // dorthin, wo die Seite gerade steht
+  const { nr } = stelleBei(blaettern.u);
+  if (FILM[nr]?.folgt) { const v = blaettern.zu(nr); simulation.zeigeFilm(v, v.sek); } // der Schrank bleibt auf dem Rückweg offen
+  fahre(filmlage(nr), () => { blaettern.neu(); }, true); // dorthin, wo die Seite gerade steht
 }
 $('#umsehen').addEventListener('click', () => { vonDerSeite = true; location.hash = 'umsehen'; });
 $('#zumschrank').addEventListener('click', () => { vonDerSeite = true; location.hash = 'schrank'; });
@@ -1254,7 +1255,7 @@ function bildschritt(jetzt) {
   bewegeNachtlichter(fluss);
   if (simulation.schritt(echt)) zeichne();
   if (neuZeichnen) messe(echt);
-  if (schrank?.phase || (filmNah && zustand.ort === 'film' && !zustand.fahrt)) simulation.figur.gruppe.visible = false; // sie stünde im Bild
+  if (schrank?.phase) simulation.figur.gruppe.visible = false; // sie stünde im Bild
   const bewegt = Math.max(schrank?.schritt(fluss) ?? 0, bewegung.schritt(fluss), dinge.schritt(echt, simulation.logik.s.zeit), leuchten.schritt(fluss));
   if (!dinge.inHand && bild.classList.contains('haelt')) { bild.classList.remove('haelt'); if (zustand.modus === 'ansicht' && !zustand.fahrt) orbit.enabled = zustand.ort === 'frei'; }
   if (bewegt === 2) schattenNeu(); else if (bewegt) zeichne();

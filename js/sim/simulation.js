@@ -1,14 +1,14 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=70e93ab69c';
-import { SPIEL } from './film.js?v=70e93ab69c';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=70e93ab69c';
-import { neuerLeerlauf, darfLeerlauf, GEHTEMPO } from './leerlauf.js?v=70e93ab69c';
-import { neuerKnopfgang } from './knopf.js?v=70e93ab69c';
-import { antworten } from './anzeige.js?v=70e93ab69c';
-import { neuerRauch } from './rauch.js?v=70e93ab69c';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=70e93ab69c';
+import { neueLogik, STD, TAG } from './logik.js?v=407e146e9a';
+import { SPIEL } from './film.js?v=407e146e9a';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=407e146e9a';
+import { neuerLeerlauf, darfLeerlauf, GEHTEMPO } from './leerlauf.js?v=407e146e9a';
+import { neuerKnopfgang } from './knopf.js?v=407e146e9a';
+import { antworten } from './anzeige.js?v=407e146e9a';
+import { neuerRauch } from './rauch.js?v=407e146e9a';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=407e146e9a';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -453,12 +453,12 @@ export function neueSimulation(api) {
   // ---------- Film ----------
   // Zeigt eine Stelle einer Szene. v: Vorstellung aus film.js, von: ob die Szene gerade erst anfängt
   function zeigeFilm(v, sek) {
-    const neu = film !== v;
+    const neu = film !== v, weiter = neu && !!film && (v.szene.folgt === film.szene.id || film.szene.folgt === v.szene.id);
     if (neu) {
       lauf++; warter = []; warteschlange = []; spricht = null; sprechblase.hidden = true; nachrichten = []; ringe = []; pfad = []; sprung = null;
       for (const w in sichtbar) delete sichtbar[w];
       zeigeHandys(); signale.leere(); knopfgang.vergiss(); leerlauf.vergiss(); wasser?.zurueck();
-      bewegung.zurueck();
+      if (!weiter) bewegung.zurueck();
       film = v; filmSpiegel = '';
       feuerOrt = null;
       if (v.szene.feuer) stelleFeuer(v.szene.feuer);
@@ -472,7 +472,7 @@ export function neueSimulation(api) {
     const [x, y, liegt = 0] = v.platz(), ziel = welt(x, y, liegt && l.s.ort === 'bett' ? 0.65 : 0.03);
     kern.copy(ziel);
     if (markierung.lege(liegt > 0.5, LIEGT[l.s.ort])) { markierung.gruppe.position.copy(ziel); spur.leere(); }
-    if (neu) { markierung.zeige(false, true); markierung.gruppe.position.copy(ziel); spur.leere(); for (const d of durchgang) d.offen = false; const [, a, b] = v.szene.weg.at(-1); markierung.schaue(Math.atan2(b - y, a - x)); }
+    if (neu && !weiter) { markierung.zeige(false, true); markierung.gruppe.position.copy(ziel); spur.leere(); for (const d of durchgang) d.offen = false; const [, a, b] = v.szene.weg.at(-1); markierung.schaue(Math.atan2(b - y, a - x)); }
     const stand = JSON.stringify([['schlafzimmer', 'flur', 'bad'].map(l.lichtAn), [...l.s.herdTeile], l.s.tuerOffen, l.s.schrankOffen, l.s.fach]);
     if (stand !== filmSpiegel) { filmSpiegel = stand; gleicheAb(); }
     // Die Wohnungstür folgt dem Scrollen, sonst ginge sie bei schnellem Scrollen durch die geschlossene Tür.

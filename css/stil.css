@@ -28,6 +28,9 @@ canvas:focus-visible { outline-offset: -6px; }
 #bild { opacity: 0; transition: opacity .9s; pointer-events: none; }
 .bereit #bild { opacity: 1; }
 #blende { opacity: 0; visibility: hidden; pointer-events: none; }
+/* Fährt die Kamera nah heran, füllt das Zimmer das ganze Bild. Dann liegt der Text auf ruhigem Grund. */
+#schleier { position: absolute; inset: 0; opacity: 0; pointer-events: none; background-color: var(--flaeche); transition: background-color .5s; -webkit-mask-image: linear-gradient(90deg, #000 38%, transparent 54%); mask-image: linear-gradient(90deg, #000 38%, transparent 54%); }
+.frei #schleier { visibility: hidden; }
 .frei #bild { pointer-events: auto; touch-action: none; cursor: grab; }
 .frei #bild.ziel { cursor: pointer; }
 .frei #bild.zieht { cursor: grabbing; }
@@ -107,6 +110,7 @@ body:not(.bereit) .knopf { visibility: hidden; }
 .schrank #figur, .schrank #hinweis { display: none; }
 .schrank #zurueck { z-index: 2; }
 @media (max-aspect-ratio: 4/5) {
+  #schleier { -webkit-mask-image: linear-gradient(0deg, #000 42%, transparent 54%); mask-image: linear-gradient(0deg, #000 42%, transparent 54%); }
   #ki { inset: 42% 0 0; padding: 16px 18px 18px; gap: 2px; }
   #ki h3 { font-size: 24px; padding-right: 0; }
   #ki .folge { font-size: 15px; padding-right: 0; }
