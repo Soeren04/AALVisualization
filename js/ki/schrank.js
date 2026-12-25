@@ -1,8 +1,8 @@
 // Der Medikamentenschrank zum Anfassen: Tabletten und Dosen herausnehmen, Tür zu, und das Netz sagt, was es auf dem Kamerabild erkennt.
 import * as THREE from 'three';
-import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=50ad4da775';
-import { neueSchrankkamera } from './kamera.js?v=50ad4da775';
-import { neueSchau } from './schau.js?v=50ad4da775';
+import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=97fcef33e3';
+import { neueSchrankkamera } from './kamera.js?v=97fcef33e3';
+import { neueSchau } from './schau.js?v=97fcef33e3';
 
 const DOSENX = [0.08, -0.062, -0.195], S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
 
@@ -95,13 +95,13 @@ export function neuerSchrank(api) {
   async function werteAus() {
     const nr = ++lauf;
     veraltet = false; rechnet++;
-    kamera.richte();
-    const ecken = kamera.ecken();
-    api.buendel.gleicheAb();
-    const px = kamera.nimmAuf();
-    schau.nimm(px, ecken);
-    api.zeichne();
     try {
+      kamera.richte();
+      const ecken = kamera.ecken();
+      api.buendel.gleicheAb();
+      const px = kamera.nimmAuf();
+      schau.nimm(px, ecken);
+      api.zeichne();
       const netz = await ladeNetz(), r = await netz.frage(px, ecken);
       if (nr !== lauf) return false;
       ergebnis = { r, netz, wert: bildwert(r.faecher, heute + 1) };
@@ -109,7 +109,7 @@ export function neuerSchrank(api) {
       return nr === lauf;
     } catch (e) {
       console.error(e);
-      if (nr === lauf) { titel.textContent = 'Die Erkennung lädt nicht.'; ergebnis = null; }
+      if (nr === lauf) { titel.textContent = 'Die Erkennung lädt nicht.'; ergebnis = null; schau.ende(); }
       return false;
     } finally { rechnet--; }
   }

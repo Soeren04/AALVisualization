@@ -2,25 +2,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=50ad4da775';
-import { GERAETE } from './geraete.js?v=50ad4da775';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=50ad4da775';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=50ad4da775';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=50ad4da775';
-import { neueFigur } from './figur.js?v=50ad4da775';
-import { FILM, WEITERE } from './sim/film.js?v=50ad4da775';
-import { standflaechen, nachWand } from './zerlegen.js?v=50ad4da775';
-import { neueBewegung } from './bewegung.js?v=50ad4da775';
-import { neueLeuchten } from './leuchten.js?v=50ad4da775';
-import { neueDinge } from './dinge.js?v=50ad4da775';
-import { klang } from './klang.js?v=50ad4da775';
-import { neuesAnfassen } from './anfassen.js?v=50ad4da775';
-import { neueBuendel } from './buendeln.js?v=50ad4da775';
-import { neuerSchrank } from './ki/schrank.js?v=50ad4da775';
-import { neueSimulation } from './sim/simulation.js?v=50ad4da775';
-import { neuesWasser } from './wasser/wasser.js?v=50ad4da775';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=50ad4da775';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=50ad4da775';
+import { platzhalter } from './platzhalter.js?v=97fcef33e3';
+import { GERAETE } from './geraete.js?v=97fcef33e3';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=97fcef33e3';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=97fcef33e3';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=97fcef33e3';
+import { neueFigur } from './figur.js?v=97fcef33e3';
+import { FILM, WEITERE } from './sim/film.js?v=97fcef33e3';
+import { standflaechen, nachWand } from './zerlegen.js?v=97fcef33e3';
+import { neueBewegung } from './bewegung.js?v=97fcef33e3';
+import { neueLeuchten } from './leuchten.js?v=97fcef33e3';
+import { neueDinge } from './dinge.js?v=97fcef33e3';
+import { klang } from './klang.js?v=97fcef33e3';
+import { neuesAnfassen } from './anfassen.js?v=97fcef33e3';
+import { neueBuendel } from './buendeln.js?v=97fcef33e3';
+import { neuerSchrank } from './ki/schrank.js?v=97fcef33e3';
+import { neueSimulation } from './sim/simulation.js?v=97fcef33e3';
+import { neuesWasser } from './wasser/wasser.js?v=97fcef33e3';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=97fcef33e3';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=97fcef33e3';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -48,6 +48,11 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
+
+// Nimmt der Browser der Seite die Grafik weg und gibt sie nicht bald zurück, bliebe das Bild leer stehen.
+let ausfall = 0;
+bild.addEventListener('webglcontextlost', () => { ausfall = setTimeout(() => laden.ausfall(), 4000); });
+bild.addEventListener('webglcontextrestored', () => { clearTimeout(ausfall); schattenNeu(); });
 
 const schneide = neuerSchnitt(renderer);
 const szene = new THREE.Scene();
@@ -102,12 +107,26 @@ orbit.addEventListener('change', zeichne);
 const daten = await (await fetch('daten/wohnung.json?v=9b73170b40')).json();
 const sperren = hindernisse(daten);
 
+// Handys schließen eine Seite, die zu viel Speicher braucht. Dort reichen halb so große Bilder.
+async function macheKleiner(modell) {
+  const quellen = new Set();
+  modell.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const x of Object.values(m)) if (x?.isTexture) quellen.add(x.source); });
+  for (const q of quellen) {
+    const b = q.data, k = 512 / Math.max(b?.width ?? 0, b?.height ?? 0);
+    if (!(k < 1)) continue;
+    try {
+      q.data = await createImageBitmap(b, { resizeWidth: Math.round(b.width * k), resizeHeight: Math.round(b.height * k), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      b.close?.();
+    } catch { return; } // kann der Browser das nicht, bleiben die Bilder groß
+  }
+}
 async function ladeModell() {
   let da = true;
   for (let versuch = 1; versuch <= 3; versuch++) {
     try {
       // Der erste Abruf läuft schon, seit die Seite offen ist, siehe index.html.
       const gltf = await new GLTFLoader().parseAsync(await (versuch === 1 ? laden.modell : laden.hole()), '');
+      if (amHandy.matches) await macheKleiner(gltf.scene);
       return gltf.scene;
     } catch (fehler) {
       console.warn(`Modell nicht geladen, Versuch ${versuch} von 3.`, fehler);
@@ -666,7 +685,7 @@ function fahre(L, fertig, direkt = false) {
 
 // ---------- Film ----------
 
-let filmBild = null;
+let filmBild = null, filmNah = false;
 function zeigeFilm(dt) {
   if (zustand.fahrt || !blaettern) return;
   const f = blaettern.schritt(dt);
@@ -677,8 +696,13 @@ function zeigeFilm(dt) {
   const bildNr = ruhig.matches ? (f.fahrt < 0.5 ? nr - 1 : nr) : null;
   if (ruhig.matches && filmBild !== null && filmBild !== bildNr) blende(500);
   filmBild = bildNr ?? nr;
-  const a = filmlage(nr - 1), b = filmlage(nr);
-  stelleLage(nr < 0 ? b : ruhig.matches ? filmlage(bildNr) : f.fahrt >= 1 ? b : dazwischen(a, b, weich(f.fahrt), FILM[nr]?.nah ? null : filmlage(-1)));
+  // Eine nahe Szene zeigt nur ein Stück Wand. Dorthin und von dort wird überblendet, sonst sähe man das Zimmer in Stücken.
+  const hin = !!FILM[nr]?.nah, her = !!FILM[nr - 1]?.nah, nah = ruhig.matches ? !!FILM[bildNr]?.nah : hin && f.fahrt >= 0.5, gewechselt = nah !== filmNah;
+  if (gewechselt) { if (!ruhig.matches) blende(500); filmNah = nah; }
+  const b = filmlage(nr);
+  stelleLage(nr < 0 ? b : ruhig.matches ? filmlage(bildNr) : f.fahrt >= 1 ? b : hin ? filmlage(nah ? nr : nr - 1)
+    : dazwischen(filmlage(her ? nr - 2 : nr - 1), b, weich(f.fahrt), filmlage(-1)));
+  if (gewechselt) { pruefeWaende(); for (const t of teile) if (t.s !== t.ziel) { t.s = t.ziel; stelleTeil(t, t.s); } schattenNeu(); }
   if (f.szene) {
     const v = blaettern.zu(nr);
     simulation.zeigeFilm(v, f.sek);
@@ -1222,7 +1246,7 @@ function zeichneBild() {
 let vorher = 0;
 function bildschritt(jetzt) {
   // Stockt ein Bild, geht die Bewegung etwas langsamer weiter, statt zu springen. Nur die Uhr holt auf.
-  const echt = Math.min(0.25, (jetzt - vorher) / 1000), dt = Math.min(0.1, echt), fluss = Math.min(0.09, echt);
+  const echt = Math.max(0, Math.min(0.25, (jetzt - vorher) / 1000)), dt = Math.min(0.1, echt), fluss = Math.min(0.09, echt);
   vorher = jetzt;
   bildNr++;
   bewegeFahrt(fluss);
@@ -1230,7 +1254,7 @@ function bildschritt(jetzt) {
   bewegeNachtlichter(fluss);
   if (simulation.schritt(echt)) zeichne();
   if (neuZeichnen) messe(echt);
-  if (schrank?.phase) simulation.figur.gruppe.visible = false; // sie stünde im Bild
+  if (schrank?.phase || (filmNah && zustand.ort === 'film' && !zustand.fahrt)) simulation.figur.gruppe.visible = false; // sie stünde im Bild
   const bewegt = Math.max(schrank?.schritt(fluss) ?? 0, bewegung.schritt(fluss), dinge.schritt(echt, simulation.logik.s.zeit), leuchten.schritt(fluss));
   if (!dinge.inHand && bild.classList.contains('haelt')) { bild.classList.remove('haelt'); if (zustand.modus === 'ansicht' && !zustand.fahrt) orbit.enabled = zustand.ort === 'frei'; }
   if (bewegt === 2) schattenNeu(); else if (bewegt) zeichne();

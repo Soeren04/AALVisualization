@@ -1,14 +1,15 @@
 // Was die Schrankkamera sieht und wie daraus eine Antwort wird: Die Kamera löst aus, eine Lichtlinie sucht das Bild ab, um jede Stelle schnappt ein Rahmen ein.
 // Von der veränderten Stelle läuft Licht durch das Netz bis zur Antwort. Bild, Antworten und die Helligkeit der Neuronen sind echt, nur der Ablauf ist gestreckt.
 const eng = (x) => Math.min(1, Math.max(0, x)), weich = (x) => { const t = eng(x); return t * t * (3 - 2 * t); }, mische = (a, b, t) => a + (b - a) * t;
-const TUERKIS = [63, 224, 207], GELB = [255, 200, 87], GRAU = [169, 195, 201];
+// Rahmen und Schilder im Bild sind hell, das Netz steht auf hellem Grund und leuchtet deshalb satt.
+const TUERKIS = [63, 224, 207], GELB = [255, 200, 87], GRAU = [205, 220, 225], TINTE = [14, 42, 48], LICHT = [0, 150, 137], ORANGE = [196, 88, 0];
 const rgb = (f, a = 1) => `rgba(${f.join()},${a})`;
 // Zeiten in Sekunden: ab dem Auslösen, und ab dem Moment, in dem Licht ins Netz läuft
 const SUCHT = [0.12, 0.75], FLIESST = 0.3, SCHICHT = 0.2, ANTWORT = FLIESST + 3 * SCHICHT, ENDE = ANTWORT + 0.3;
 
 export function neueSchau(c, ruhig) {
   const g = c.getContext('2d'), foto = document.createElement('canvas');
-  let ecken = null, daten = null, los = 0, netzAb = null, vorher = null, bild = 0, melde = null;
+  let ecken = null, daten = null, los = 0, netzAb = null, vorher = null, bild = 0, melde = null, aus = false;
   const jetztZeit = () => performance.now() / 1000;
 
   function male() {
@@ -28,7 +29,7 @@ export function neueSchau(c, ruhig) {
     g.save();
     g.beginPath(); g.roundRect(fx, 0, fb, fh, 14); g.clip();
     g.drawImage(foto, fx, 0, fb, fh);
-    const sucht = eng((t - SUCHT[0]) / (SUCHT[1] - SUCHT[0])), wartet = !daten && t > SUCHT[1];
+    const sucht = eng((t - SUCHT[0]) / (SUCHT[1] - SUCHT[0])), wartet = !daten && !aus && t > SUCHT[1];
     // Rechnet das Netz noch, sucht die Linie weiter.
     const linie = wartet ? 0.5 - 0.5 * Math.cos((t - SUCHT[1]) * 3 + Math.PI) : sucht;
     if (sucht < 1 || wartet) {
@@ -69,15 +70,15 @@ export function neueSchau(c, ruhig) {
     const an = (i) => weich((n - FLIESST - i * SCHICHT) / 0.22), alt = 1 - weich(n < 0 ? t / 0.4 : 1);
     const wert = (i, k) => (daten && n > 0 ? daten.schichten[i][k] * an(i) : 0) || (vorher?.[i][k] ?? 0) * alt;
     const strich = (x0, y0, x1, y1, kraft, f, lauf) => {
-      g.strokeStyle = kraft > 0.03 ? rgb(f, 0.12 + 0.7 * kraft) : 'rgba(255,255,255,.1)'; g.lineWidth = 1 + 2.5 * kraft;
+      g.strokeStyle = kraft > 0.03 ? rgb(f, 0.18 + 0.75 * kraft) : rgb(TINTE, 0.13); g.lineWidth = 1 + 3 * kraft;
       g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
       if (lauf > 0 && lauf < 1 && kraft > 0.08) punkt(mische(x0, x1, lauf), mische(y0, y1, lauf), 2.2 + 2 * kraft);
     };
-    const punkt = (X, Y, R) => { g.fillStyle = rgb(TUERKIS, 0.3); g.beginPath(); g.arc(X, Y, R * 2.2, 0, 7); g.fill(); g.fillStyle = '#eafffb'; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); };
-    const sieger = daten?.antwort.vorn ?? -1, leuchtet = weich((n - ANTWORT) / 0.25), fw = daten?.antwort.art === 'weg' ? GELB : TUERKIS;
+    const punkt = (X, Y, R) => { g.fillStyle = rgb(LICHT, 0.35); g.beginPath(); g.arc(X, Y, R * 2.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); };
+    const sieger = daten?.antwort.vorn ?? -1, leuchtet = weich((n - ANTWORT) / 0.25), fw = daten?.antwort.art === 'weg' ? ORANGE : LICHT;
     if (start) for (let k = 0; k < 5; k++) {
       const da = weich(n / 0.2);
-      g.strokeStyle = rgb(TUERKIS, 0.35 * da); g.lineWidth = 1.5;
+      g.strokeStyle = rgb(LICHT, 0.55 * da); g.lineWidth = 1.75;
       const m = (start.y + y(0)) / 2;
       g.beginPath(); g.moveTo(start.x, start.y); g.bezierCurveTo(start.x, m, x(k), m, x(k), y(0)); g.stroke();
       for (let j = 0; j < 3; j++) {
@@ -86,25 +87,27 @@ export function neueSchau(c, ruhig) {
         punkt(bz(start.x, start.x, x(k), x(k)), bz(start.y, m, m, y(0)), 3);
       }
     }
-    for (let i = 0; i < zeilen - 1; i++) for (let k = 0; k < 5; k++) for (let m = 0; m < 5; m++) strich(x(k), y(i), x(m), y(i + 1), wert(i, k) * wert(i + 1, m), TUERKIS, (n - FLIESST - i * SCHICHT) / SCHICHT);
+    for (let i = 0; i < zeilen - 1; i++) for (let k = 0; k < 5; k++) for (let m = 0; m < 5; m++) strich(x(k), y(i), x(m), y(i + 1), wert(i, k) * wert(i + 1, m), LICHT, (n - FLIESST - i * SCHICHT) / SCHICHT);
     for (let k = 0; k < 5; k++) for (let a = 0; a < 2; a++) strich(x(k), y(2), xw(a), yw - wort * 0.75, a === sieger ? Math.max(0, daten.antwort.beitrag[k]) * leuchtet : 0, fw, a === sieger ? (n - FLIESST - 2 * SCHICHT) / SCHICHT : 0);
     for (let i = 0; i < zeilen; i++) for (let k = 0; k < 5; k++) {
       const v = wert(i, k), X = x(k), Y = y(i);
-      if (v > 0.25) { g.fillStyle = rgb(TUERKIS, (v - 0.25) * 0.4); g.beginPath(); g.arc(X, Y, r * (1.4 + v * 0.8), 0, 7); g.fill(); }
-      const f = v < 0.7 ? [31, 66, 74].map((q, j) => Math.round(mische(q, [45, 205, 190][j], v / 0.7))) : [45, 205, 190].map((q, j) => Math.round(mische(q, [240, 255, 250][j], (v - 0.7) / 0.3)));
-      g.fillStyle = rgb(f); g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill();
+      if (v > 0.2) { const R = r * (1.6 + v * 1.3), s = g.createRadialGradient(X, Y, r * 0.8, X, Y, R); s.addColorStop(0, rgb(LICHT, 0.55 * v)); s.addColorStop(1, rgb(LICHT, 0)); g.fillStyle = s; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); }
+      // Aus: blass wie der Grund. An: satt, die stärksten mit hellem Kern
+      g.fillStyle = rgb([226, 238, 242].map((q, j) => Math.round(mische(q, LICHT[j], eng(v / 0.75))))); g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill();
+      g.strokeStyle = v > 0.2 ? rgb(LICHT) : rgb(TINTE, 0.25); g.lineWidth = 1.5; g.stroke();
+      if (v > 0.6) { g.fillStyle = `rgba(255,255,255,${(v - 0.6) * 2.2})`; g.beginPath(); g.arc(X, Y, r * 0.45, 0, 7); g.fill(); }
     }
     g.textAlign = 'center'; g.textBaseline = 'middle';
     (daten?.antwort.worte ?? []).forEach((w, a) => {
       const da = a === sieger ? leuchtet : 0, s = wort * (0.72 + 0.28 * da);
       g.font = `600 ${s}px Hanken, sans-serif`;
-      g.shadowColor = rgb(fw, 0.9 * da); g.shadowBlur = 26 * da * dichte;
-      g.fillStyle = da ? rgb(fw, 0.3 + 0.7 * da) : 'rgba(255,255,255,.3)';
+      g.shadowColor = `rgba(255,255,255,${da})`; g.shadowBlur = 22 * da * dichte;
+      g.fillStyle = da ? rgb(fw, 0.3 + 0.7 * da) : rgb(TINTE, 0.32);
       g.fillText(w, xw(a), yw); g.shadowBlur = 0;
-      if (da) { g.font = `400 ${klein ? 12 : 15}px Hanken, sans-serif`; g.fillStyle = `rgba(255,255,255,${0.8 * da})`; g.fillText(`${Math.min(99, Math.round(daten.antwort.sicher * 100))} % sicher`, xw(a), yw + wort * 0.5 + (klein ? 4 : 6)); }
+      if (da) { g.font = `400 ${klein ? 12 : 15}px Hanken, sans-serif`; g.fillStyle = rgb(TINTE, 0.8 * da); g.fillText(`${Math.min(99, Math.round(daten.antwort.sicher * 100))} % sicher`, xw(a), yw + wort * 0.5 + (klein ? 4 : 6)); }
     });
     if (n >= ANTWORT && melde) { const m = melde; melde = null; m(); }
-    if (t < 0.5 || !daten || n < ENDE) weiter();
+    if (t < SUCHT[1] || (!daten && !aus) || (daten && n < ENDE)) weiter();
   }
   const weiter = () => { if (ecken) bild ||= requestAnimationFrame(male); };
   new ResizeObserver(weiter).observe(c);
@@ -112,7 +115,7 @@ export function neueSchau(c, ruhig) {
     // Die Kamera löst aus.
     nimm(px, neu) {
       foto.width = px.width; foto.height = px.height; foto.getContext('2d').putImageData(px, 0, 0);
-      vorher = daten?.schichten ?? null; ecken = neu; daten = null; netzAb = null; melde = null; los = jetztZeit();
+      vorher = daten?.schichten ?? null; ecken = neu; daten = null; netzAb = null; melde = null; aus = false; los = jetztZeit();
       weiter();
     },
     // Das Ergebnis zu diesem Bild. fertig: sobald die Antwort leuchtet
@@ -122,6 +125,8 @@ export function neueSchau(c, ruhig) {
       if (document.hidden && melde) { melde(); melde = null; }
       weiter();
     },
+    // Es kommt kein Ergebnis mehr.
+    ende() { aus = true; weiter(); },
     leere() { ecken = daten = vorher = melde = null; g.clearRect(0, 0, c.width, c.height); },
     get daten() { return daten; }, get ecken() { return ecken; },
   };

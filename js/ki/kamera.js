@@ -1,6 +1,7 @@
 // Die Kamera im Medikamentenschrank: nimmt die Wohnung von ihrem Platz aus auf, so wie sie gerade ist.
 // Maße in Metern im Schrank: x an der Wand entlang, y von der Wand weg, z nach oben.
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 export const BREITE = 640, HOEHE = 426;
 export const LAGE = { ort: [0, 0.12, 0.49], ziel: [-0.06, 0.09, 0.1], winkel: 88 }; // Linse der Kamera, waagerechter Bildwinkel in Grad
@@ -12,9 +13,16 @@ export function neueSchrankkamera({ szene, renderer, schrank, ohne = () => [] })
   const kamera = new THREE.PerspectiveCamera(50, BREITE / HOEHE, 0.004, 20);
   const wand = 0.175; // die Rückwand liegt so weit hinter der Mitte des Schranks
   const inWelt = (x, y, z) => schrank.localToWorld(new THREE.Vector3(wand - y, z, -x));
-  const ziel = new THREE.WebGLRenderTarget(BREITE, HOEHE, { type: THREE.HalfFloatType, samples: 4 }), roh = new Uint16Array(BREITE * HOEHE * 4);
-  const tabelle = new Uint8ClampedArray(65536);
-  for (let i = 0; i < 65536; i++) { const v = THREE.DataUtils.fromHalfFloat(i), c = Math.min(1, Math.max(0, v || 0)); tabelle[i] = Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)); }
+  // Gelesen wird aus einer Kopie in Bytes, denn halbe Kommazahlen gibt nicht jeder Browser zurück. Mit sRGB im Ziel wandelt die Grafikkarte selbst um.
+  const ziel = new THREE.WebGLRenderTarget(BREITE, HOEHE, { type: THREE.HalfFloatType, samples: 4 }), bytes = new THREE.WebGLRenderTarget(BREITE, HOEHE, { colorSpace: THREE.SRGBColorSpace, depthBuffer: false });
+  const kopie = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { bild: { value: ziel.texture } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D bild; varying vec2 v; void main() { gl_FragColor = vec4(clamp(texture2D(bild, v).rgb, 0.0, 1.0), 1.0); }',
+  }));
+  const roh = new Uint8Array(BREITE * HOEHE * 4);
+  // Nichts abschneiden. Es bleiben fünf Ebenen, sonst müsste die Grafikkarte alles neu übersetzen, und die Seite hinge beim ersten Öffnen.
+  const offen = renderer.clippingPlanes.map((e) => new THREE.Plane(e.normal.clone(), 1000));
 
   function richte({ ort, ziel: z, winkel } = LAGE, rollen = 0) {
     schrank.updateWorldMatrix(true, false);
@@ -36,13 +44,14 @@ export function neueSchrankkamera({ szene, renderer, schrank, ohne = () => [] })
     nimmAuf() {
       const alt = { t: renderer.getRenderTarget(), e: renderer.clippingPlanes, s: renderer.shadowMap.autoUpdate, m: szene.matrixWorldAutoUpdate }, weg = ohne().filter((o) => o?.visible);
       for (const o of weg) o.visible = false;
-      renderer.clippingPlanes = []; szene.matrixWorldAutoUpdate = true;
+      renderer.clippingPlanes = offen; szene.matrixWorldAutoUpdate = true;
       renderer.setRenderTarget(ziel); renderer.clear(); renderer.render(szene, kamera);
-      renderer.readRenderTargetPixels(ziel, 0, 0, BREITE, HOEHE, roh);
+      renderer.setRenderTarget(bytes); kopie.render(renderer);
+      renderer.readRenderTargetPixels(bytes, 0, 0, BREITE, HOEHE, roh);
       renderer.setRenderTarget(alt.t); renderer.clippingPlanes = alt.e; szene.matrixWorldAutoUpdate = alt.m;
       for (const o of weg) o.visible = true;
       const px = new ImageData(BREITE, HOEHE), d = px.data;
-      for (let y = 0; y < HOEHE; y++) for (let x = 0, q = (HOEHE - 1 - y) * BREITE * 4, p = y * BREITE * 4; x < BREITE; x++, q += 4, p += 4) { d[p] = tabelle[roh[q]]; d[p + 1] = tabelle[roh[q + 1]]; d[p + 2] = tabelle[roh[q + 2]]; d[p + 3] = 255; }
+      for (let y = 0; y < HOEHE; y++) for (let x = 0, q = (HOEHE - 1 - y) * BREITE * 4, p = y * BREITE * 4; x < BREITE; x++, q += 4, p += 4) { d[p] = roh[q]; d[p + 1] = roh[q + 1]; d[p + 2] = roh[q + 2]; d[p + 3] = 255; }
       return px;
     },
   };

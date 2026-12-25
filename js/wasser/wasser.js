@@ -1,9 +1,9 @@
 // Verbindet das Wasser mit der Wohnung: Hähne, Stöpsel und Becken stehen als Eigenschaften im Modell.
 // Gerechnet wird in hydraulik.js mit der Uhr der Simulation, gezeichnet in bild_a.js in Echtzeit.
 import * as THREE from 'three';
-import { neueHydraulik } from './hydraulik.js?v=50ad4da775';
-import { neuesWasserbild } from './bild_a.js?v=50ad4da775';
-import { klang } from '../klang.js?v=50ad4da775';
+import { neueHydraulik } from './hydraulik.js?v=97fcef33e3';
+import { neuesWasserbild } from './bild_a.js?v=97fcef33e3';
+import { klang } from '../klang.js?v=97fcef33e3';
 
 const MENGE = { Wanne: 0.2, Waschbecken: 0.08, Spuele: 0.12 }; // Liter je Sekunde
 const LITER = { Wanne: 180, Waschbecken: 6, Spuele: 14, WC: 3 };   // bis zur Kante

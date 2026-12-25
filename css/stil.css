@@ -98,12 +98,12 @@ body:not(.bereit) .knopf { visibility: hidden; }
 @keyframes suche { from { translate: 0 -100%; opacity: 1; } to { translate: 0 0; opacity: 1; } }
 
 /* ---------- Medikamentenschrank ---------- */
-#ki { position: absolute; inset: 0 0 0 50%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: #0e2a30; color: #fff; padding: clamp(22px, 4vw, 48px) clamp(20px, 3vw, 44px) clamp(20px, 3vw, 40px); }
+#ki { position: absolute; inset: 0 0 0 50%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: #bed8e1; color: #0e2a30; padding: clamp(22px, 4vw, 48px) clamp(20px, 3vw, 44px) clamp(20px, 3vw, 40px); }
 #ki h3 { font-size: clamp(28px, 2.9vw, 46px); font-weight: 560; letter-spacing: -.03em; line-height: 1.05; padding-right: 64px; text-wrap: balance; }
 #ki .folge { font-size: 18px; line-height: 1.35; padding-right: 64px; }
 #ki .folge:empty { display: none; }
 #ki canvas { flex: 1; min-height: 0; width: 100%; height: 0; margin: 14px 0 6px; }
-#ki .knopf { background: #fff; color: #0e2a30; margin-top: 12px; }
+#ki .knopf { background: #0e2a30; color: #fff; margin-top: 12px; }
 .schrank #figur, .schrank #hinweis { display: none; }
 .schrank #zurueck { z-index: 2; }
 @media (max-aspect-ratio: 4/5) {
