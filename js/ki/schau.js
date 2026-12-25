@@ -1,0 +1,128 @@
+// Was die Schrankkamera sieht und wie daraus eine Antwort wird: Die Kamera löst aus, eine Lichtlinie sucht das Bild ab, um jede Stelle schnappt ein Rahmen ein.
+// Von der veränderten Stelle läuft Licht durch das Netz bis zur Antwort. Bild, Antworten und die Helligkeit der Neuronen sind echt, nur der Ablauf ist gestreckt.
+const eng = (x) => Math.min(1, Math.max(0, x)), weich = (x) => { const t = eng(x); return t * t * (3 - 2 * t); }, mische = (a, b, t) => a + (b - a) * t;
+const TUERKIS = [63, 224, 207], GELB = [255, 200, 87], GRAU = [169, 195, 201];
+const rgb = (f, a = 1) => `rgba(${f.join()},${a})`;
+// Zeiten in Sekunden: ab dem Auslösen, und ab dem Moment, in dem Licht ins Netz läuft
+const SUCHT = [0.12, 0.75], FLIESST = 0.3, SCHICHT = 0.2, ANTWORT = FLIESST + 3 * SCHICHT, ENDE = ANTWORT + 0.3;
+
+export function neueSchau(c, ruhig) {
+  const g = c.getContext('2d'), foto = document.createElement('canvas');
+  let ecken = null, daten = null, los = 0, netzAb = null, vorher = null, bild = 0, melde = null;
+  const jetztZeit = () => performance.now() / 1000;
+
+  function male() {
+    bild = 0;
+    const b = c.clientWidth, h = c.clientHeight, dichte = Math.min(3, devicePixelRatio || 1);
+    if (!b || !h) return;
+    if (c.width !== Math.round(b * dichte) || c.height !== Math.round(h * dichte)) { c.width = Math.round(b * dichte); c.height = Math.round(h * dichte); }
+    g.setTransform(dichte, 0, 0, dichte, 0, 0); g.clearRect(0, 0, b, h);
+    if (!ecken) return;
+    const zeit = jetztZeit(), t = ruhig.matches ? 9 : zeit - los;
+    // Sobald die Linie durch ist und das Ergebnis vorliegt, beginnt das Netz.
+    if (daten && netzAb === null && t >= SUCHT[1]) netzAb = zeit;
+    const n = netzAb === null ? -1 : ruhig.matches ? 9 : zeit - netzAb;
+    const klein = b < 440, fh = Math.min(b * (foto.height / foto.width), h * 0.56), fb = fh * (foto.width / foto.height), fx = (b - fb) / 2;
+
+    // ---------- Bild der Kamera ----------
+    g.save();
+    g.beginPath(); g.roundRect(fx, 0, fb, fh, 14); g.clip();
+    g.drawImage(foto, fx, 0, fb, fh);
+    const sucht = eng((t - SUCHT[0]) / (SUCHT[1] - SUCHT[0])), wartet = !daten && t > SUCHT[1];
+    // Rechnet das Netz noch, sucht die Linie weiter.
+    const linie = wartet ? 0.5 - 0.5 * Math.cos((t - SUCHT[1]) * 3 + Math.PI) : sucht;
+    if (sucht < 1 || wartet) {
+      const y = linie * fh, v = g.createLinearGradient(0, y - 46, 0, y);
+      v.addColorStop(0, rgb(TUERKIS, 0)); v.addColorStop(1, rgb(TUERKIS, 0.42));
+      g.fillStyle = v; g.fillRect(fx, y - 46, fb, 46);
+      g.fillStyle = '#d8fffa'; g.fillRect(fx, y - 1.5, fb, 3);
+    }
+    let start = null;
+    for (const [p, e] of Object.entries(ecken)) {
+      const xs = e.map(([x]) => fx + x * fb), ys = e.map(([, y]) => y * fh), l = Math.max(fx + 3, Math.min(...xs)), r = Math.min(fx + fb - 3, Math.max(...xs)), o = Math.max(3, Math.min(...ys)), u = Math.min(fh - 3, Math.max(...ys)), mx = (l + r) / 2, my = (o + u) / 2;
+      const gewaehlt = daten?.wahl === p;
+      if (gewaehlt) start = { x: mx, y: u };
+      if (!daten) continue;
+      const auf = ruhig.matches ? 1 : weich((Math.min(sucht * (SUCHT[1] - SUCHT[0]), 9) + Math.max(0, t - SUCHT[1]) - (my / fh) * (SUCHT[1] - SUCHT[0])) / 0.16);
+      if (!auf) continue;
+      const { wort, art } = daten.stellen[p], f = art === 'da' ? TUERKIS : art === 'weg' ? GELB : GRAU, k = mische(1.5, 1, auf), hb = ((r - l) / 2) * k, hh = ((u - o) / 2) * k, w = Math.min(hb, hh) * 0.55;
+      const blass = n > 0 && !gewaehlt ? mische(1, 0.55, weich(n / 0.3)) : 1;
+      g.globalAlpha = auf * blass;
+      if (gewaehlt) { g.fillStyle = rgb(f, 0.16); g.fillRect(mx - hb, my - hh, 2 * hb, 2 * hh); }
+      g.strokeStyle = rgb(f); g.lineWidth = gewaehlt ? 3.5 : 2; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath();
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = mx + sx * hb, y = my + sy * hh; g.moveTo(x - sx * w, y); g.lineTo(x, y); g.lineTo(x, y - sy * w); }
+      g.stroke();
+      const s = Math.max(8, Math.min(16, fb / 32, (r - l) / 2.25));
+      g.font = `600 ${s}px Hanken, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const wb = g.measureText(wort).width + s * 0.7, wy = Math.min(fh - s, my + hh - s * 0.2);
+      g.fillStyle = rgb(f); g.beginPath(); g.roundRect(mx - wb / 2, wy - s * 0.68, wb, s * 1.36, s * 0.4); g.fill();
+      g.fillStyle = '#0e2a30'; g.fillText(wort, mx, wy + s * 0.05);
+      g.globalAlpha = 1;
+    }
+    if (t < 0.3) { g.fillStyle = `rgba(255,255,255,${0.95 * (1 - t / 0.3) ** 2})`; g.fillRect(fx, 0, fb, fh); }
+    g.restore();
+
+    // ---------- Netz ----------
+    const wort = Math.min(klein ? 27 : 44, (h - fh) * 0.2), zeilen = 3, oben = fh + (h - fh) * 0.2, unten = h - wort * 1.75, r = Math.min((unten - oben) / 9, klein ? 8 : 12) + 1;
+    const y = (i) => mische(oben, unten, i / zeilen), x = (k) => b / 2 + (k - 2) * Math.min(b / 5.4, 104), xw = (k) => b / 2 + (k ? 1 : -1) * Math.min(b / 4.4, 130), yw = h - wort * 0.8;
+    const an = (i) => weich((n - FLIESST - i * SCHICHT) / 0.22), alt = 1 - weich(n < 0 ? t / 0.4 : 1);
+    const wert = (i, k) => (daten && n > 0 ? daten.schichten[i][k] * an(i) : 0) || (vorher?.[i][k] ?? 0) * alt;
+    const strich = (x0, y0, x1, y1, kraft, f, lauf) => {
+      g.strokeStyle = kraft > 0.03 ? rgb(f, 0.12 + 0.7 * kraft) : 'rgba(255,255,255,.1)'; g.lineWidth = 1 + 2.5 * kraft;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      if (lauf > 0 && lauf < 1 && kraft > 0.08) punkt(mische(x0, x1, lauf), mische(y0, y1, lauf), 2.2 + 2 * kraft);
+    };
+    const punkt = (X, Y, R) => { g.fillStyle = rgb(TUERKIS, 0.3); g.beginPath(); g.arc(X, Y, R * 2.2, 0, 7); g.fill(); g.fillStyle = '#eafffb'; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); };
+    const sieger = daten?.antwort.vorn ?? -1, leuchtet = weich((n - ANTWORT) / 0.25), fw = daten?.antwort.art === 'weg' ? GELB : TUERKIS;
+    if (start) for (let k = 0; k < 5; k++) {
+      const da = weich(n / 0.2);
+      g.strokeStyle = rgb(TUERKIS, 0.35 * da); g.lineWidth = 1.5;
+      const m = (start.y + y(0)) / 2;
+      g.beginPath(); g.moveTo(start.x, start.y); g.bezierCurveTo(start.x, m, x(k), m, x(k), y(0)); g.stroke();
+      for (let j = 0; j < 3; j++) {
+        const s = n / FLIESST - j * 0.2; if (s <= 0 || s >= 1) continue;
+        const q = 1 - s, bz = (a, b1, c1, d) => q * q * q * a + 3 * q * q * s * b1 + 3 * q * s * s * c1 + s * s * s * d;
+        punkt(bz(start.x, start.x, x(k), x(k)), bz(start.y, m, m, y(0)), 3);
+      }
+    }
+    for (let i = 0; i < zeilen - 1; i++) for (let k = 0; k < 5; k++) for (let m = 0; m < 5; m++) strich(x(k), y(i), x(m), y(i + 1), wert(i, k) * wert(i + 1, m), TUERKIS, (n - FLIESST - i * SCHICHT) / SCHICHT);
+    for (let k = 0; k < 5; k++) for (let a = 0; a < 2; a++) strich(x(k), y(2), xw(a), yw - wort * 0.75, a === sieger ? Math.max(0, daten.antwort.beitrag[k]) * leuchtet : 0, fw, a === sieger ? (n - FLIESST - 2 * SCHICHT) / SCHICHT : 0);
+    for (let i = 0; i < zeilen; i++) for (let k = 0; k < 5; k++) {
+      const v = wert(i, k), X = x(k), Y = y(i);
+      if (v > 0.25) { g.fillStyle = rgb(TUERKIS, (v - 0.25) * 0.4); g.beginPath(); g.arc(X, Y, r * (1.4 + v * 0.8), 0, 7); g.fill(); }
+      const f = v < 0.7 ? [31, 66, 74].map((q, j) => Math.round(mische(q, [45, 205, 190][j], v / 0.7))) : [45, 205, 190].map((q, j) => Math.round(mische(q, [240, 255, 250][j], (v - 0.7) / 0.3)));
+      g.fillStyle = rgb(f); g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill();
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    (daten?.antwort.worte ?? []).forEach((w, a) => {
+      const da = a === sieger ? leuchtet : 0, s = wort * (0.72 + 0.28 * da);
+      g.font = `600 ${s}px Hanken, sans-serif`;
+      g.shadowColor = rgb(fw, 0.9 * da); g.shadowBlur = 26 * da * dichte;
+      g.fillStyle = da ? rgb(fw, 0.3 + 0.7 * da) : 'rgba(255,255,255,.3)';
+      g.fillText(w, xw(a), yw); g.shadowBlur = 0;
+      if (da) { g.font = `400 ${klein ? 12 : 15}px Hanken, sans-serif`; g.fillStyle = `rgba(255,255,255,${0.8 * da})`; g.fillText(`${Math.min(99, Math.round(daten.antwort.sicher * 100))} % sicher`, xw(a), yw + wort * 0.5 + (klein ? 4 : 6)); }
+    });
+    if (n >= ANTWORT && melde) { const m = melde; melde = null; m(); }
+    if (t < 0.5 || !daten || n < ENDE) weiter();
+  }
+  const weiter = () => { if (ecken) bild ||= requestAnimationFrame(male); };
+  new ResizeObserver(weiter).observe(c);
+  return {
+    // Die Kamera löst aus.
+    nimm(px, neu) {
+      foto.width = px.width; foto.height = px.height; foto.getContext('2d').putImageData(px, 0, 0);
+      vorher = daten?.schichten ?? null; ecken = neu; daten = null; netzAb = null; melde = null; los = jetztZeit();
+      weiter();
+    },
+    // Das Ergebnis zu diesem Bild. fertig: sobald die Antwort leuchtet
+    zeige(neu, fertig) {
+      daten = neu; melde = fertig;
+      c.setAttribute('aria-label', `Bild der Schrankkamera. ${Object.values(neu.stellen).map((s) => `${s.name}: ${s.wort}`).join(', ')}`);
+      if (document.hidden && melde) { melde(); melde = null; }
+      weiter();
+    },
+    leere() { ecken = daten = vorher = melde = null; g.clearRect(0, 0, c.width, c.height); },
+    get daten() { return daten; }, get ecken() { return ecken; },
+  };
+}

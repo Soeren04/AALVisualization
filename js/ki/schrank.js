@@ -1,16 +1,15 @@
 // Der Medikamentenschrank zum Anfassen: Tabletten und Dosen herausnehmen, Tür zu, und das Netz sagt, was es auf dem Kamerabild erkennt.
 import * as THREE from 'three';
-import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=c99b739daf';
-import { neueSchrankkamera } from './kamera.js?v=c99b739daf';
-import { neuesNetzbild } from './netzbild.js?v=c99b739daf';
+import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=8b7c7c73ef';
+import { neueSchrankkamera } from './kamera.js?v=8b7c7c73ef';
+import { neueSchau } from './schau.js?v=8b7c7c73ef';
 
 const DOSENX = [0.08, -0.062, -0.195], S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
-const KLASSE = { platz_leer: 'Platz leer', fach_voll: 'Fach voll', fach_leer: 'Fach leer', unbrauchbar: 'unbrauchbar' };
 
 // api: szene, renderer, bewegung, buendel, zeichne, geraete, simulation(), ruhig, fahreHin(), fahreWeg()
 export function neuerSchrank(api) {
   const { szene, bewegung } = api, da = (n) => szene.getObjectByName(n), schrank = da(S), kasten = da(`${S}_Dosierer`), feld = document.querySelector('#ki'), knopf = feld.querySelector('button'), titel = feld.querySelector('h3'), folge = feld.querySelector('.folge');
-  const netzbild = neuesNetzbild(feld.querySelector('canvas'), api.ruhig);
+  const schau = neueSchau(feld.querySelector('canvas'), api.ruhig);
   const dosen = ['Antidementivum', 'Blutdrucksenker', 'Vitamin_D'].map((n) => da(`DETAIL_Medikamentenschrank_Dose_${n}`));
   const tabletten = Array.from({ length: 7 }, (_, i) => da(`${S}_Dosierer_Tabletten_${i + 1}`));
   // Anderes Modell ohne diese Teile: Der Schrank bleibt, wie er war.
@@ -25,7 +24,7 @@ export function neuerSchrank(api) {
   }
   const kamera = neueSchrankkamera({ szene, renderer: api.renderer, schrank, ohne: () => [rahmen, da('GERAET_13_Kamera_Medikamente'), api.simulation().figur.gruppe, ...[...api.geraete.values()].map((g) => g.marke)] });
   const dinge = [...dosen, ...tabletten].map((o, i) => ({ o, i, tag: i - 3, dose: i < 3, da: true, t: 1, p: o.position.clone(), s: o.scale.clone() }));
-  let phase = null, heute = 0, ergebnis = null, lauf = 0, wahl = null, veraltet = false, rechnet = 0;
+  let phase = null, heute = 0, ergebnis = null, lauf = 0, wahl = null, veraltet = false, rechnet = 0, probiert = false;
 
   // Rahmen um das Fach oder die Dose, die das Netz gerade zeigt
   const rahmen = new THREE.Group(), stoff = new THREE.MeshBasicMaterial({ color: 0x1fb5a8, toneMapped: false, depthTest: false, transparent: true });
@@ -57,13 +56,14 @@ export function neuerSchrank(api) {
     }
     return nah;
   }
-  const text = (d) => (d !== wahl ? `${name(d)} zeigen` : d.dose ? `Dose ${DOSE[d.i]} ${d.da ? 'herausnehmen' : 'zurückstellen'}` : `${TAGE[d.tag]} ${d.da ? 'herausnehmen' : 'zurücklegen'}`);
+  const text = (d) => (d.dose ? `Dose ${DOSE[d.i]} ${d.da ? 'herausnehmen' : 'zurückstellen'}` : `${TAGE[d.tag]} ${d.da ? 'herausnehmen' : 'zurücklegen'}`);
   const name = (d) => (d.dose ? `Dose ${DOSE[d.i]}` : TAGE[d.tag]);
-  // Der erste Klick wählt, was das Netz zeigt. Erst der zweite nimmt heraus oder legt zurück.
+  // Ein Klick nimmt heraus oder legt zurück. Das Netz zeigt dann diese Stelle.
   function tippe(d) {
     if (phase !== 'offen' || !d) return;
-    if (d !== wahl) { waehle(d); return; }
-    veraltet = true;
+    waehle(d);
+    veraltet = probiert = true;
+    titel.textContent = 'Die Kamera schaut nach.';
     d.da = !d.da;
     if (!d.dose) klappe(d, !d.da);
     d.warte = d.dose || d.da ? 0 : 0.35; // erst geht die Klappe auf
@@ -77,15 +77,15 @@ export function neuerSchrank(api) {
     if (neu) {
       heute = (l.s.wochentag + Math.floor(l.s.zeit / 86400)) % 7;
       for (const d of dinge) { d.da = d.dose || d.tag > heute || (d.tag === heute && l.s.fach === 'voll'); d.t = d.da ? 1 : 0; d.warte = 0; stelle(d); }
-      netzbild.leere(); ergebnis = null;
-      titel.textContent = 'Das Netz lädt.'; wahl = null;
+      schau.leere(); ergebnis = null; wahl = null;
     }
     phase = 'offen'; lauf++; veraltet = true;
     sim.halteSchrank(true);
     l.schrankAuf();
     bewegung.stelle(`${S}_Tuer`, 1);
     feld.hidden = false; knopf.textContent = 'Schrank schließen';
-    folge.textContent = 'Antippen wählt aus. Noch mal antippen nimmt heraus.';
+    folge.textContent = '';
+    titel.textContent = probiert ? 'Der Schrank ist offen.' : 'Nimm etwas heraus.';
     document.body.classList.add('schrank');
     waehle(wahl ?? dinge[3 + heute]);
     if (neu) api.fahreHin(); // Beim Wiederöffnen steht die Kamera schon davor.
@@ -99,6 +99,7 @@ export function neuerSchrank(api) {
     const ecken = kamera.ecken();
     api.buendel.gleicheAb();
     const px = kamera.nimmAuf();
+    schau.nimm(px, ecken);
     api.zeichne();
     try {
       const netz = await ladeNetz(), r = await netz.frage(px, ecken);
@@ -108,7 +109,7 @@ export function neuerSchrank(api) {
       return nr === lauf;
     } catch (e) {
       console.error(e);
-      if (nr === lauf) { titel.textContent = 'Das Netz lädt nicht.'; ergebnis = null; }
+      if (nr === lauf) { titel.textContent = 'Die Erkennung lädt nicht.'; ergebnis = null; }
       return false;
     } finally { rechnet--; }
   }
@@ -119,7 +120,7 @@ export function neuerSchrank(api) {
     for (const d of dinge) { d.t = d.da ? 1 : 0; d.warte = 0; stelle(d); if (!d.dose) klappe(d, !d.da, true); }
     // Das letzte Bild, bevor die Tür zugeht
     bewegung.stelle(`${S}_Tuer`, 1, true);
-    const fertig = werteAus();
+    const fertig = ergebnis && !veraltet && !rechnet ? Promise.resolve(true) : werteAus();
     bewegung.stelle(`${S}_Tuer`, 0);
     rahmen.visible = false;
     const gut = await fertig;
@@ -161,20 +162,32 @@ export function neuerSchrank(api) {
     wahl = d;
     setzeRahmen(d); rahmen.visible = true;
     api.zeichne();
-    if (ergebnis) zeige();
   }
+  // Das kleine Netz im Bild: drei Schichten mit je fünf echten Neuronen
   async function zeige() {
-    const { r, netz } = ergebnis, d = wahl, p = platz(d), s = r.plaetze[p], n = await netz.neuronen(s.eingang);
-    if (!ergebnis || ergebnis.r !== r || d !== wahl) return;
-    const was = s.was === null ? 'ist unklar' : { fach_voll: 'ist voll', fach_leer: 'ist leer', platz_leer: 'fehlt' }[s.was] ?? (s.was === DOSE[d.i] ? 'ist da' : `steht falsch, hier ist Dose ${s.was}`);
-    if (phase === 'offen') titel.textContent = `${name(d)} ${was}.`;
-    netzbild.zeige({ ...n, eingabe: name(d), ausgaben: netz.klassenVon(p).map((k) => ({ name: KLASSE[netz.info.klassen[k]] ?? `Dose ${netz.info.klassen[k]}`, wert: s.alle[k], beitrag: n.beitrag[k], vorn: k === s.klasse })) });
+    const { r, netz } = ergebnis, d = wahl, p = platz(d), s = r.plaetze[p], n = await netz.neuronen(s.eingang), k = (x) => netz.info.klassen.indexOf(x);
+    if (!ergebnis || ergebnis.r !== r) return;
+    const stellen = {};
+    for (const e of dinge) {
+      const { was } = r.plaetze[platz(e)];
+      const [wort, art] = was === null ? ['unklar', 'unklar'] : { fach_voll: ['voll', 'da'], fach_leer: ['leer', 'weg'], platz_leer: ['fehlt', 'weg'] }[was] ?? [`Dose ${was}`, 'da'];
+      stellen[platz(e)] = { name: name(e), wort, art };
+    }
+    const klassen = d.dose ? [s.was && s.was !== 'platz_leer' ? s.was : DOSE[d.i], 'platz_leer'] : ['fach_voll', 'fach_leer'], vorn = klassen.indexOf(s.was), drei = [0, Math.floor((n.spalten.length - 1) / 2), n.spalten.length - 1];
+    schau.zeige({
+      wahl: p, stellen, schichten: drei.map((i) => n.spalten[i].slice(0, 5)),
+      antwort: { worte: d.dose ? ['da', 'fehlt'] : ['voll', 'leer'], vorn, art: stellen[p].art, sicher: s.sicher, beitrag: vorn < 0 ? [0, 0, 0, 0, 0] : n.beitrag[k(klassen[vorn])].slice(0, 5) },
+    }, () => {
+      if (phase !== 'offen' || !probiert) return;
+      const was = s.was === null ? 'ist unklar' : { fach_voll: 'ist voll', fach_leer: 'ist leer', platz_leer: 'fehlt' }[s.was] ?? (s.was === DOSE[d.i] ? 'ist da' : `steht falsch, hier ist Dose ${s.was}`);
+      titel.textContent = `${name(d)} ${was}.`;
+    });
   }
   knopf.addEventListener('click', () => (phase === 'offen' ? schliesse() : oeffne()));
 
   return {
     oeffne, schliesse, verlasse, trifft, tippe, text, dinge,
-    get phase() { return phase; }, get ergebnis() { return ergebnis; }, get wahl() { return wahl; }, get frisch() { return !veraltet && !rechnet; }, netzbild,
+    get phase() { return phase; }, get ergebnis() { return ergebnis; }, get wahl() { return wahl; }, get frisch() { return !veraltet && !rechnet; }, schau,
     // Gehört dieses Teil zum Schrank?
     gehoert: (o) => { for (; o; o = o.parent) if (o === schrank) return true; return false; },
     schritt(dt) {
