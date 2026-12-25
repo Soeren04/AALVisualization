@@ -2,25 +2,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=fdf1cc94a7';
-import { GERAETE } from './geraete.js?v=fdf1cc94a7';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=fdf1cc94a7';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=fdf1cc94a7';
-import { neuesBlaettern } from './blaettern.js?v=fdf1cc94a7';
-import { neueFigur } from './figur.js?v=fdf1cc94a7';
-import { FILM, WEITERE } from './sim/film.js?v=fdf1cc94a7';
-import { standflaechen, nachWand } from './zerlegen.js?v=fdf1cc94a7';
-import { neueBewegung } from './bewegung.js?v=fdf1cc94a7';
-import { neueLeuchten } from './leuchten.js?v=fdf1cc94a7';
-import { neueDinge } from './dinge.js?v=fdf1cc94a7';
-import { klang } from './klang.js?v=fdf1cc94a7';
-import { neuesAnfassen } from './anfassen.js?v=fdf1cc94a7';
-import { neueBuendel } from './buendeln.js?v=fdf1cc94a7';
-import { neuerSchrank } from './ki/schrank.js?v=fdf1cc94a7';
-import { neueSimulation } from './sim/simulation.js?v=fdf1cc94a7';
-import { neuesWasser } from './wasser/wasser.js?v=fdf1cc94a7';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=fdf1cc94a7';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=fdf1cc94a7';
+import { platzhalter } from './platzhalter.js?v=48be04cb59';
+import { GERAETE } from './geraete.js?v=48be04cb59';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=48be04cb59';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=48be04cb59';
+import { neuesBlaettern } from './blaettern.js?v=48be04cb59';
+import { neueFigur } from './figur.js?v=48be04cb59';
+import { FILM, WEITERE } from './sim/film.js?v=48be04cb59';
+import { standflaechen, nachWand } from './zerlegen.js?v=48be04cb59';
+import { neueBewegung } from './bewegung.js?v=48be04cb59';
+import { neueLeuchten } from './leuchten.js?v=48be04cb59';
+import { neueDinge } from './dinge.js?v=48be04cb59';
+import { klang } from './klang.js?v=48be04cb59';
+import { neuesAnfassen } from './anfassen.js?v=48be04cb59';
+import { neueBuendel } from './buendeln.js?v=48be04cb59';
+import { neuerSchrank } from './ki/schrank.js?v=48be04cb59';
+import { neueSimulation } from './sim/simulation.js?v=48be04cb59';
+import { neuesWasser } from './wasser/wasser.js?v=48be04cb59';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=48be04cb59';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=48be04cb59';
 
 const $ = (s) => document.querySelector(s);
 // index.html?einbetten zeigt nur das Bild, ohne Text und Knöpfe, zum Beispiel in einem Rahmen auf einer anderen Seite.
@@ -633,7 +633,8 @@ function bewegeFahrt(dt) {
 function setzeFov(f) { kamera.fov = f; kamera.updateProjectionMatrix(); }
 
 // Fährt von außen zu einer Lage. Kommt die Kamera von drinnen, geht sie zuerst durch die offene Decke hinaus.
-function fahre(L, fertig) {
+// direkt: ohne den Umweg über die ganze Wohnung, den sie sonst zwischen zwei Räumen nimmt.
+function fahre(L, fertig, direkt = false) {
   dinge.lege(true);
   const drinnen = zustand.innen || zustand.modus === 'laufen', kurve = inFahrt() ? auslaufend : sanft;
   const ende = () => { stelleLage(L); orbit.enabled = zustand.ort === 'frei'; orbit.update(); fertig?.(); };
@@ -655,7 +656,7 @@ function fahre(L, fertig) {
     }, ende);
     return;
   }
-  const von = lageJetzt(), raeume = von.schnitt !== GANZ && L.schnitt !== GANZ && von.schnitt !== L.schnitt;
+  const von = lageJetzt(), raeume = !direkt && von.schnitt !== GANZ && L.schnitt !== GANZ && von.schnitt !== L.schnitt;
   starteFahrt(raeume ? 2.4 : fahrzeit(kamera.position.distanceTo(_hilf.setFromSphericalCoords(L.r, L.phi, L.theta).add(L.ziel))), (t) => stelleLage(dazwischen(von, L, kurve(t), raeume ? lageZu('uebersicht') : null)), ende);
 }
 
@@ -1329,12 +1330,49 @@ function schranklage() {
   const r = Math.max((hoch ? 0.56 : 1.5) / (k * (b / h)), (hoch ? 1.1 : 0.95) / k);
   return { ziel: new THREE.Vector3(4.72, 1.5, hoch ? -6.24 : -6.3), r, phi: 57 * grad, theta: -90 * grad, fov, dx: hoch ? 0 : -b * 0.25, dy: hoch ? -h * 0.24 : 0, schnitt: [2.7, 4.6, 5.03, 9.05, -0.05] };
 }
+// Vom Schrank zurück an den Platz im Raum, mit demselben Blick wie vorher.
+let herkunft = null;
+function kehreZurueck({ ort, gier, nick, nah }, fertig) {
+  const von = lageJetzt(), p0 = kamera.position.clone(), q0 = kamera.quaternion.clone(), f0 = kamera.fov, q1 = blickQuat(gier, nick);
+  if (ruhig.matches || !nah) blende();
+  setzeModus('laufen');
+  Object.assign(zustand, { gier, nick, ansicht: 'uebersicht' });
+  kamera.near = 0.05; schneide(GANZ);
+  starteFahrt(nah ? 1.6 : 0, (t) => {
+    const s = sanft(t);
+    kamera.position.lerpVectors(p0, ort, s);
+    kamera.quaternion.slerpQuaternions(q0, q1, s);
+    jetzt = { ...von, dx: von.dx * (1 - s), dy: von.dy * (1 - s), schnitt: GANZ };
+    kamera.fov = mische(f0, innenFov(), s);
+    setzeAusschnitt();
+  }, () => { schneide(WEIT); setzeInnen(true); setzeAusschnitt(); blick(); zeigePunkte(); fertig(); });
+}
 schrank = neuerSchrank({
   szene, renderer, bewegung, buendel, zeichne, geraete, ruhig, simulation: () => simulation,
-  fahreHin() { zustand.ansicht = 'schrank'; fahre(schranklage(), () => { orbit.enabled = false; }); },
+  fahreHin() {
+    const { id } = simulation.szenario, L = schranklage(), p = kamera.position;
+    // Wer auf dem Rückweg wieder öffnet, kommt danach trotzdem dorthin, wo er zuerst war.
+    if (!zustand.fahrt || herkunft?.id !== id) {
+      herkunft = { id, ansicht: zustand.ansicht, lage: zustand.fahrt || zustand.modus === 'laufen' ? null : lageJetzt() };
+      if (zustand.innen) Object.assign(herkunft, { ort: p.clone(), gier: zustand.gier, nick: zustand.nick, nah: raumBei(p.x, -p.z, daten) === 'Wohnzimmer' });
+    }
+    $('#hinweis').hidden = true;
+    zustand.ansicht = 'schrank';
+    if (zustand.innen && !herkunft.nah) { // aus einem anderen Raum überblenden, dazwischen sind Wände
+      blende();
+      setzeModus('ansicht'); setzeInnen(false);
+      stelleLage({ ...L, r: L.r * 1.2 });
+    }
+    fahre(L, () => { orbit.enabled = false; }, true);
+  },
   fahreWeg() {
-    const { id } = simulation.szenario;
-    if (id === 'frei') heraus(); else { zustand.ansicht = id; fahre(lageZu(id)); if (simulation.logik.s.tabletten !== 'genommen') sageTitel(); }
+    const h = herkunft, { id } = simulation.szenario, da = () => { herkunft = null; };
+    if (h?.id === id && h.ort) kehreZurueck(h, da);
+    else {
+      zustand.ansicht = h?.id === id ? h.ansicht : id === 'frei' ? 'uebersicht' : id;
+      fahre((h?.id === id && h.lage) || lageZu(zustand.ansicht), da, true);
+    }
+    if (id !== 'frei' && simulation.logik.s.tabletten !== 'genommen') sageTitel();
     if (location.hash === '#schrank') history.replaceState(history.state, '', '#umsehen');
   },
 });

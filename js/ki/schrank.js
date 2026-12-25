@@ -1,8 +1,8 @@
 // Der Medikamentenschrank zum Anfassen: Tabletten und Dosen herausnehmen, Tür zu, und das Netz sagt, was es auf dem Kamerabild erkennt.
 import * as THREE from 'three';
-import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=fdf1cc94a7';
-import { neueSchrankkamera } from './kamera.js?v=fdf1cc94a7';
-import { neuesNetzbild } from './netzbild.js?v=fdf1cc94a7';
+import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=48be04cb59';
+import { neueSchrankkamera } from './kamera.js?v=48be04cb59';
+import { neuesNetzbild } from './netzbild.js?v=48be04cb59';
 
 const DOSENX = [0.08, -0.062, -0.195], S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
 const KLASSE = { platz_leer: 'Platz leer', fach_voll: 'Fach voll', fach_leer: 'Fach leer', unbrauchbar: 'unbrauchbar' };
@@ -73,8 +73,8 @@ export function neuerSchrank(api) {
   // ---------- Ablauf ----------
   function oeffne() {
     if (phase === 'offen') return;
-    const sim = api.simulation(), l = sim.logik;
-    if (!phase) {
+    const sim = api.simulation(), l = sim.logik, neu = !phase;
+    if (neu) {
       heute = (l.s.wochentag + Math.floor(l.s.zeit / 86400)) % 7;
       for (const d of dinge) { d.da = d.dose || d.tag > heute || (d.tag === heute && l.s.fach === 'voll'); d.t = d.da ? 1 : 0; d.warte = 0; stelle(d); }
       netzbild.leere(); ergebnis = null;
@@ -88,7 +88,7 @@ export function neuerSchrank(api) {
     folge.textContent = 'Antippen wählt aus. Noch mal antippen nimmt heraus.';
     document.body.classList.add('schrank');
     waehle(wahl ?? dinge[3 + heute]);
-    api.fahreHin();
+    if (neu) api.fahreHin(); // Beim Wiederöffnen steht die Kamera schon davor.
     ladeNetz().catch(() => {}); // Den Fehler zeigt das Auswerten.
   }
   // Ein Bild der Schrankkamera geht durchs Netz. Ergebnis: false, wenn es nicht lädt oder schon überholt ist
