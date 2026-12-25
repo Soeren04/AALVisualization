@@ -275,20 +275,200 @@ export function neueSignale(szene) {
   };
 }
 
-// ---------- Bodenmarkierung: vermuteter Aufenthaltsort, keine Figur ----------
-export function neueMarkierung() {
-  const g = new THREE.Group();
-  const flach = (geo, deckkraft) => { const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe0633a, transparent: true, opacity: deckkraft, toneMapped: false, depthWrite: false })); m.renderOrder = 3; g.add(m); return m; };
-  const punkt = flach(new THREE.CircleGeometry(0.13, 32), 0.95), ring = flach(new THREE.RingGeometry(0.19, 0.235, 40), 0.9), welle = flach(new THREE.RingGeometry(0.22, 0.25, 40), 0);
-  welle.position.y = 0.002;
-  g.visible = false;
+// ---------- Margarete ----------
+// Hinter ihr bleiben kurz ein paar Schritte stehen. So sieht man den Weg, und dass sie geht.
+export function neueSpur(zahl = 14) {
+  const gruppe = new THREE.Group(), form = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), DAUER = 2.6;
+  const schritte = Array.from({ length: zahl }, () => {
+    const m = new THREE.Mesh(form, new THREE.MeshBasicMaterial({ color: 0xb8431f, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+    m.scale.set(0.045, 1, 0.1); m.renderOrder = 3; m.visible = false; m.userData.alter = DAUER;
+    gruppe.add(m);
+    return m;
+  });
+  const letzter = new THREE.Vector3(NaN);
+  let nr = 0;
   return {
-    gruppe: g,
-    schritt(zeit, aktiv, pulst) {
-      for (const m of [punkt, ring, welle]) m.material.color.set(aktiv ? 0xe0633a : 0x8a7f8f);
+    gruppe,
+    leere() { letzter.x = NaN; for (const m of schritte) { m.visible = false; m.userData.alter = DAUER; } },
+    // ort: wo sie gerade ist. Ergebnis: Ist noch ein Schritt zu sehen?
+    schritt(dt, ort, geht) {
+      if (Number.isNaN(letzter.x)) letzter.copy(ort);
+      const dx = ort.x - letzter.x, dz = ort.z - letzter.z, weit = Math.hypot(dx, dz);
+      if (geht && weit > 0.34) {
+        const m = schritte[nr % zahl], seite = nr++ % 2 ? 0.075 : -0.075;
+        m.position.set(letzter.x + (dz / weit) * seite, ort.y - 0.012, letzter.z - (dx / weit) * seite);
+        m.rotation.y = Math.atan2(dx, dz);
+        m.userData.alter = 0;
+        letzter.copy(ort);
+      }
+      let da = false;
+      for (const m of schritte) {
+        const a = (m.userData.alter += dt) / DAUER;
+        m.visible = a < 1;
+        if (m.visible) { da = true; m.material.opacity = 0.6 * Math.min(1, a * 12) * (1 - a) ** 1.5; }
+      }
+      return da;
+    },
+  };
+}
+
+// Margarete als schlichte Figur. Kommt sie später als eigenes Modell, wird nur koerper ersetzt.
+// Schnittebenen gelten für die Wohnung, nie für Margarete. Durchsichtig nur, damit sie weich kommen und gehen kann.
+function ungeschnitten(m) {
+  m.transparent = true;
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', ''); };
+  m.customProgramCacheKey = () => 'ungeschnitten';
+  return m;
+}
+// Platzhalter, bis das Modell eine eigene Figur mitbringt
+function platzhalterfigur(stoff) {
+  const matt = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.8 }), haut = matt(0xe8b793), haar = matt(0xdcdad6), schuh = matt(0x3d3a3a);
+  const steht = new THREE.Group(), liegt = new THREE.Group(), arm = new THREE.Group();
+  const setze = (wo, geo, m, x, y, z, kipp = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = kipp; wo.add(o); return o; };
+  const umriss = [[0, 0.06], [0.2, 0.06], [0.205, 0.09], [0.175, 0.5], [0.13, 0.86], [0.142, 1.02], [0.125, 1.15], [0.05, 1.22], [0, 1.225]].map(([r, h]) => new THREE.Vector2(r, h));
+  setze(steht, new THREE.LatheGeometry(umriss, 36), stoff, 0, 0, 0);
+  // Der rechte Arm hängt an der Schulter und kann sich heben.
+  arm.position.set(-0.148, 1.13, 0.02);
+  steht.add(arm);
+  for (const s of [-1, 1]) {
+    const an = s < 0 ? arm : steht, [dx, dy, dz] = s < 0 ? arm.position : [0, 0, 0];
+    setze(an, new THREE.CapsuleGeometry(0.042, 0.4, 6, 16), stoff, s * 0.175 - dx, 0.93 - dy, 0.02 - dz, s * 0.13);
+    setze(an, new THREE.SphereGeometry(0.043, 16, 12), haut, s * 0.21 - dx, 0.66 - dy, 0.02 - dz);
+    setze(steht, new THREE.CapsuleGeometry(0.045, 0.1, 6, 12).rotateX(Math.PI / 2), schuh, s * 0.075, 0.045, 0.05);
+  }
+  setze(steht, new THREE.CylinderGeometry(0.045, 0.05, 0.1, 16), haut, 0, 1.24, 0);
+  setze(steht, new THREE.SphereGeometry(0.115, 32, 20), haut, 0, 1.375, 0.012);
+  setze(steht, new THREE.SphereGeometry(0.124, 32, 20), haar, 0, 1.395, -0.022);
+  setze(steht, new THREE.SphereGeometry(0.055, 20, 14), haar, 0, 1.49, -0.085);
+  // Auf der Seite, Knie angewinkelt, ein Arm unter dem Kopf. Kopf nach +x, Gesicht nach +z.
+  const strecke = (a, b, r0, r1, m) => {
+    const von = new THREE.Vector3(...a), bis = new THREE.Vector3(...b), lang = von.distanceTo(bis);
+    const o = setze(liegt, new THREE.CylinderGeometry(r1, r0, lang, 28), m, 0, 0, 0);
+    o.position.lerpVectors(von, bis, 0.5);
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bis.clone().sub(von).normalize());
+    for (const [p, r] of [[a, r0], [b, r1]]) setze(liegt, new THREE.SphereGeometry(r, 28, 18), m, ...p);
+  };
+  strecke([0.0, 0.15, 0], [0.4, 0.135, 0], 0.15, 0.125, stoff);
+  strecke([0.0, 0.15, 0], [-0.33, 0.125, 0.13], 0.15, 0.12, stoff);
+  strecke([-0.34, 0.07, 0.13], [-0.7, 0.05, -0.02], 0.05, 0.038, haut);
+  strecke([-0.32, 0.16, 0.15], [-0.62, 0.1, 0.07], 0.05, 0.038, haut);
+  strecke([-0.72, 0.05, -0.02], [-0.76, 0.05, 0.07], 0.045, 0.04, schuh);
+  strecke([-0.65, 0.1, 0.07], [-0.69, 0.09, 0.16], 0.045, 0.04, schuh);
+  // Der untere Arm liegt unter dem Kopf, der obere locker vor dem Bauch.
+  strecke([0.4, 0.07, 0.06], [0.47, 0.045, 0.21], 0.05, 0.042, stoff);
+  strecke([0.47, 0.045, 0.21], [0.66, 0.04, 0.12], 0.042, 0.036, stoff);
+  strecke([0.37, 0.24, 0.03], [0.14, 0.23, 0.12], 0.05, 0.043, stoff);
+  strecke([0.14, 0.23, 0.12], [0.1, 0.07, 0.28], 0.043, 0.036, stoff);
+  setze(liegt, new THREE.SphereGeometry(0.042, 16, 12), haut, 0.1, 0.045, 0.32);
+  setze(liegt, new THREE.SphereGeometry(0.042, 16, 12), haut, 0.71, 0.042, 0.1);
+  strecke([0.5, 0.14, 0], [0.56, 0.145, 0.01], 0.048, 0.046, haut);
+  setze(liegt, new THREE.SphereGeometry(0.115, 32, 20), haut, 0.67, 0.155, 0.03);
+  setze(liegt, new THREE.SphereGeometry(0.124, 32, 20), haar, 0.69, 0.158, -0.004);
+  setze(liegt, new THREE.SphereGeometry(0.055, 20, 14), haar, 0.77, 0.155, -0.085);
+  return { steht, liegt, arm };
+}
+// Margarete. eigene: Haltungen aus dem Modell, { steht, liegt, drueckt }. Was fehlt, ersetzt der Platzhalter.
+// steht und drueckt: Ursprung am Boden zwischen den Füßen, Blick nach +z. drueckt: ein Arm nach vorn, Fingerspitze auf Höhe des Knopfs. liegt: Ursprung am Boden unter der Körpermitte, Kopf nach +x.
+export function neueMarkierung(eigene = {}) {
+  const g = new THREE.Object3D(), alles = new THREE.Group(), WACH = new THREE.Color(0xc8502f), STILL = new THREE.Color(0xa8604a), farbe = WACH.clone();
+  const stoff = new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.8 }), platz = platzhalterfigur(stoff);
+  const flach = (geo, ton) => { const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), ungeschnitten(new THREE.MeshBasicMaterial({ color: ton, opacity: 0, toneMapped: false, depthWrite: false }))); m.renderOrder = 3; return m; };
+  const baue = (koerper, schatten) => {
+    const huelle = new THREE.Group(), stoffe = new Set();
+    // Ein Material je Haltung, sonst könnten sie nicht einzeln aus- und einblenden.
+    const kopien = new Map(), kopie = (m) => { if (!kopien.has(m)) { const k = ungeschnitten(m.clone()); kopien.set(m, k); stoffe.add(k); } return kopien.get(m); };
+    koerper.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(kopie) : kopie(o.material); o.frustumCulled = false; } });
+    huelle.add(koerper, schatten); huelle.visible = false;
+    alles.add(huelle);
+    return { huelle, koerper, stoffe: [...stoffe], stoff: kopien.get(stoff), schatten, da: 0 };
+  };
+  const steht = baue(eigene.steht ?? platz.steht, flach(new THREE.CircleGeometry(0.27, 32), 0x1a120c));
+  const liegt = baue(eigene.liegt ?? platz.liegt, flach(new THREE.CircleGeometry(0.5, 40).scale(1.5, 0.62, 1), 0x1a120c));
+  const welle = flach(new THREE.RingGeometry(0.25, 0.29, 48), 0xd9552b);
+  welle.position.y = 0.002;
+  steht.huelle.add(welle);
+  const drueckt = eigene.drueckt ? baue(eigene.drueckt, flach(new THREE.CircleGeometry(0.27, 32), 0x1a120c)) : null;
+  const handRuhe = new THREE.Vector3(-0.062, -0.47, 0).normalize(), handZiel = new THREE.Vector3(), armZiel = new THREE.Quaternion();
+  let streckt = 0, streckZiel = 0, blickZiel = null, posenname = 'stehen';
+  let haltung = steht, gezeigt = false, schau = 0, sofort = true;
+  const war = new THREE.Vector3();
+  return {
+    gruppe: g, bild: alles, haltungen: { steht, liegt, ...(drueckt && { drueckt }) },
+    get liegt() { return haltung === liegt; },
+    // name: 'stehen', 'zuhoeren' oder 'druecken'. blick: 0 zum Balkon, 90 nach rechts. hand: Ziel im Grundriss [x, y, z].
+    // Gehen und liegen folgen aus dem Weg und aus lege(). Ergebnis: Ist die Haltung erreicht?
+    pose(name, { blick = null, hand = null } = {}) {
+      posenname = name;
+      const hin = blick === null ? schau : Math.PI - (blick * Math.PI) / 180;
+      blickZiel = Math.abs(Math.sin((hin - schau) / 2)) < 0.02 ? null : hin;
+      streckZiel = name === 'druecken' ? 1 : 0;
+      if (streckZiel && hand) {
+        handZiel.set(0, hand[2] - g.position.y, Math.hypot(hand[0] - g.position.x, -hand[1] - g.position.z) - 0.04).sub(platz.arm.position); // die Hand ist 4 cm dick
+        armZiel.setFromUnitVectors(handRuhe, handZiel.clone().normalize());
+      }
+      return blickZiel === null && streckt === streckZiel;
+    },
+    get posenname() { return posenname; },
+    get hand() { return platz.arm.children[1]; }, // zum Nachmessen in den Prüfungen
+    // richtung: wohin der Kopf zeigt, Winkel im Grundriss. Die alte Haltung blendet aus, danach die neue ein. Ergebnis: Hat sich etwas geändert?
+    lege(an, richtung = 0) {
+      const neu = an ? liegt : drueckt && haltung === drueckt ? drueckt : steht;
+      if (an) liegt.koerper.rotation.y = liegt.schatten.rotation.y = richtung;
+      if (neu === haltung) return false;
+      haltung = neu;
+      return true;
+    },
+    // jetzt: ohne Blende, zum Beispiel wenn eine Szene neu beginnt
+    zeige(an, jetzt = false) { gezeigt = an; sofort ||= jetzt; },
+    // Wohin sie im Stehen schaut, Winkel im Grundriss
+    schaue(richtung) { schau = richtung + Math.PI / 2; steht.koerper.rotation.y = schau; if (drueckt) drueckt.koerper.rotation.y = schau; war.copy(g.position); },
+    // Ergebnis: Ändert sich noch etwas?
+    schritt(zeit, aktiv, pulst, dt = 1) {
+      const soll = aktiv ? WACH : STILL;
+      farbe.lerp(soll, 1 - Math.exp(-dt * 4));
+      let wechselt = Math.abs(farbe.r - soll.r) + Math.abs(farbe.b - soll.b) > 0.01;
+      if (!wechselt) farbe.copy(soll);
+      steht.stoff?.color.copy(farbe); liegt.stoff?.color.copy(farbe);
+      if (blickZiel !== null) {
+        const rest = Math.atan2(Math.sin(blickZiel - schau), Math.cos(blickZiel - schau));
+        schau += rest * (1 - Math.exp(-dt * 7));
+        steht.koerper.rotation.y = schau; if (drueckt) drueckt.koerper.rotation.y = schau;
+        if (Math.abs(rest) < 0.03) blickZiel = null;
+        wechselt = true;
+      }
+      if (streckt !== streckZiel && blickZiel === null) { // erst umdrehen, dann greifen
+        streckt = streckZiel > streckt ? Math.min(1, streckt + dt * 1.8) : Math.max(0, streckt - dt * 1.8);
+        const s = streckt * streckt * (3 - 2 * streckt);
+        platz.arm.quaternion.identity().slerp(armZiel, s);
+        platz.arm.scale.setScalar(1 + s * (handZiel.length() / 0.474 - 1)); // reicht genau bis zum Ziel
+        wechselt = true;
+      }
+      if (drueckt && haltung !== liegt) haltung = streckZiel ? drueckt : steht;
+      // Die eigene Haltung zum Drücken blendet über die stehende, sonst wäre sie dazwischen kurz weg.
+      const andere = haltung === liegt ? (drueckt?.da ? drueckt : steht) : haltung === drueckt ? steht : drueckt?.da ? drueckt : liegt;
+      const zugleich = andere !== liegt && haltung !== liegt;
+      for (const [h, an] of [[andere, zugleich && gezeigt && !sofort && andere.da > 0 && haltung.da < 1], [haltung, gezeigt && (sofort || zugleich || andere.da === 0)]]) {
+        const ziel = an ? 1 : 0;
+        if (h.da !== ziel) { h.da = sofort ? ziel : an ? Math.min(1, h.da + dt * 2.6) : Math.max(0, h.da - dt * 3.4); wechselt = true; }
+        h.huelle.visible = h.da > 0;
+        for (const m of h.stoffe) m.opacity = h.da;
+        h.schatten.material.opacity = 0.22 * h.da;
+      }
+      if (gezeigt && haltung.da < 1) wechselt = true;
+      sofort = false;
+      if (haltung.da > 0 || zugleich || andere.da === 0) haltung.huelle.position.copy(g.position); // die alte Haltung bleibt beim Ausblenden, wo sie war
+      // Sie schaut dorthin, wohin sie geht.
+      const dx = g.position.x - war.x, dz = g.position.z - war.z;
+      war.copy(g.position);
+      if (haltung !== liegt && Math.hypot(dx, dz) > 0.002) {
+        const hin = Math.atan2(dx, dz);
+        schau += Math.atan2(Math.sin(hin - schau), Math.cos(hin - schau)) * (1 - Math.exp(-dt * 8));
+        steht.koerper.rotation.y = schau; if (drueckt) drueckt.koerper.rotation.y = schau;
+      }
       const p = (zeit * 0.8) % 1;
       welle.scale.setScalar(1 + p * 1.1);
-      welle.material.opacity = aktiv && pulst ? 0.7 * (1 - p) : 0;
+      welle.material.opacity = aktiv && pulst && haltung === steht ? 0.6 * (1 - p) * steht.da : 0;
+      return wechselt;
     },
   };
 }

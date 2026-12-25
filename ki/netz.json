@@ -1,0 +1,27 @@
+{
+ "kante": 64,
+ "klassen": [
+  "A",
+  "B",
+  "D",
+  "platz_leer",
+  "fach_voll",
+  "fach_leer",
+  "unbrauchbar"
+ ],
+ "schwelle": {
+  "dosen": 0.5,
+  "faecher": 0.95
+ },
+ "parameter": 209943,
+ "schichten": [
+  "relu",
+  "relu_1",
+  "relu_2",
+  "relu_3",
+  "relu_4",
+  "relu_5",
+  "relu_6"
+ ],
+ "stand": "eabe9c2fb218"
+}

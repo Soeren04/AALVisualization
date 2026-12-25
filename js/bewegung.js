@@ -18,11 +18,11 @@ export function neueBewegung(wurzel) {
       const winkel = (a) => ((u.winkel_zu + (u.winkel_offen - u.winkel_zu) * a) * Math.PI) / 180;
       const basis = new THREE.Quaternion().setFromAxisAngle(achse, -winkel(start)).multiply(o.quaternion);
       stelle = (a) => o.quaternion.setFromAxisAngle(achse, winkel(a)).multiply(basis);
-      dauer = tuer ? 1.15 : Math.abs(u.winkel_offen - u.winkel_zu) < 20 ? 0.12 : 0.8;
+      dauer = tuer ? 1.35 : Math.abs(u.winkel_offen - u.winkel_zu) < 20 ? 0.12 : 0.95;
     } else {
       const zug = new THREE.Vector3(u.zug[0], u.zug[2], -u.zug[1]), basis = o.position.clone().addScaledVector(zug, -start);
       stelle = (a) => o.position.copy(basis).addScaledVector(zug, a);
-      dauer = zug.length() < 0.05 ? 0.2 : 0.7;
+      dauer = zug.length() < 0.05 ? 0.2 : 0.85;
     }
     let oberst = o;
     while (oberst.parent && TEIL.test(oberst.parent.name)) oberst = oberst.parent;
@@ -85,7 +85,7 @@ export function neueBewegung(wurzel) {
     return (t.blatt = laengs ? [[k.min.x, z], [k.max.x, z]] : [[x, k.min.z], [x, k.max.z]]);
   }
 
-  const setze = (t) => t.stelle(t.ist * t.ist * (3 - 2 * t.ist));
+  const setze = (t) => t.stelle(t.ist * t.ist * t.ist * (t.ist * (6 * t.ist - 15) + 10));
   // zu: wird gerufen, wenn ein Teil ganz geschlossen ist. gehalten: Liegt das Ding gerade in der Hand?
   const melde = { zu: null, gehalten: () => false };
   zeigeInhalt();

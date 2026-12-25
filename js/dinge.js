@@ -1,7 +1,7 @@
 // Dinge mit eigenem Verhalten: Uhren, Pendel, Gardinen, Fernseher, Klänge, laufende Teile
 // und alles, was man in die Hand nehmen kann. Was ein Ding ist, sagen seine Eigenschaften im Modell.
 import * as THREE from 'three';
-import { klang } from './klang.js?v=cb02754b4e';
+import { klang } from './klang.js?v=638ccbace4';
 
 const ACHSEN = { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] };
 const HAND = 2; // eigene Ebene: Was man in der Hand hält, wird zuletzt und über allem gezeichnet
@@ -264,9 +264,9 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
   function text(d) {
     if (d.art === 'heben') return `${d.titel} in die Hand nehmen`;
     if (d.art === 'vorhang') return d.rollt ? `${d.titel} ${d.an ? 'herunterlassen' : 'hochziehen'}` : `${d.titel} ${d.an ? 'zuziehen' : 'aufziehen'}`;
-    if (d.art === 'schirm') return `${d.titel} ${d.an ? 'ausschalten' : 'einschalten'}`;
+    if (d.art === 'schirm') return `${d.titel} ${d.an ? 'ausmachen' : 'anmachen'}`;
     if (d.art === 'laeuft') return `${d.titel} ${d.an ? 'anhalten' : 'starten'}`;
-    return { radio: `${d.titel} ${d.an ? 'ausschalten' : 'einschalten'}`, telefon: 'Telefon klingeln lassen', gong: 'Türgong läuten', klingel: 'Klingeln', wecker: 'Wecker klingeln lassen', standuhr: 'Uhr schlagen lassen', spieluhr: 'Spieluhr spielen' }[d.ton] ?? d.titel;
+    return { radio: `${d.titel} ${d.an ? 'ausmachen' : 'anmachen'}`, telefon: 'Telefon klingeln lassen', gong: 'Türgong läuten', klingel: 'Klingeln', wecker: 'Wecker klingeln lassen', standuhr: 'Uhr schlagen lassen', spieluhr: 'Spieluhr spielen' }[d.ton] ?? d.titel;
   }
 
   return {

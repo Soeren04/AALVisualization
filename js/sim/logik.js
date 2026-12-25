@@ -1,28 +1,29 @@
-// Ablauflogik der acht Automatisierungen. Kein Bildschirm, kein 3D: nur Zustand, Uhr und Fristen.
+// Ablauflogik der Automatisierungen. Kein Bildschirm, kein 3D: nur Zustand, Uhr und Fristen.
 // Die Zeit läuft in Sekunden ab Mitternacht des ersten Tages. "annahme: true" heißt: Der Wert ist frei gewählt.
 
 export const MIN = 60, STD = 3600, TAG = 86400;
 
 export const ZEITEN = {
-  bad: 10 * MIN, stufe: 5 * MIN,
+  bad: 10 * MIN, badLange: 30 * MIN, stufe: 5 * MIN, wasser: 2 * MIN, balkon: 45 * MIN,
   herdAnsage: 10 * MIN, herdAus: 20 * MIN, herdSperre: 5 * STD,
   tablettenAnsage: 10 * STD, tablettenMeldung: 11.5 * STD,
   nachtlicht: [22 * STD, 6.5 * STD], tuer: [22 * STD, 6 * STD], tuerFrist: 3 * MIN,
   stufenDauer: 6 * STD, stufenNacht: [21 * STD, 8 * STD],
   // Annahmen
-  sensorausfall: 15 * MIN, rauchWiederholung: 30, rauchAnsageEnde: 10 * MIN, rauchEnde: 10 * MIN, morgen: [6.5 * STD, 10 * STD],
+  sensorausfall: 15 * MIN, rauchWiederholung: 30, rauchAnsageEnde: 10 * MIN, rauchEnde: 10 * MIN, tuerGang: 30, morgen: [6.5 * STD, 10 * STD],
 };
 
 export const WOCHENTAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 export const ORTE = {
   bett: 'im Bett', bettkante: 'an der Bettkante', schlafzimmer: 'im Schlafzimmer', flur: 'im Flur', kueche: 'in der Küche',
-  bad: 'im Bad', wohnzimmer: 'im Wohnzimmer', gaestezimmer: 'im Gästezimmer', balkon: 'auf dem Balkon', draussen: 'außerhalb der Wohnung',
+  bad: 'im Bad', wohnzimmer: 'im Wohnzimmer', gaestezimmer: 'im Gästezimmer', balkon: 'auf dem Balkon', draussen: 'nicht zu Hause',
 };
 export const SENSOREN = {
-  bad: 'Radar im Bad', kueche: 'Bewegungsmelder Küche', flur: 'Bewegungsmelder Flur', bettkante: 'Bewegungsmelder an der Bettkante',
-  bett: 'Bettsensor', tuer: 'Türkontakt Wohnungstür', schrank: 'Türkontakt am Medikamentenschrank',
-  rauchFlur: 'Rauchmelder Flur', rauchSchlafzimmer: 'Rauchmelder Schlafzimmer', rauchGaestezimmer: 'Rauchmelder Gästezimmer', wasser: 'Wassermelder im Bad',
+  bad: 'Radar im Bad', wohnzimmer: 'Radar im Wohnzimmer', kueche: 'Bewegungsmelder Küche', flur: 'Bewegungsmelder Flur', bettkante: 'Melder am Bett',
+  bett: 'Bettsensor', tuer: 'Kontakt Wohnungstür', balkon: 'Kontakt Balkontür', schrank: 'Kontakt Medikamentenschrank',
+  rauchFlur: 'Rauchmelder Flur', rauchSchlafzimmer: 'Rauchmelder Schlafzimmer', rauchGaestezimmer: 'Rauchmelder Gästezimmer', wasser: 'Wassermelder Bad',
 };
+const MELDERNAMEN = { Schlafzimmer: 'Schlafzimmer', Flur: 'Flur', Gaestezimmer: 'Gästezimmer' };
 const LICHTER = ['schlafzimmer', 'flur', 'bad'];
 const HERDTEIL = { ofen: 'den Backofen' }; // alles andere ist eine Kochplatte
 const BEREICH = { bett: 'schlafzimmer', bettkante: 'schlafzimmer', balkon: 'wohnzimmer' }; // Orte ohne Flur dazwischen
@@ -36,19 +37,21 @@ export const imFenster = (t, [von, bis]) => {
   return von < bis ? u >= von && u < bis : u >= von || u < bis;
 };
 
-export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, termin = 'Heute kommt der Pflegedienst.', hell = null, fach = 'voll' } = {}) {
+export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, termin = 'Pflegedienst', hell = null, fach = 'voll' } = {}) {
   const s = {
     zeit: start, wochentag, termin, hellVorgabe: hell,
     ort, aktiv: true,
     letzte: {},                 // Sensor -> letzte Reaktion
     zuletzt: null,              // { sensor, zeit }
     ausfall: new Set(),
-    badBelegt: ort === 'bad', radarVerloren: false,
+    badBelegt: ort === 'bad', badSeit: start, badGemeldet: false, radarVerloren: false,
+    balkonSeit: ort === 'balkon' ? start : null, balkonGemeldet: false, // seit wann sie draußen ist, null: Die Wache ruht
+    internet: true, rauchZentrale: false,
     notfall: null,              // { stufe: 1..4, wer }
     herdAn: false, herdTeile: new Set(), herdStrom: true, herdRef: start, sperreBis: null, laengerBis: null,
-    fach, schrankOffen: false, tabletten: 'offen', genommenUm: null,
+    fach, schrankOffen: false, tabletten: 'offen', genommenUm: null, tablettenWarten: false,
     licht: Object.fromEntries(LICHTER.map((l) => [l, { selbst: false, wuensche: new Set() }])),
-    tuerOffen: false, tuerAlarm: null, // { phase: 1|2, zuSeit, ingrid }
+    tuerOffen: false, tuerSeit: start, tuerAlarm: null, // { phase: 1|2, beginn, gebeten, ingrid }
     stufe: 3, stufeBis: null, kameraAusBis: null, anfrage: false,
     rauch: new Set(), rauchAlarm: false, rauchOrte: [], ansageBis: 0, wasser: false,
     morgenTag: ort !== 'bett' && start % TAG >= ZEITEN.morgen[0] ? Math.floor(start / TAG) : -1, // ist sie schon auf, war die Ansage schon
@@ -76,7 +79,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
 
   const protokoll = (text, art = 'info', mehr = {}) => melde('protokoll', { text, klasse: art, ...mehr });
   function ansage(text, { orte = ['flur', 'schlafzimmer'], dringend = false, annahme = false, wiederholung = false } = {}) {
-    if (s.rauchAlarm && !dringend) return protokoll(`Ansage entfällt wegen Rauchalarm: „${text}“`);
+    if (s.rauchAlarm && !dringend) return protokoll(`Wegen des Rauchalarms bleibt diese Ansage weg: „${text}“`);
     melde('ansage', { text, orte, dringend, annahme, wiederholung });
   }
   const meldung = (an, thema, text, { ton = 'normal', karte = false, annahme = false } = {}) => melde('meldung', { an, thema, text, ton, karte, annahme });
@@ -97,27 +100,36 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     s.letzte[sensor] = s.zeit;
     if (stufe() > 0) s.zuletzt = { sensor, zeit: s.zeit };
     melde('sensor', { sensor });
-    if (sensor !== 'bad' && s.badBelegt && s.ort !== 'bad') { s.badBelegt = false; s.radarVerloren = false; if (s.notfall?.stufe === 1) beendeNotfall('Margarete hat das Bad verlassen.'); }
+    if (s.balkonSeit !== null && s.ort !== 'balkon') { s.balkonSeit = null; s.balkonGemeldet = false; }
+    if (sensor !== 'bad' && s.badBelegt && s.ort !== 'bad') { s.badBelegt = false; s.radarVerloren = false; if (s.notfall?.stufe === 1) beendeNotfall('Margarete ist nicht mehr im Bad.'); }
     if (sensor === 'bad') {
+      if (!s.badBelegt) { s.badSeit = s.zeit; s.badGemeldet = false; }
       s.badBelegt = true; s.radarVerloren = false;
-      if (s.notfall?.stufe === 1 && s.notfall.quelle === 'bad') beendeNotfall('Bewegung im Bad erkannt.');
+      if (s.notfall?.stufe === 1 && s.notfall.quelle === 'bad') beendeNotfall('Im Bad bewegt sich wieder jemand.');
     }
     if (sensor === 'kueche') s.herdRef = s.zeit;
     if (sensor === 'flur') morgenansage();
-    if (s.tuerAlarm && !s.tuerOffen) entwarneTuer(sensor);
+    if (s.tuerAlarm && !s.tuerOffen && !s.rauchAlarm && sensor !== 'wohnzimmer') entwarneTuer(); // ein Radar kann auf Vorhänge reagieren
   }
-  const RAUMSENSOR = { bad: 'bad', kueche: 'kueche', flur: 'flur', bett: 'bett', bettkante: 'bettkante' };
+  const RAUMSENSOR = { bad: 'bad', kueche: 'kueche', flur: 'flur', bett: 'bett', bettkante: 'bettkante', wohnzimmer: 'wohnzimmer' };
 
   function pruefe() {
     const st = stufe(), z = s.zeit;
     // Solange sich Margarete im Raum bewegt, zählt die Zeit nicht.
     const badRuhig = s.badBelegt && lebt('bad') && !(s.ort === 'bad' && s.aktiv && !s.radarVerloren);
-    halte('bad', badRuhig && st >= 1 && !s.notfall && !s.rauchAlarm, (s.letzte.bad ?? z) + ZEITEN.bad, badAnsage);
+    halte('bad', badRuhig && st >= 1 && !s.notfall && !s.rauchAlarm, (s.letzte.bad ?? z) + ZEITEN.bad, () => badAnsage('bad'));
+    // Auch wenn sie sich bewegt: nach 30 Minuten im Bad einmal nachfragen. Nach dem Knopf zählt die Zeit neu.
+    halte('badLange', s.badBelegt && st >= 1 && !s.notfall && !s.rauchAlarm && !s.badGemeldet, s.badSeit + ZEITEN.badLange,
+      () => badAnsage((fristen.get('bad')?.wann ?? Infinity) <= s.zeit ? 'bad' : 'badLange'));
+    halte('balkon', s.balkonSeit !== null && !s.balkonGemeldet && st >= 2, (s.balkonSeit ?? 0) + ZEITEN.balkon, () => {
+      s.balkonGemeldet = true;
+      meldung('Claudia', 'balkon', 'Deine Mutter ist seit 45 Minuten nicht vom Balkon zurück. Ruf am besten kurz an.');
+    });
 
     const kuecheRuhig = lebt('kueche') && !(s.ort === 'kueche' && s.aktiv);
     const herdWache = s.herdAn && s.herdStrom && kuecheRuhig && st >= 1 && s.laengerBis === null;
-    halte('herdAnsage', herdWache && z < s.herdRef + ZEITEN.herdAnsage, s.herdRef + ZEITEN.herdAnsage, () => ansage('Mama, der Herd ist noch an. Schau bitte kurz in die Küche.', { orte: ['flur'] }));
-    halte('herdAus', herdWache, s.herdRef + ZEITEN.herdAus, () => sperreHerd('Der Herd war 20 Minuten unbeaufsichtigt und ist jetzt aus.'));
+    halte('herdAnsage', herdWache && z < s.herdRef + ZEITEN.herdAnsage, s.herdRef + ZEITEN.herdAnsage, () => ansage('Der Herd ist noch an. Schau bitte kurz in die Küche.', { orte: ['flur'] }));
+    halte('herdAus', herdWache, s.herdRef + ZEITEN.herdAus, () => sperreHerd('Der Herd war 20 Minuten unbeaufsichtigt an. Er ist jetzt aus.'));
 
     // Kamera war heute aus: Das System weiß nicht mehr, ob die Tabletten genommen wurden.
     if (!kameraStrom() && s.tabletten === 'offen' && z % TAG < 23.9 * STD) s.tabletten = 'unbekannt';
@@ -126,16 +138,22 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   }
 
   // ---------- 1 Bad und Notfallkette ----------
-  function badAnsage() {
-    s.notfall = { stufe: 1, quelle: 'bad', wer: null };
-    protokoll('Bad: 10 Minuten keine Bewegung.', 'warn');
-    ansage('Mama, ist alles in Ordnung? Drück bitte den Knopf neben dir.');
+  // quelle bad: Bewegung zählt als Antwort. badLange: nur der Knopf oder dass sie das Bad verlässt.
+  function badAnsage(quelle) {
+    const text = quelle === 'bad' ? 'Bad: keine Bewegung und keine Antwort auf die Ansage.' : 'Sie ist seit über 30 Minuten im Bad und antwortet nicht.';
+    s.notfall = { stufe: 1, quelle, text, wer: null };
+    protokoll(quelle === 'bad' ? 'Im Bad hat sich 10 Minuten nichts bewegt.' : 'Sie ist seit 30 Minuten im Bad.', 'warn');
+    ansage('Ist alles okay? Drück bitte kurz den Knopf neben dir.');
+    // Ohne Internet käme keine Nachricht an: nach der Durchsage direkt die Zentrale.
     frist('notfall', s.zeit + ZEITEN.stufe, () => {
+      s.badGemeldet = true;
+      if (!s.internet) return zentrale();
       s.notfall.stufe = 2;
-      meldung('Julia', 'notfall', 'Bad: keine Bewegung und keine Antwort auf die Ansage. Bitte kümmere dich.', { ton: 'laut' });
+      meldung('Claudia', 'notfall', text, { ton: 'laut' });
       frist('notfall', s.zeit + ZEITEN.stufe, () => {
+        if (!s.internet) return zentrale();
         s.notfall.stufe = 3;
-        meldung('Ingrid M.', 'notfall', 'Margarete Brenner reagiert im Bad nicht, ihre Tochter ist nicht erreichbar. Bitte sehen Sie nach.', { ton: 'laut' });
+        meldung('Ingrid M.', 'notfall', `${text} Claudia hat nicht reagiert. Bitte sehen Sie nach.`, { ton: 'laut' });
         frist('notfall', s.zeit + ZEITEN.stufe, zentrale);
       });
     });
@@ -143,14 +161,15 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   function zentrale() {
     loesche('notfall');
     s.notfall.stufe = 4;
-    meldung('Hausnotrufzentrale', 'notfall', 'Hilferuf für Margarete Brenner: keine Bewegung im Bad. Tochter und Nachbarin sind nicht erreichbar oder kommen nicht hinein.', { ton: 'laut' });
-    protokoll('Der Weg zur Zentrale ist hier vereinfacht dargestellt.', 'info', { annahme: true });
+    if (!s.internet) protokoll('Kein Internet. Der Alarm geht gleich an die Hausnotrufzentrale.', 'warn');
+    meldung('Hausnotrufzentrale', 'notfall', `Simulation, kein echter Notruf. Margarete Brenner: ${s.notfall.text} Tochter und Nachbarin sind nicht erreichbar oder kommen nicht hinein.`, { ton: 'laut' });
+    protokoll('Der Weg zur Zentrale ist hier vereinfacht.', 'info', { annahme: true });
   }
   function beendeNotfall(grund) {
     loesche('notfall');
     s.notfall = null;
     s.letzte.bad = s.zeit;
-    protokoll(`Notfallkette beendet: ${grund}`, 'gut');
+    protokoll(`Alarm vorbei. ${grund}`, 'gut');
   }
 
   // ---------- 2 Herd ----------
@@ -161,73 +180,108 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     loesche('laenger');
     s.sperreBis = s.zeit + ZEITEN.herdSperre;
     // Solange es brennt, bleibt der Herd aus. Eine abgelaufene Sperre endet dann mit dem Rauchalarm.
-    frist('sperre', s.sperreBis, () => { if (!s.rauchAlarm) gibHerdFrei('Sperre nach 5 Stunden beendet.'); });
+    frist('sperre', s.sperreBis, () => { if (!s.rauchAlarm) gibHerdFrei('Die 5 Stunden sind um.'); });
     melde('aktor', { was: 'herd' });
-    protokoll(`Schütz trennt Kochfeld und Backofen vom Strom${lief ? '' : ' (der Herd war aus)'}.`, 'warn');
-    meldung('Julia', 'herd', `${grund} Du kannst ihn freigeben, sonst endet die Sperre um ${uhr(s.sperreBis)} Uhr.`);
+    protokoll(`Kochfeld und Backofen haben keinen Strom mehr${lief ? '' : ', der Herd war aber schon aus'}.`, 'warn');
+    meldung('Claudia', 'herd', grund);
   }
   function gibHerdFrei(grund) {
     loesche('sperre');
     s.sperreBis = null; s.herdStrom = true;
     melde('aktor', { was: 'herd' });
-    protokoll(`Herd hat wieder Strom: ${grund} Er bleibt aus, bis ihn jemand einschaltet.`, 'gut');
+    protokoll(`Der Herd hat wieder Strom. ${grund} Er geht erst an, wenn ihn jemand anmacht.`, 'gut');
   }
 
   // ---------- 3 Medikamente ----------
   function tablettenZeit(spaet) {
-    const st = stufe();
-    if (st === 0) return;
-    if (s.tabletten === 'genommen') return protokoll(`Tabletten: heute um ${uhr(s.genommenUm)} Uhr genommen, keine ${spaet ? 'Meldung' : 'Ansage'} nötig.`, 'gut');
-    if (s.tabletten === 'unbekannt') return meldung('Julia', 'tabletten', `Tabletten: unbekannt. ${st === 1 ? 'Mama hat Besuch, die' : 'Die'} Schrankkamera war heute aus, deshalb weiß das System nicht, ob Mama sie genommen hat.`);
-    if (spaet) meldung('Julia', 'tabletten', 'Tabletten: Bis 11:30 Uhr heute nicht genommen.');
-    else ansage('Mama, deine Tabletten von heute liegen noch im Schrank.', { orte: ['flur'] });
+    if (stufe() === 0) return;
+    if (s.tabletten === 'genommen') return protokoll(`Tabletten um ${uhr(s.genommenUm)} Uhr genommen, keine ${spaet ? 'Nachricht' : 'Ansage'} nötig.`, 'gut');
+    if (s.tabletten === 'unbekannt') return protokoll(kameraStrom() ? 'Tabletten unbekannt. Das steht in Claudias App.' : 'Tabletten unbekannt, die Kamera war aus. Das steht nur in Claudias App.');
+    if (spaet) return meldung('Claudia', 'tabletten', 'Tabletten: Bis 11:30 Uhr keine Entnahme erkannt.');
+    // Vielleicht nimmt sie die Tabletten gerade: erst sprechen, wenn der Schrank wieder zu ist.
+    if (s.schrankOffen && lebt('schrank')) { s.tablettenWarten = true; return protokoll('Der Schrank ist offen, die Ansage wartet.'); }
+    ansage('Die Tabletten von heute liegen noch im Schrank.', { orte: ['flur'] });
   }
 
   // ---------- 5 Wohnungstür ----------
-  function entwarneTuer(sensor) {
-    const text = `Entwarnung: Die Tür ist zu und ${sensor === 'bad' ? 'das' : 'der'} ${SENSOREN[sensor]} hat reagiert.`;
-    meldung('Julia', 'tuer', text);
+  function oeffneTuerAlarm(text) {
+    s.tuerAlarm = { phase: 1, beginn: s.zeit, gebeten: false, ingrid: false };
+    meldung('Claudia', 'tuer', text, { ton: 'laut' });
+    wuensche('tuer', ['flur']);
+    ansage('Die Wohnungstür ist offen. Mach sie bitte wieder zu.');
+    frist('tuer', s.zeit + ZEITEN.tuerFrist, tuerFrist);
+  }
+  function entwarneTuer() {
+    const text = 'Entwarnung: Die Wohnungstür ist wieder zu, und in der Wohnung bewegt sich jemand.';
+    meldung('Claudia', 'tuer', text, { ton: 'ohne Ton' });
     if (s.tuerAlarm.ingrid) meldung('Ingrid M.', 'tuer', text, { ton: 'ohne Ton' });
     s.tuerAlarm = null;
     loesche('tuer');
     verzichte('tuer');
     protokoll('Das Licht im Flur ist wieder wie vorher.', 'gut');
   }
+  // Hat seit dem Öffnen und in den letzten 3 Minuten drinnen ein Sensor reagiert? Der Gang zur Tür zählt nicht.
+  const jemandDrinnen = () => Math.max(...Object.values(RAUMSENSOR).map((x) => s.letzte[x] ?? -Infinity)) > Math.max(s.tuerAlarm.beginn + ZEITEN.tuerGang, s.zeit - ZEITEN.tuerFrist - 1);
   function tuerFrist() {
+    if (s.tuerOffen && lebt('tuer') && jemandDrinnen()) { // sie ist da: nur einmal um das Schließen bitten
+      if (!s.tuerAlarm.gebeten) { s.tuerAlarm.gebeten = true; ansage('Die Wohnungstür ist noch offen. Mach sie bitte wieder zu.'); }
+      frist('tuer', s.zeit + ZEITEN.tuerFrist, tuerFrist);
+      return;
+    }
     s.tuerAlarm.phase = 2; s.tuerAlarm.ingrid = true;
-    const text = s.tuerOffen
-      ? 'Die Wohnungstür ist seit 3 Minuten offen. Mama ist vermutlich hinausgelaufen.'
-      : 'Die Wohnungstür ist zu, aber seitdem hat kein Sensor in der Wohnung reagiert. Mama ist vermutlich draußen.';
-    meldung('Julia', 'tuer', text, { ton: 'laut' });
-    meldung('Ingrid M.', 'tuer', text.replace('Mama', 'Margarete Brenner'), { ton: 'ohne Ton' });
+    const text = `${!lebt('tuer') ? 'Die Wohnungstür ging auf, der Türsensor antwortet nicht mehr. Vielleicht ist sie draußen.'
+      : s.tuerOffen ? `Die Wohnungstür ist ${s.zeit - s.tuerSeit > 4 * MIN ? 'schon länger als' : 'seit'} 3 Minuten offen, und in der Wohnung bewegt sich niemand. Vielleicht ist sie rausgegangen.`
+        : 'Die Wohnungstür ist wieder zu, aber seitdem bewegt sich in der Wohnung niemand. Vielleicht ist sie draußen.'} Nicht erreichbar? Dann den Notruf wählen.`;
+    meldung('Claudia', 'tuer', text, { ton: 'laut' });
+    meldung('Ingrid M.', 'tuer', text, { ton: 'ohne Ton' });
   }
 
   // ---------- 7 Rauch ----------
-  const melderNamen = () => s.rauchOrte.map((r) => `im ${r}`).join(', ').replace(/, ([^,]*)$/, ' und $1');
+  const melderNamen = () => s.rauchOrte.join(' und im ');
   function standort() {
     if (!s.zuletzt) return 'Standort unbekannt';
     const { sensor, zeit } = s.zuletzt, m = Math.floor((s.zeit - zeit) / 60);
-    return `zuletzt ${ORTE[sensor]} erkannt, ${m < 1 ? 'gerade eben' : m === 1 ? 'vor 1 Minute' : `vor ${m} Minuten`} (${uhr(zeit)} Uhr)`;
+    return `zuletzt ${sensor === 'bettkante' ? 'am Bett' : ORTE[sensor]} erkannt, ${m < 1 ? 'gerade eben' : m === 1 ? 'vor 1 Minute' : `vor ${m} Minuten`} (${uhr(zeit)} Uhr)`;
   }
   function starteRauchalarm() {
     const neu = !s.rauchAlarm;
     s.rauchAlarm = true;
     if (neu) {
       loesche('notfall');
-      if (s.notfall) { protokoll('Der Rauchalarm geht vor, die Notfallkette ruht.'); s.notfall = null; }
+      if (s.notfall) { protokoll('Der Rauchalarm geht vor, der andere Alarm hört auf.'); s.notfall = null; }
       wuensche('rauch');
-      protokoll('Lichter in Schlafzimmer, Flur und Bad gehen an.');
+      protokoll('In Schlafzimmer, Flur und Bad geht das Licht an.');
       s.ansageBis = s.zeit + ZEITEN.rauchAnsageEnde;
       const sprich = (wiederholung) => {
-        ansage('Mama, es brennt. Geh bitte sofort aus der Wohnung.', { dringend: true, wiederholung });
+        ansage(`Es brennt, der Rauchmelder im ${melderNamen()} ist an. Versuch, die Wohnung zu verlassen, oder bleib ruhig.`, { dringend: true, wiederholung });
         if (s.zeit + ZEITEN.rauchWiederholung < s.ansageBis) frist('rauchAnsage', s.zeit + ZEITEN.rauchWiederholung, () => sprich(true), 'still');
       };
       sprich(false);
-      sperreHerd('Der Herd ist wegen des Rauchalarms aus.');
+      sperreHerd('Der Herd ist wegen des Rauchalarms aus und gesperrt.');
     }
     const vor = neu ? '' : 'Neuer Stand: ';
-    meldung('Julia', 'rauch', `${vor}Rauchmelder ${melderNamen()}. Margarete ${standort()}. Nicht in die Wohnung gehen, 112 rufen.`, { ton: 'laut', karte: true });
-    meldung('Ingrid M.', 'rauch', `${vor}Rauchalarm bei Margarete Brenner, Rauchmelder ${melderNamen()}. Margarete ${standort()}. Nicht in die Wohnung gehen, 112 rufen.`, { ton: 'laut', karte: true });
+    meldung('Claudia', 'rauch', `${vor}Es brennt, Rauchmelder im ${melderNamen()}. Deine Mutter: ${standort()}. Nicht selbst reingehen, sofort den Notruf wählen. Ingrid weiß auch Bescheid.`, { ton: 'laut', karte: true });
+    meldung('Ingrid M.', 'rauch', `${vor}Es brennt nebenan, Rauchmelder im ${melderNamen()}. Frau Brenner: ${standort()}. Bitte nicht in die Wohnung gehen. Wählen Sie den Notruf.`, { ton: 'laut', karte: true });
+    // Ohne Internet zusätzlich die Zentrale. Sie erfährt dann auch das Ende.
+    if (!s.internet) {
+      const wo = standort();
+      s.rauchZentrale = true;
+      meldung('Hausnotrufzentrale', 'rauch', `Simulation, kein echter Notruf. Margarete Brenner: Es brennt, Rauchmelder im ${melderNamen()}. ${wo[0].toUpperCase()}${wo.slice(1)}. Tochter und Nachbarin sind ohne Internet nicht erreichbar.`, { ton: 'laut' });
+    }
+  }
+
+  // Der Alarm bleibt an, bis Claudia Entwarnung gibt oder jemand den Melder ausmacht.
+  function beendeRauchalarm(grund) {
+    loesche('rauchAnsage', 'rauchEnde');
+    s.rauchAlarm = false; s.rauchOrte = [];
+    if (s.rauchZentrale) meldung('Hausnotrufzentrale', 'rauch', 'Simulation, kein echter Notruf. Margarete Brenner: Entwarnung, der Rauchalarm ist beendet.', { ton: 'laut' });
+    s.rauchZentrale = false;
+    verzichte('rauch');
+    // Danach vergisst das System, wo sie zuletzt war, außer ein Sensor erkennt sie gerade.
+    const da = RAUMSENSOR[s.ort];
+    if (!da || !lebt(da) || s.zuletzt?.sensor !== da || s.zuletzt.zeit < s.zeit) s.zuletzt = null;
+    protokoll(`Rauchalarm vorbei. ${grund} Das Licht ist wieder wie vorher.`, 'gut');
+    if (s.sperreBis !== null && s.sperreBis <= s.zeit) gibHerdFrei('Die 5 Stunden sind um.');
   }
 
   // ---------- 8 Morgenansage ----------
@@ -235,7 +289,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     const tag = Math.floor(s.zeit / TAG);
     if (s.morgenTag === tag || stufe() < 2 || !imFenster(s.zeit, ZEITEN.morgen) || s.rauchAlarm) return;
     s.morgenTag = tag;
-    ansage(`Guten Morgen, heute ist ${WOCHENTAGE[(s.wochentag + tag) % 7]}.${s.termin ? ` ${s.termin}` : ''}`, { orte: ['flur'] });
+    ansage(`Guten Morgen. Heute ist ${WOCHENTAGE[(s.wochentag + tag) % 7]}.${s.termin ? ` Heute steht an: ${s.termin}.` : ''}`);
   }
 
   // ---------- Sicherheitsstufen ----------
@@ -247,7 +301,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     const war = s.stufe !== 3 || s.kameraAusBis !== null;
     s.stufe = 3; s.stufeBis = null; s.kameraAusBis = null; s.anfrage = false;
     loesche('stufe');
-    if (war) { protokoll(`Wieder Stufe 3: ${grund}`, 'gut'); melde('aktor', { was: 'kamera' }); }
+    if (war) { protokoll(`Alle Hilfen sind wieder an. ${grund}`, 'gut'); melde('aktor', { was: 'kamera' }); }
   }
 
   const taegliche = new Map(); // Name -> stellt die Frist neu
@@ -260,12 +314,17 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     taegliche.set(name, stelle);
     stelle();
   }
-  const neuerTag = () => { s.tabletten = 'offen'; s.genommenUm = null; s.fach = 'voll'; };
+  const neuerTag = () => { s.tabletten = 'offen'; s.genommenUm = null; s.fach = 'voll'; s.tablettenWarten = false; };
   taeglich('tab10', ZEITEN.tablettenAnsage, () => tablettenZeit(false), 'uhr');
   taeglich('tab1130', ZEITEN.tablettenMeldung, () => tablettenZeit(true), 'uhr');
   taeglich('mitternacht', 0, neuerTag, 'still');
   taeglich('nachtEnde', ZEITEN.nachtlicht[1], () => {
-    if (wuenscht('nacht')) { verzichte('nacht'); protokoll('Die Nacht ist vorbei: Das Licht ist wieder wie vorher.', 'info', { annahme: true }); }
+    if (wuenscht('nacht')) { verzichte('nacht'); protokoll('Die Nacht ist vorbei, das Licht ist wieder wie vorher.', 'info', { annahme: true }); }
+  }, 'still');
+
+  // Steht die Wohnungstür um 22 Uhr schon offen, zählt das, als ginge sie gerade auf.
+  taeglich('tuerAbend', ZEITEN.tuer[0], () => {
+    if (s.tuerOffen && lebt('tuer') && !s.tuerAlarm && !s.rauchAlarm && stufe() >= 2) oeffneTuerAlarm('Die Wohnungstür steht noch offen.');
   }, 'still');
 
   // ---------- Eingriffe ----------
@@ -307,16 +366,20 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
         reagiert('bettkante');
         const dunkel = !hellDraussen();
         if ((lebt('bettkante') || lebt('bett')) && imFenster(s.zeit, ZEITEN.nachtlicht) && stufe() >= 2) {
-          if (dunkel) { wuensche('nacht'); protokoll('Margarete steht auf: Orientierungslichter an.'); } else protokoll('Es ist hell genug, das Licht bleibt aus.');
+          if (dunkel) { wuensche('nacht'); protokoll('Margarete steht auf, die drei Lichter gehen an.'); } else protokoll('Es ist schon hell genug, das Licht bleibt aus.');
         }
       }
       const durchFlur = von !== 'flur' && ziel !== 'flur' && (BEREICH[von] ?? von) !== (BEREICH[ziel] ?? ziel);
+      const durchWohnzimmer = (von === 'balkon' || ziel === 'balkon') && von !== 'wohnzimmer' && ziel !== 'wohnzimmer';
+      if (durchWohnzimmer && von === 'balkon') reagiert('wohnzimmer');
       if (durchFlur) reagiert('flur');
+      if (durchWohnzimmer && ziel === 'balkon') reagiert('wohnzimmer');
+      if (ziel === 'balkon' && lebt('balkon')) { melde('sensor', { sensor: 'balkon' }); s.balkonSeit = s.zeit; s.balkonGemeldet = false; }
       if (ziel === 'draussen') { pruefe(); return; }
       if (RAUMSENSOR[ziel]) reagiert(RAUMSENSOR[ziel]);
       if (ziel === 'bett') {
         s.aktiv = false;
-        if (lebt('bett') && wuenscht('nacht')) { verzichte('nacht'); protokoll('Margarete liegt wieder im Bett: Das Licht ist wieder wie vorher.', 'gut'); }
+        if (lebt('bett') && wuenscht('nacht')) { verzichte('nacht'); protokoll('Margarete liegt wieder im Bett. Das Licht ist wieder wie vorher.', 'gut'); }
       }
       pruefe();
     },
@@ -325,24 +388,25 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       if (!an) { auffrischen(); s.aktiv = false; }
       pruefe();
     },
-    radarVerliert() { s.radarVerloren = true; s.aktiv = false; protokoll('Das Radar erkennt niemanden mehr. Weil kein anderer Sensor reagiert hat, gilt das Bad weiter als belegt.', 'warn'); pruefe(); },
+    radarVerliert() { s.radarVerloren = true; s.aktiv = false; protokoll('Das Radar sieht niemanden mehr. Kein anderer Sensor hat reagiert, also ist sie wohl noch im Bad.', 'warn'); pruefe(); },
     taster() {
       melde('sensor', { sensor: 'taster' });
-      if (s.notfall?.stufe === 1) beendeNotfall('Margarete hat den Taster gedrückt.');
-      else protokoll('Taster gedrückt. Es wartet keine Nachfrage auf eine Antwort.');
+      if (s.badBelegt) { s.badSeit = s.letzte.bad = s.zeit; s.badGemeldet = false; } // beide Fristen im Bad beginnen neu
+      if (s.notfall?.stufe === 1) beendeNotfall('Margarete hat den Knopf gedrückt.');
+      else protokoll('Margarete hat den Knopf gedrückt. Es hatte aber niemand gefragt.');
       pruefe();
     },
 
-    juliaKuemmert() { if (s.notfall && !s.notfall.wer) { loesche('notfall'); s.notfall.wer = 'Julia'; protokoll('Julia kümmert sich, die Kette stoppt.', 'gut'); pruefe(); } },
-    ingridKommt() { if (s.notfall?.stufe === 3) { loesche('notfall'); s.notfall.wer = 'Ingrid M.'; protokoll('Ingrid M. sieht nach, die Kette stoppt.', 'gut'); pruefe(); } },
-    ingridKommtNichtRein() { if (s.notfall?.stufe === 3) { protokoll('Ingrid M. kommt nicht hinein.', 'warn'); s.notfall.wer = null; zentrale(); pruefe(); } },
+    claudiaKuemmert() { if (s.notfall && !s.notfall.wer) { loesche('notfall'); s.notfall.wer = 'Claudia'; protokoll('Claudia kümmert sich. Sonst wird niemand mehr gerufen.', 'gut'); pruefe(); } },
+    ingridKommt() { if (s.notfall?.stufe === 3) { loesche('notfall'); s.notfall.wer = 'Ingrid M.'; protokoll('Ingrid M. geht hin. Sonst wird niemand mehr gerufen.', 'gut'); pruefe(); } },
+    ingridKommtNichtRein() { if (s.notfall?.stufe === 3) { protokoll('Ingrid M. kommt nicht rein.', 'warn'); s.notfall.wer = null; zentrale(); pruefe(); } },
     notfallErledigt() { if (s.notfall) { s.ort = 'bad'; s.aktiv = true; beendeNotfall('Margarete ist versorgt.'); reagiert('bad'); pruefe(); } },
 
     // teil: Name einer Kochplatte oder 'ofen'. Ohne Angabe schaltet herdAus alles ab.
     herdEin(teil = 'Zone_1') {
-      if (!s.herdStrom) { protokoll('Der Herd reagiert nicht, der Strom ist getrennt.', 'warn'); return false; }
+      if (!s.herdStrom) { protokoll('Der Herd geht nicht an, er hat keinen Strom.', 'warn'); return false; }
       s.herdTeile.add(teil); s.herdAn = true; s.herdRef = s.zeit;
-      melde('aktor', { was: 'herd' }); protokoll(`Margarete schaltet ${HERDTEIL[teil] ?? 'eine Kochplatte'} ein.`); pruefe();
+      melde('aktor', { was: 'herd' }); protokoll(`Margarete macht ${HERDTEIL[teil] ?? 'eine Kochplatte'} an.`); pruefe();
       return true;
     },
     herdAus(teil) {
@@ -352,14 +416,14 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     },
     herdFreigeben() {
       if (s.sperreBis === null) return;
-      if (s.rauchAlarm) { meldung('Julia', 'herd', 'Während des Rauchalarms bleibt der Herd aus. Danach kannst du ihn freigeben.', { annahme: true }); return; }
-      gibHerdFrei('Julia hat ihn freigegeben.'); pruefe();
+      if (s.rauchAlarm) { protokoll('Solange der Rauchalarm läuft, bleibt der Herd aus.'); return; }
+      gibHerdFrei('Claudia hat ihn freigegeben.'); pruefe();
     },
     ofenLaenger(minuten = 60) {
       if (!s.herdAn) return;
       s.laengerBis = s.zeit + minuten * MIN;
-      protokoll(`Julia stellt „Backofen läuft länger“ ein, bis ${uhr(s.laengerBis)} Uhr.`);
-      frist('laenger', s.laengerBis, () => { s.laengerBis = null; s.herdRef = s.zeit; protokoll('„Backofen läuft länger“ ist vorbei, die Überwachung zählt wieder.'); });
+      protokoll(`Claudia lässt den Backofen länger an, bis ${uhr(s.laengerBis)} Uhr.`);
+      frist('laenger', s.laengerBis, () => { s.laengerBis = null; s.herdRef = s.zeit; protokoll('Die Zeit für den Backofen ist um. Ab jetzt wird wieder aufgepasst.'); });
       pruefe();
     },
 
@@ -368,20 +432,23 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       melde('aktor', { was: 'schrank' });
       if (lebt('schrank')) {
         melde('sensor', { sensor: 'schrank' });
-        if (kameraStrom()) { melde('sensor', { sensor: 'kamera' }); protokoll('Schranktür offen: Die Kamera nimmt auf.'); } else protokoll('Schranktür offen, die Kamera hat keinen Strom.');
-        if (s.tabletten === 'genommen' && stufe() >= 2) ansage('Mama, deine Tabletten hast du heute schon genommen.', { orte: ['flur'], annahme: true });
+        if (kameraStrom()) { melde('sensor', { sensor: 'kamera' }); protokoll('Der Schrank ist offen, die Kamera nimmt auf.'); } else protokoll('Der Schrank ist offen, aber die Kamera hat keinen Strom.');
       }
       pruefe();
     },
     nimmTabletten() { if (s.schrankOffen) { s.fach = 'leer'; melde('aktor', { was: 'fach' }); pruefe(); } },
-    schrankZu() {
+    // bild: was die Kamera erkennt, 'voll', 'leer', 'unklar' oder 'falsches Fach leer'
+    schrankZu(bild = s.fach) {
       if (!s.schrankOffen) return;
       s.schrankOffen = false;
       melde('aktor', { was: 'schrank' });
       if (lebt('schrank') && kameraStrom() && s.tabletten !== 'genommen') {
-        if (s.fach === 'leer') { s.tabletten = 'genommen'; s.genommenUm = s.zeit; protokoll(`Fach ${WOCHENTAGE[(s.wochentag + Math.floor(s.zeit / TAG)) % 7]} leer, ${uhr(s.zeit)} Uhr.`, 'gut'); }
+        if (bild === 'unklar') { s.tabletten = 'unbekannt'; protokoll('Das Bild ist unklar.'); }
+        else if (bild === 'falsches Fach leer') { s.tabletten = 'unbekannt'; meldung('Claudia', 'tabletten', 'Tabletten: Auf dem Bild ist ein falsches Fach leer. Ruf bitte kurz an.'); }
+        else if (bild === 'leer') { s.tabletten = 'genommen'; s.genommenUm = s.zeit; protokoll(`Das Fach für ${WOCHENTAGE[(s.wochentag + Math.floor(s.zeit / TAG)) % 7]} ist leer.`, 'gut'); }
         else { s.tabletten = 'offen'; protokoll('Das Fach von heute ist noch voll.'); }
       }
+      if (s.tablettenWarten) { s.tablettenWarten = false; if (s.tabletten === 'offen' && s.zeit % TAG < ZEITEN.tablettenMeldung) tablettenZeit(false); }
       pruefe();
     },
 
@@ -391,7 +458,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       s.licht[welches].wuensche.clear();
       s.licht[welches].selbst = !an;
       melde('aktor', { was: 'licht' });
-      protokoll(`Margarete schaltet das Licht (${welches === 'flur' ? 'Flur' : welches === 'bad' ? 'Bad' : 'Schlafzimmer'}) selbst ${an ? 'aus' : 'ein'}.`);
+      protokoll(`Margarete macht das Licht im ${welches === 'flur' ? 'Flur' : welches === 'bad' ? 'Bad' : 'Schlafzimmer'} selbst ${an ? 'aus' : 'an'}.`);
       pruefe();
     },
     setzeHell(an) { s.hellVorgabe = an; pruefe(); },
@@ -402,32 +469,33 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       for (const [name, f] of [...fristen]) if (!taegliche.has(name)) f.wann += um;
       for (const k in s.letzte) s.letzte[k] += um;
       if (s.zuletzt) s.zuletzt.zeit += um;
-      for (const k of ['herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis']) if (s[k] !== null) s[k] += um;
+      if (s.tuerAlarm) s.tuerAlarm.beginn += um;
+      for (const k of ['badSeit', 'balkonSeit', 'tuerSeit', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis']) if (s[k] !== null) s[k] += um;
       s.zeit = ziel;
       if (Math.floor(ziel / TAG) !== tag) neuerTag();
       for (const f of taegliche.values()) f();
       if (!imFenster(ziel, ZEITEN.nachtlicht) && wuenscht('nacht')) verzichte('nacht');
-      s.ort = neuerOrt; s.aktiv = neuerOrt !== 'bett'; s.badBelegt = neuerOrt === 'bad'; s.radarVerloren = false;
+      s.ort = neuerOrt; s.aktiv = neuerOrt !== 'bett'; s.radarVerloren = false;
+      if (!s.badBelegt || neuerOrt !== 'bad') { s.badBelegt = neuerOrt === 'bad'; s.badSeit = ziel; s.badGemeldet = false; }
+      if (neuerOrt !== 'balkon') s.balkonSeit = null;
       if (RAUMSENSOR[neuerOrt]) { s.letzte[RAUMSENSOR[neuerOrt]] = ziel; s.zuletzt = { sensor: RAUMSENSOR[neuerOrt], zeit: ziel }; }
       pruefe();
     },
 
     tuerAuf() {
       if (s.tuerOffen) return;
-      s.tuerOffen = true;
+      s.tuerOffen = true; s.tuerSeit = s.zeit;
       melde('aktor', { was: 'tuer' });
       if (lebt('tuer')) {
+        s.balkonSeit = null; // sie war also in der Wohnung
         melde('sensor', { sensor: 'tuer' });
-        if (s.rauchAlarm) protokoll('Wohnungstür offen. Wegen des Rauchalarms keine Türansage, Margarete soll hinausgehen.');
-        else if (!imFenster(s.zeit, ZEITEN.tuer)) protokoll('Wohnungstür offen. Tagsüber gibt es keine Ansage und keine Meldung.');
-        else if (s.tuerAlarm) protokoll('Wohnungstür offen.');
-        else {
-          s.tuerAlarm = { phase: 1, ingrid: false };
-          wuensche('tuer', ['flur']);
-          ansage('Mama, es ist Nacht. Komm wieder rein, es ist noch zu früh.');
-          meldung('Julia', 'tuer', 'Die Wohnungstür ist aufgegangen, die Ansage läuft.', { ton: 'laut' });
-          frist('tuer', s.zeit + ZEITEN.tuerFrist, tuerFrist);
+        if (s.rauchAlarm) {
+          protokoll('Die Wohnungstür ist offen. Wegen des Rauchalarms kommt dazu keine Ansage.');
+          if (imFenster(s.zeit, ZEITEN.tuer) && stufe() >= 2 && !s.tuerAlarm) meldung('Claudia', 'tuer', 'Die Wohnungstür ist während des Rauchalarms aufgegangen.', { ton: 'laut' });
         }
+        else if (!imFenster(s.zeit, ZEITEN.tuer)) protokoll('Die Wohnungstür ist offen. Tagsüber passiert da nichts.');
+        else if (s.tuerAlarm) protokoll('Die Wohnungstür ist offen.');
+        else oeffneTuerAlarm('Die Wohnungstür ist gerade aufgegangen.');
       }
       pruefe();
     },
@@ -435,17 +503,17 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       if (!s.tuerOffen) return;
       s.tuerOffen = false;
       melde('aktor', { was: 'tuer' });
-      if (lebt('tuer')) { melde('sensor', { sensor: 'tuer' }); protokoll('Wohnungstür zu.'); }
+      if (lebt('tuer')) { melde('sensor', { sensor: 'tuer' }); protokoll('Die Wohnungstür ist zu.'); }
       pruefe();
     },
 
     sensorAus(sensor) {
       if (!lebt(sensor)) return;
       s.ausfall.add(sensor);
-      if (sensor === 'kueche' || sensor === 'bad') protokoll(`${SENSOREN[sensor]} antwortet nicht. Das zählt nicht als „keine Bewegung“, der Schutz ist dort eingeschränkt.`, 'warn');
+      if (sensor === 'kueche' || sensor === 'bad') protokoll(`${SENSOREN[sensor]} antwortet nicht. Dort sieht das System gerade nichts.`, 'warn');
       else protokoll(`${SENSOREN[sensor]} antwortet nicht.`, 'warn');
       frist(`ausfall-${sensor}`, s.zeit + ZEITEN.sensorausfall, () => {
-        if (stufe() >= 1) meldung('Julia', 'geraet', `Sensor ausgefallen: ${SENSOREN[sensor]}. Der Schutz dort ist eingeschränkt.`);
+        if (stufe() >= 1) meldung('Claudia', 'geraet', `Sensor ausgefallen: ${SENSOREN[sensor]}. Der Schutz dort ist eingeschränkt.`);
       });
       pruefe();
     },
@@ -462,55 +530,70 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       s.rauch.add(raum);
       loesche('rauchEnde');
       melde('sensor', { sensor: `rauch${raum}` });
-      protokoll(`Rauchmelder ${raum === 'Gaestezimmer' ? 'Gästezimmer' : raum} löst aus und piept.`, 'alarm');
-      if (stufe() === 0) { protokoll('Stufe 0: Das System reagiert nicht, der Rauchmelder piept weiter von selbst.', 'warn'); pruefe(); return; }
-      const name = raum === 'Gaestezimmer' ? 'Gästezimmer' : raum;
-      if (!s.rauchOrte.includes(name)) { s.rauchOrte.push(name); starteRauchalarm(); }
+      protokoll(`Rauchmelder ${raum === 'Gaestezimmer' ? 'Gästezimmer' : raum} piept.`, 'alarm');
+      if (stufe() === 0) { protokoll('Alle Hilfen sind aus. Der Rauchmelder piept, mehr passiert nicht.', 'warn'); pruefe(); return; }
+      if (!s.rauchOrte.includes(MELDERNAMEN[raum])) {
+        const bekannt = s.rauchOrte;
+        s.rauchOrte = Object.keys(MELDERNAMEN).filter((r) => s.rauch.has(r) || bekannt.includes(MELDERNAMEN[r])).map((r) => MELDERNAMEN[r]);
+        starteRauchalarm();
+      }
       pruefe();
     },
     rauchAus(raum) {
       if (!s.rauch.delete(raum)) return;
       protokoll(`Rauchmelder ${raum === 'Gaestezimmer' ? 'Gästezimmer' : raum} meldet keinen Rauch mehr.`);
-      if (!s.rauch.size && s.rauchAlarm) frist('rauchEnde', s.zeit + ZEITEN.rauchEnde, () => {
-        s.rauchAlarm = false; s.rauchOrte = [];
-        loesche('rauchAnsage'); verzichte('rauch');
-        protokoll('10 Minuten kein Rauch mehr: Der Rauchalarm ist beendet, die Lichter sind wieder wie vorher.', 'gut', { annahme: true });
-        if (s.sperreBis !== null && s.sperreBis <= s.zeit) gibHerdFrei('Sperre nach 5 Stunden beendet.');
-      });
+      if (!s.rauch.size) loesche('rauchAnsage');
       pruefe();
     },
+
+    // Claudias Knopf in der App
+    rauchEntwarnung() { if (s.rauchAlarm) { beendeRauchalarm('Entwarnung von Claudia.'); pruefe(); } },
+    // Jemand macht die Rauchmelder am Gerät aus. Nach 10 Minuten ohne neuen Rauch ist der Alarm vorbei.
+    melderAusmachen() {
+      if (!s.rauchAlarm) return;
+      s.rauch.clear(); loesche('rauchAnsage');
+      protokoll('Jemand hat den Rauchmelder ausgemacht.', 'gut');
+      frist('rauchEnde', s.zeit + ZEITEN.rauchEnde, () => beendeRauchalarm('Der Melder ist aus, und seit 10 Minuten kam kein neuer Rauch.'));
+      pruefe();
+    },
+    setzeInternet(an) { s.internet = an; protokoll(an ? 'Das Internet ist wieder da.' : 'Das Internet ist ausgefallen. Nachrichten kommen nicht an.', an ? 'gut' : 'warn'); pruefe(); },
 
     // Wassermelder auf dem Boden im Bad
     wasserAn() {
       if (s.wasser || !lebt('wasser')) return;
       s.wasser = true;
       melde('sensor', { sensor: 'wasser' });
-      protokoll('Der Wassermelder im Bad erkennt Wasser.', 'alarm');
-      if (stufe() === 0) protokoll('Stufe 0: Das System reagiert nicht.', 'warn');
+      protokoll('Im Bad steht Wasser auf dem Boden.', 'alarm');
+      if (stufe() === 0) protokoll('Alle Hilfen sind aus, es passiert nichts.', 'warn');
       else {
-        ansage('Mama, im Bad läuft Wasser über. Bitte dreh den Hahn zu.');
-        meldung('Julia', 'wasser', 'Wasser im Badezimmer erkannt.');
+        ansage('Achtung, im Bad läuft das Wasser über.');
+        // Erst wenn es nach 2 Minuten noch nass ist, erfährt es Claudia.
+        frist('wasser', s.zeit + ZEITEN.wasser, () => {
+          if (stufe() === 0) return;
+          ansage('Bitte geh nicht ins Bad, da ist es rutschig.');
+          meldung('Claudia', 'wasser', 'Im Bad läuft seit 2 Minuten das Wasser über. Kannst du vorbeifahren und es abdrehen?');
+        });
       }
       pruefe();
     },
     wasserAus() {
       if (!s.wasser) return;
-      s.wasser = false;
+      s.wasser = false; loesche('wasser');
       protokoll('Der Wassermelder ist wieder trocken.', 'gut');
       pruefe();
     },
 
     besuchsknopf() {
       melde('sensor', { sensor: 'knopf' });
-      if (nachts()) { protokoll('Zwischen 21 und 8 Uhr gilt immer Stufe 3, der Knopf bewirkt nichts.', 'info', { annahme: true }); pruefe(); return; }
+      if (nachts()) { protokoll('Zwischen 21 und 8 Uhr macht der Besuchsknopf nichts.'); return; }
+      if (stufe() < 2) { protokoll('Der Besuchsknopf macht gerade nichts, die Hilfen sind schon aus.'); return; }
       const hatteStrom = kameraStrom();
       s.kameraAusBis ??= spaetestens();
-      if (hatteStrom) { melde('aktor', { was: 'kamera' }); protokoll('Die Steckdose trennt die Schrankkamera sofort vom Strom.', 'gut'); }
-      ansage('Ich habe Bescheid bekommen.', { orte: ['flur'] });
+      if (hatteStrom) { melde('aktor', { was: 'kamera' }); protokoll('Die Kamera im Schrank hat sofort keinen Strom mehr.', 'gut'); }
       if (s.stufe === 3 && !s.anfrage) {
         s.anfrage = true;
-        meldung('Julia', 'besuch', 'Mama hat Besuch und möchte Stufe 1. Die Schrankkamera hat schon keinen Strom mehr. Bitte bestätigen oder ablehnen.');
-        frist('stufe', s.kameraAusBis, () => aufDrei(`${s.anfrage ? 'Julia hat nicht geantwortet' : 'Die Zeit ist abgelaufen'}, die Kamera bekommt wieder Strom (Annahme).`));
+        meldung('Claudia', 'besuch', 'Deine Mutter hat Besuch. Die Kamera im Schrank ist schon aus. Sollen die Erinnerungen auch aus sein?');
+        frist('stufe', s.kameraAusBis, () => aufDrei(`${s.anfrage ? 'Claudia hat nicht geantwortet' : 'Die Zeit ist abgelaufen'}, die Kamera bekommt wieder Strom.`));
       }
       pruefe();
     },
@@ -519,24 +602,23 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       if (nachts()) { aufDrei('Die Anfrage ist verfallen.'); return; }
       s.anfrage = false; s.stufe = 1; s.stufeBis = spaetestens();
       frist('stufe', s.stufeBis, () => aufDrei('Die Zeit ist abgelaufen.'));
-      protokoll(`Julia bestätigt: Stufe 1 bis ${uhr(s.stufeBis)} Uhr.`, 'gut');
-      ansage('Alles klar, viel Spaß mit deinem Besuch.', { orte: ['flur'] });
+      protokoll(`Claudia sagt ja. Bis ${uhr(s.stufeBis)} Uhr laufen nur noch die wichtigsten Hilfen.`, 'gut');
       pruefe();
     },
     besuchAblehnen() {
       if (!s.anfrage) return;
       s.anfrage = false;
-      protokoll(`Julia lehnt ab: Es bleibt bei Stufe 3. Die Kamera bleibt bis ${uhr(s.kameraAusBis)} Uhr ohne Strom.`, 'info', { annahme: true });
+      protokoll(`Claudia sagt nein. Alles andere bleibt an, nur die Kamera ist bis ${uhr(s.kameraAusBis)} Uhr aus.`);
       pruefe();
     },
     setzeStufe(n) {
       if (n === s.stufe && !(n === 3 && s.kameraAusBis !== null)) return;
-      if (nachts() && n !== 3) { protokoll('Zwischen 21 und 8 Uhr gilt immer Stufe 3. Die Umstellung wird nicht übernommen.', 'warn'); pruefe(); return; }
-      if (n === 3) aufDrei('Julia hat zurückgestellt.');
+      if (nachts() && n !== 3) { protokoll('Zwischen 21 und 8 Uhr ist immer alles an. Das lässt sich nicht ausschalten.', 'warn'); pruefe(); return; }
+      if (n === 3) aufDrei('Claudia hat sie angemacht.');
       else {
         s.stufe = n; s.stufeBis = spaetestens(); s.anfrage = false; s.kameraAusBis = null;
         frist('stufe', s.stufeBis, () => aufDrei('Die Zeit ist abgelaufen.'));
-        protokoll(`Julia stellt Stufe ${n} ein, bis ${uhr(s.stufeBis)} Uhr.`);
+        protokoll(`Claudia stellt um auf „${['Alles aus', 'Besuch ist da', 'Ohne Kamera'][n]}“, bis ${uhr(s.stufeBis)} Uhr.`);
         melde('aktor', { was: 'kamera' });
       }
       pruefe();
@@ -546,12 +628,13 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   // Wer sich im Raum bewegt, wird laufend erkannt.
   function auffrischen() {
     const sensor = RAUMSENSOR[s.ort];
-    if (!sensor || !lebt(sensor) || (!s.aktiv && s.ort !== 'bett') || (s.ort === 'bad' && s.radarVerloren)) return;
+    if (!sensor || !lebt(sensor) || (!s.aktiv && s.ort !== 'bett' && s.ort !== 'wohnzimmer') || (s.ort === 'bad' && s.radarVerloren)) return;
     s.letzte[sensor] = s.zeit;
     if (stufe() > 0) s.zuletzt = { sensor, zeit: s.zeit };
     if (sensor === 'kueche') s.herdRef = s.zeit;
   }
   if (RAUMSENSOR[ort]) { s.letzte[RAUMSENSOR[ort]] = start; s.zuletzt = { sensor: RAUMSENSOR[ort], zeit: start }; }
   if (ort === 'bett') s.aktiv = false;
+  pruefe(); // Fristen, die schon in der Ausgangslage laufen
   return l;
 }

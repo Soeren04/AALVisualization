@@ -16,10 +16,11 @@ export function benenne(t) {
   const auf = t.soll > 0.5;
   if (/Deckel/.test(t.name) && !t.dreht) return `${name} ${auf ? 'aufsetzen' : 'abnehmen'}`;
   if (!t.dreht) return `${name} ${auf ? 'hineinschieben' : 'herausziehen'}`;
-  return `${name} ${auf ? 'schließen' : 'öffnen'}`;
+  return `${name} ${auf ? 'zumachen' : 'aufmachen'}`;
 }
 
-export function neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser }) {
+// imBild(punkt): Liegt er in dem Teil der Wohnung, der gerade gezeichnet wird?
+export function neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser, imBild = () => true }) {
   const strahl = new THREE.Raycaster();
   strahl.layers.enable(1); // auch, was im Bündel gezeichnet wird
   const zuSehen = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -47,9 +48,9 @@ export function neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasse
     erster(ursprung, richtung, weit = Infinity) {
       strahl.set(ursprung, richtung);
       strahl.far = weit;
-      return strahl.intersectObjects(netze, false).find((t) => zuSehen(t.object) && !zart(t.object.material)) ?? null;
+      return strahl.intersectObjects(netze, false).find((t) => imBild(t.point) && zuSehen(t.object) && !zart(t.object.material)) ?? null;
     },
-    text: (t) => (t.ding ? dinge.text(t.ding) : t.lampen ? `Licht ${t.lampen.some((l) => l.an) ? 'ausschalten' : 'einschalten'}` : wasser?.text(t.name) ?? benenne(t)),
+    text: (t) => (t.ding ? dinge.text(t.ding) : t.lampen ? `Licht ${t.lampen.some((l) => l.an) ? 'ausmachen' : 'anmachen'}` : wasser?.text(t.name) ?? benenne(t)),
     // Hebt ein Teil unter dem Zeiger leicht hervor.
     betone(t) {
       if (betont?.t === t) return false;

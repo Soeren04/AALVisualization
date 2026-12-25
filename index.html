@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Wohnung in 3D</title>
+<meta name="theme-color" content="#bed8e1">
+<title>Margaretes Wohnung</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/stil.css?v=cb02754b4e">
+<link rel="preload" href="schrift/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/stil.css?v=638ccbace4">
 <script type="importmap">
 {
   "imports": {
@@ -17,8 +19,8 @@
 </script>
 <!-- Alles zugleich holen statt nacheinander. Die eigenen Module ergänzt das Skript zum Veröffentlichen. -->
 <link rel="preload" href="modell/wohnung.glb?v=3ebaee8088" as="fetch" crossorigin>
-<link rel="preload" href="daten/wohnung.json?v=c3d64e35e5" as="fetch" crossorigin>
-<link rel="preload" href="stile/daten/stile.json?v=114bede304" as="fetch" crossorigin>
+<link rel="preload" href="daten/wohnung.json?v=9b73170b40" as="fetch" crossorigin>
+<link rel="preload" href="stile/daten/stile.json?v=026e24bae1" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/SkeletonUtils.js">
@@ -27,168 +29,142 @@
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/ShaderPass.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/MaskPass.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/OutputPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/UnrealBloomPass.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/CopyShader.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/LuminosityHighPassShader.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/OutputShader.js">
-<link rel="modulepreload" href="js/main.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/platzhalter.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/geraete.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/orte.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/zerlegen.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/bewegung.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/leuchten.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/dinge.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/klang.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/anfassen.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/buendeln.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/sim/simulation.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/wasser/wasser.js?v=cb02754b4e">
-<link rel="modulepreload" href="stile/daten/stil.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/kollision.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/sim/logik.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/sim/szenarien.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/sim/rauch.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/sim/effekte.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/wasser/hydraulik.js?v=cb02754b4e">
-<link rel="modulepreload" href="js/wasser/bild_a.js?v=cb02754b4e">
-<link rel="modulepreload" href="stile/daten/boden.js?v=cb02754b4e">
-<link rel="modulepreload" href="stile/daten/ecken.js?v=cb02754b4e">
-<link rel="modulepreload" href="stile/daten/kanten.js?v=cb02754b4e">
-<link rel="modulepreload" href="stile/daten/malerei.js?v=cb02754b4e">
-<link rel="modulepreload" href="stile/daten/film.js?v=cb02754b4e">
+<link rel="modulepreload" href="js/main.js?v=638ccbace4">
+<link rel="modulepreload" href="js/platzhalter.js?v=638ccbace4">
+<link rel="modulepreload" href="js/geraete.js?v=638ccbace4">
+<link rel="modulepreload" href="js/orte.js?v=638ccbace4">
+<link rel="modulepreload" href="js/kamera.js?v=638ccbace4">
+<link rel="modulepreload" href="js/blaettern.js?v=638ccbace4">
+<link rel="modulepreload" href="js/figur.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/film.js?v=638ccbace4">
+<link rel="modulepreload" href="js/zerlegen.js?v=638ccbace4">
+<link rel="modulepreload" href="js/bewegung.js?v=638ccbace4">
+<link rel="modulepreload" href="js/leuchten.js?v=638ccbace4">
+<link rel="modulepreload" href="js/dinge.js?v=638ccbace4">
+<link rel="modulepreload" href="js/klang.js?v=638ccbace4">
+<link rel="modulepreload" href="js/anfassen.js?v=638ccbace4">
+<link rel="modulepreload" href="js/buendeln.js?v=638ccbace4">
+<link rel="modulepreload" href="js/ki/schrank.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/simulation.js?v=638ccbace4">
+<link rel="modulepreload" href="js/wasser/wasser.js?v=638ccbace4">
+<link rel="modulepreload" href="stile/daten/stil.js?v=638ccbace4">
+<link rel="modulepreload" href="js/kollision.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/logik.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/rauch.js?v=638ccbace4">
+<link rel="modulepreload" href="js/ki/netz.js?v=638ccbace4">
+<link rel="modulepreload" href="js/ki/kamera.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/szenarien.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/leerlauf.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/knopf.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/anzeige.js?v=638ccbace4">
+<link rel="modulepreload" href="js/sim/effekte.js?v=638ccbace4">
+<link rel="modulepreload" href="js/wasser/hydraulik.js?v=638ccbace4">
+<link rel="modulepreload" href="js/wasser/bild_a.js?v=638ccbace4">
+<link rel="modulepreload" href="stile/daten/boden.js?v=638ccbace4">
+<link rel="modulepreload" href="stile/daten/ecken.js?v=638ccbace4">
+<link rel="modulepreload" href="stile/daten/film.js?v=638ccbace4">
+<link rel="modulepreload" href="ki/rechner.mjs?v=638ccbace4">
 </head>
 <body>
-<aside id="leiste" aria-label="Bedienung" inert>
-  <header>
-    <h1>Wohnung von Margarete Brenner</h1>
-    <p>72 m², drei Zimmer. Margarete ist eine erfundene Persona.</p>
-  </header>
+<div id="buehne">
+  <canvas id="bild" tabindex="0" aria-label="Margaretes Wohnung in 3D"></canvas>
+  <canvas id="blende" aria-hidden="true"></canvas>
+  <div id="stellen"></div>
+</div>
 
-  <section id="stil">
-    <h2>Stil</h2>
-    <div class="stile" role="group" aria-label="Stil der Wohnung"></div>
+<main id="film">
+  <section class="tafel auftakt">
+    <h1>Margarete ist 81 und wohnt allein.</h1>
+    <p>Ihre Wohnung passt mit auf.</p>
+    <button type="button" id="weiter" class="knopf">Zeig mir, wie</button>
   </section>
 
-  <section id="zeit" aria-label="Uhr und Zeitraffer">
-    <div class="uhrzeile">
-      <button type="button" id="sim-pause" aria-label="Zeit anhalten"></button>
-      <strong id="sim-uhr"></strong><span id="sim-tag"></span>
-      <div class="wahl" id="tempo" role="group" aria-label="Zeitraffer"></div>
-    </div>
-    <div id="sim-frist" hidden><span></span><button type="button">Vorspulen</button></div>
+  <section class="tafel">
+    <h2>Im Bad bewegt sich seit zehn Minuten nichts.</h2>
+    <p class="sagt"></p>
+  </section>
+  <section class="tafel">
+    <h2>Margarete antwortet nicht. Fünf Minuten später weiß es ihre Tochter Claudia.</h2>
+    <div class="nachricht"><h3>Claudias Handy</h3><p></p></div>
   </section>
 
-  <section id="beispiel" aria-label="Laufendes Beispiel" hidden>
-    <h2></h2>
-    <button type="button" id="beispiel-ende">Beenden</button>
-    <p class="leise"></p>
-    <div class="simwahl"></div>
-    <div class="schritte"></div>
+  <section class="tafel">
+    <h2>Margarete sitzt im Wohnzimmer, aber der Herd ist noch an.</h2>
+    <p class="sagt"></p>
+  </section>
+  <section class="tafel">
+    <h2>Nach 20 Minuten geht er von selbst aus.</h2>
+    <div class="nachricht"><h3>Claudias Handy</h3><p></p></div>
   </section>
 
-  <div id="schnell">
-    <div class="wahl" role="group" aria-label="Fortbewegung" id="modus">
-      <button type="button" data-modus="ansicht" aria-pressed="true">Ansicht</button>
-      <button type="button" data-modus="rundgang" aria-pressed="false">Rundgang</button>
-      <button type="button" data-modus="laufen" aria-pressed="false">Laufen</button>
-    </div>
-    <button type="button" id="menue" aria-expanded="false" aria-controls="menueinhalt">Menü</button>
-  </div>
+  <section class="tafel">
+    <h2>Um zehn hat Margarete ihre Tabletten noch nicht genommen.</h2>
+    <p class="sagt"></p>
+  </section>
+  <section class="tafel">
+    <h2>Margarete nimmt sie, und niemand muss anrufen.</h2>
+    <p>Sonst hätte Claudia um halb zwölf eine Nachricht bekommen.</p>
+  </section>
 
-  <div id="menueinhalt">
-    <section>
-      <h2>Tageszeit</h2>
-      <div class="wahl" role="group" aria-label="Tageszeit" id="licht">
-        <button type="button" data-licht="tag" aria-pressed="true">Tag</button>
-        <button type="button" data-licht="nacht" aria-pressed="false">Nacht</button>
-      </div>
-    </section>
-    <section>
-      <h2>Beispiele</h2>
-      <div class="knoepfe" id="sim-szenen"></div>
-    </section>
-    <section id="margarete">
-      <h2>Margarete</h2>
-      <p class="leise" id="sim-ort"></p>
-      <div class="schritte"></div>
-    </section>
-    <section>
-      <h2>Ansichten</h2>
-      <div class="knoepfe" id="ansichten"></div>
-    </section>
-    <section>
-      <h2>Geräte</h2>
-      <div class="wahl" role="group" aria-label="Geräte anzeigen" id="geraete">
-        <button type="button" data-geraete="normal" aria-pressed="true">Normal</button>
-        <button type="button" data-geraete="hervor" aria-pressed="false">Hervorheben</button>
-        <button type="button" data-geraete="aus" aria-pressed="false">Ausblenden</button>
-      </div>
-      <details>
-        <summary>Alle Geräte nach Raum</summary>
-        <div id="geraeteliste"></div>
-      </details>
-      <details>
-        <summary>Was das System gerade weiß</summary>
-        <dl id="sim-stand"></dl>
-      </details>
-    </section>
-    <section>
-      <h2>Sicherheitsstufe (stellt Julia ein)</h2>
-      <div class="wahl" id="sim-stufen" role="group" aria-label="Sicherheitsstufe"></div>
-    </section>
-    <section>
-      <h2>Protokoll</h2>
-      <button type="button" id="handys-zeigen" hidden>Nachrichten zeigen</button>
-      <ol id="sim-protokoll"></ol>
-    </section>
-    <section>
-      <h2>Grafik</h2>
-      <select id="grafik" aria-label="Grafikstufe">
-        <option value="hoch">Hoch</option>
-        <option value="mittel">Mittel</option>
-        <option value="niedrig">Niedrig</option>
-      </select>
-    </section>
-    <section>
-      <h2>Ton</h2>
-      <div class="wahl" role="group" aria-label="Ton">
-        <button type="button" data-ton="an" aria-pressed="true">An</button>
-        <button type="button" data-ton="aus" aria-pressed="false">Aus</button>
-      </div>
-    </section>
-    <p class="leise">Simulation ohne Verbindung zu echten Geräten. Der Punkt am Boden zeigt, wo Margarete ist. Das System selbst kennt nur den Ort des letzten Sensors.</p>
-    <p class="leise"><a href="stile/">Bilder der fünf Stile</a></p>
-  </div>
-</aside>
+  <section class="tafel">
+    <h2>Nachts muss sie ins Bad. Sobald sie sich aufsetzt, geht das Licht an.</h2>
+  </section>
+  <section class="tafel">
+    <h2>Das Licht bleibt an, bis sie wieder im Bett ist.</h2>
+  </section>
 
-<main id="buehne">
-  <canvas id="bild" tabindex="0" aria-label="3D-Ansicht der Wohnung"></canvas>
-  <div id="raumnamen" aria-hidden="true"></div>
-  <p id="raum" aria-live="polite" hidden></p>
-  <p id="hinweis"></p>
-  <p id="tipp" aria-hidden="true" hidden></p>
-  <div id="handys" aria-live="polite"></div>
-  <div id="ansage" role="status" hidden>
-    <span class="wellen" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-    <div><small></small><p></p></div>
+  <section class="tafel">
+    <h2>Um Viertel nach drei geht die Wohnungstür auf.</h2>
+    <p class="sagt"></p>
+  </section>
+  <section class="tafel">
+    <h2>Claudia bekommt sofort Bescheid.</h2>
+    <div class="nachricht"><h3>Claudias Handy</h3><p></p></div>
+  </section>
+
+  <section class="tafel">
+    <h2>In der Küche brennt es.</h2>
+    <p class="sagt"></p>
+  </section>
+  <section class="tafel">
+    <h2>Der Herd wird abgeschaltet. Claudia und die Nachbarin werden gewarnt.</h2>
+    <div class="nachricht"><h3>Claudias Handy</h3><p></p></div>
+  </section>
+
+  <section class="tafel schluss">
+    <h2>Schau dich selbst um.</h2>
+    <button type="button" id="umsehen" class="knopf">Wohnung öffnen</button>
+    <p class="klein">Margarete und ihre Familie sind erfunden. Was du hier siehst, ist nachgestellt, die echten Automatisierungen laufen in Home Assistant. <a href="LIZENZEN.txt">Lizenzen</a></p>
+  </section>
+</main>
+
+<div id="oben">
+  <p id="hinweis" role="status" hidden></p>
+  <div id="meldungen">
+    <p id="ansage" class="sagt da" role="status" hidden></p>
+    <div id="handys" aria-live="polite"></div>
   </div>
-  <div id="stick" hidden aria-hidden="true"><i></i></div>
+  <button type="button" id="zurueck" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <button type="button" id="figur" aria-label="In die Wohnung gehen" title="Zieh mich in die Wohnung"><svg viewBox="0 0 28 44" aria-hidden="true"><circle cx="14" cy="7" r="6"/><path d="M14 15c-5.500 0-8.500 2.600-8.500 7v7.500c0 1.400 1 2.300 2.300 2.300h.9l.9 9.700c.1 1.200 1 2 2.200 2h4.400c1.200 0 2.100-.8 2.200-2l.9-9.700h.9c1.300 0 2.300-.9 2.300-2.300V22c0-4.400-3-7-8.500-7z"/></svg></button>
+  <article id="karte" hidden aria-live="polite">
+    <button type="button" id="karte-zu" aria-label="Karte schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    <h3></h3>
+    <p class="aufgabe"></p>
+    <div class="aktionen antworten"></div>
+    <ul class="teile"></ul>
+    <p class="stand">Preise vom 22.12.2026</p>
+  </article>
   <div id="hand" role="status" hidden>
     <p><strong></strong><span></span></p>
     <button type="button">Zurückstellen</button>
   </div>
-  <article id="karte" hidden aria-live="polite">
-    <button type="button" id="karte-zu" aria-label="Karte schließen">×</button>
-    <h3></h3>
-    <p class="ort"></p>
-    <p class="aufgabe"></p>
-    <div class="aktionen antworten"></div>
-    <ul class="teile"></ul>
-    <p class="stand">Preise: Stand 22.12.2026</p>
-  </article>
-  <p id="laden" role="status">Wohnung wird geladen</p>
-</main>
-<script type="module" src="js/main.js?v=cb02754b4e"></script>
+  <button type="button" id="ki-zu" class="knopf" hidden>Schrank schließen</button>
+  <section id="ki" aria-label="Was das Netz erkennt" hidden></section>
+  <p id="tipp" aria-hidden="true" hidden></p>
+</div>
+<p id="laden" role="status"><span>Die Wohnung lädt.</span></p>
+<script type="module" src="js/main.js?v=638ccbace4"></script>
 </body>
 </html>

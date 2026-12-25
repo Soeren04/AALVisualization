@@ -2,31 +2,40 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=cb02754b4e';
-import { GERAETE } from './geraete.js?v=cb02754b4e';
-import { ANSICHTEN, SZENEN, PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=cb02754b4e';
-import { standflaechen, nachWand } from './zerlegen.js?v=cb02754b4e';
-import { neueBewegung } from './bewegung.js?v=cb02754b4e';
-import { neueLeuchten } from './leuchten.js?v=cb02754b4e';
-import { neueDinge } from './dinge.js?v=cb02754b4e';
-import { klang } from './klang.js?v=cb02754b4e';
-import { neuesAnfassen } from './anfassen.js?v=cb02754b4e';
-import { neueBuendel } from './buendeln.js?v=cb02754b4e';
-import { neueSimulation } from './sim/simulation.js?v=cb02754b4e';
-import { neuesWasser } from './wasser/wasser.js?v=cb02754b4e';
-import { vorbereite, neueStile } from '../stile/daten/stil.js?v=cb02754b4e';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=cb02754b4e';
+import { platzhalter } from './platzhalter.js?v=638ccbace4';
+import { GERAETE } from './geraete.js?v=638ccbace4';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=638ccbace4';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=638ccbace4';
+import { neuesBlaettern } from './blaettern.js?v=638ccbace4';
+import { neueFigur } from './figur.js?v=638ccbace4';
+import { FILM, WEITERE } from './sim/film.js?v=638ccbace4';
+import { standflaechen, nachWand } from './zerlegen.js?v=638ccbace4';
+import { neueBewegung } from './bewegung.js?v=638ccbace4';
+import { neueLeuchten } from './leuchten.js?v=638ccbace4';
+import { neueDinge } from './dinge.js?v=638ccbace4';
+import { klang } from './klang.js?v=638ccbace4';
+import { neuesAnfassen } from './anfassen.js?v=638ccbace4';
+import { neueBuendel } from './buendeln.js?v=638ccbace4';
+import { neuerSchrank } from './ki/schrank.js?v=638ccbace4';
+import { neueSimulation } from './sim/simulation.js?v=638ccbace4';
+import { neuesWasser } from './wasser/wasser.js?v=638ccbace4';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=638ccbace4';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=638ccbace4';
 
 const $ = (s) => document.querySelector(s);
+// index.html?einbetten zeigt nur das Bild, ohne Text und Knöpfe, zum Beispiel in einem Rahmen auf einer anderen Seite.
+const eingebettet = new URLSearchParams(location.search).has('einbetten');
+document.body.classList.toggle('einbetten', eingebettet);
 const buehne = $('#buehne'), bild = $('#bild');
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const amHandy = matchMedia('(pointer: coarse)');
 const PI = Math.PI, grad = PI / 180;
 const welt = (x, y, z = 0) => new THREE.Vector3(x, z, -y);
 
+// ort: 'film' beim Hinunterscrollen, 'frei' in der freien Ansicht. modus: 'ansicht' von oben, 'laufen' auf Augenhöhe.
 const zustand = {
-  modus: 'ansicht', innen: false, nacht: false, geraete: 'normal',
-  ansicht: null, fokus: null, punkt: null, gier: 0, nick: 0, fahrt: null, gewaehlt: null,
+  ort: 'film', modus: 'ansicht', innen: false, nacht: false, geraete: 'normal',
+  ansicht: null, gier: 0, nick: 0, fahrt: null, gewaehlt: null,
   nachtlichter: {}, leuchten: {}, qualitaet: null,
 };
 
@@ -39,6 +48,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 
+const schneide = neuerSchnitt(renderer);
 const szene = new THREE.Scene();
 szene.fog = new THREE.FogExp2(0x777777, 0); // nur für den Rauch
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -64,9 +74,12 @@ function baueHimmel(stufen, sterne) {
 const tagHimmel = baueHimmel([[0, '#7fc4e6'], [0.36, '#b5dfee'], [0.49, '#fdf1d8'], [0.53, '#e9ecd6'], [0.75, '#d9e5d2'], [1, '#d3e1cd']], 0);
 const nachtHimmel = baueHimmel([[0, '#0a1230'], [0.4, '#1b2a55'], [0.5, '#3a4673'], [0.54, '#182138'], [1, '#10182b']], 130);
 
-const kamera = new THREE.PerspectiveCamera(40, 1, 0.05, 150);
+// Von außen steht die Wohnung vor einer ruhigen Fläche.
+const FLAECHE = { tag: new THREE.Color('#bcd0d8'), nacht: new THREE.Color('#38465f') };
+
+const kamera = new THREE.PerspectiveCamera(40, 1, 0.05, 220);
 const orbit = new OrbitControls(kamera, bild);
-Object.assign(orbit, { enableDamping: true, dampingFactor: 0.12, minDistance: 0.6, maxDistance: 40, maxPolarAngle: 88 * grad, zoomToCursor: true, screenSpacePanning: false });
+Object.assign(orbit, { enableDamping: true, dampingFactor: 0.12, minDistance: 0.6, maxDistance: 90, maxPolarAngle: 88 * grad, zoomToCursor: true, screenSpacePanning: false });
 
 const himmel = new THREE.HemisphereLight(0xffffff, 0xcdbfae, 1);
 const sonne = new THREE.DirectionalLight(0xffffff, 2);
@@ -85,16 +98,15 @@ orbit.addEventListener('change', zeichne);
 
 // ---------- Wohnung laden ----------
 
-const daten = await (await fetch('daten/wohnung.json?v=c3d64e35e5')).json();
+const daten = await (await fetch('daten/wohnung.json?v=9b73170b40')).json();
 const sperren = hindernisse(daten);
 
 async function ladeModell() {
   for (let versuch = 1; versuch <= 3; versuch++) {
     try {
       const gltf = await new GLTFLoader().loadAsync('modell/wohnung.glb?v=3ebaee8088', (e) => {
-        $('#laden').textContent = `Wohnung wird geladen, ${Math.round(e.loaded / 1e6)} MB`; // e.total zählt gepackt, e.loaded entpackt
+        $('#laden').style.setProperty('--da', Math.min(1, e.loaded / 34.4e6)); // e.total zählt gepackt, e.loaded entpackt
       });
-      $('#laden').textContent = 'Wohnung wird eingerichtet';
       return gltf.scene;
     } catch (fehler) {
       console.warn(`Modell nicht geladen, Versuch ${versuch} von 3.`, fehler);
@@ -115,7 +127,22 @@ const marken = new THREE.Group();
 marken.visible = false;
 szene.add(geraeteGruppe, marken);
 
+const blaetter = [];    // Türblätter und Wandstücke, die in einer Szene im Weg wären
+// Margarete aus dem Modell: FIGUR_Margarete_steht, FIGUR_Margarete_liegt und FIGUR_Margarete_drueckt. Fehlt eine Haltung, bleibt dafür der Platzhalter.
+const figur = {};
+function nimmFigur(modell) {
+  modell.updateMatrixWorld(true);
+  for (const art of ['steht', 'liegt', 'drueckt']) {
+    const o = modell.getObjectByName(`FIGUR_Margarete_${art}`);
+    if (!o) continue;
+    o.removeFromParent();
+    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); // wo sie in Blender steht, ist egal
+    figur[art] = new THREE.Group().add(o);
+  }
+}
+
 function baueAuf(modell) {
+  nimmFigur(modell);
   vorbereite(modell);
   szene.add(modell);
   modell.updateMatrixWorld(true);
@@ -169,6 +196,17 @@ function baueAuf(modell) {
       geraete.set(name, { name, info: GERAETE[name], raum: raumBei(mitte.x, -mitte.z, daten), box, mitte, objekt: o, materialien, marke: neueMarke(name, mitte) });
     }
   }
+  // Steht in einer Szene ein Schrank vor einer weggeschnittenen Wand, hinge er in der Luft. Er versinkt dann wie eine Wand.
+  for (const name of new Set([...FILM, ...WEITERE].flatMap((s) => s.ohne ?? []))) {
+    if (/_Blatt$|^WAND_/.test(name)) { const o = modell.getObjectByName(name) ?? szene.getObjectByName(name); if (o) blaetter.push(o); continue; } // Türblätter und kurze Wandstücke blenden nur aus
+    const o = szene.getObjectByName(name) ?? modell.getObjectByName(name);
+    if (!o) continue;
+    const huelle = new THREE.Group(), i = moebel.findIndex(([m]) => m === o);
+    if (i >= 0) moebel.splice(i, 1);
+    szene.add(huelle);
+    huelle.attach(o);
+    teile.push({ art: 'DEKO', name, huelle, box: new THREE.Box3().setFromObject(o), ganz: true, frei: true, s: 1, ziel: 1 });
+  }
   baueNachtlichter();
   sperren.push(...standflaechen(imWeg));
 
@@ -196,7 +234,8 @@ function baueAuf(modell) {
   // Stürze und Fenster versinken mit der Wand daneben, Türen mit ihrem Sturz.
   const waende = teile.filter((t) => t.art === 'WAND'), stuerze = teile.filter((t) => t.art === 'STURZ');
   for (const t of teile) {
-    if (t.art === 'DEKO') {
+    if (t.frei) t.halt = [];
+    else if (t.art === 'DEKO') {
       // Die Box umfasst nur die benutzten Ecken, die Geometrie teilt sich die Punkte mit den Nachbarstücken.
       const v = new THREE.Vector3();
       t.huelle.updateMatrixWorld(true);
@@ -225,7 +264,7 @@ function markenBild() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
-  for (const [r, farbe] of [[26, '#ffffff'], [19, '#0f8f8a']]) { g.fillStyle = farbe; g.beginPath(); g.arc(32, 32, r, 0, 2 * PI); g.fill(); }
+  for (const [r, farbe] of [[26, '#ffffff'], [19, '#123f3d']]) { g.fillStyle = farbe; g.beginPath(); g.arc(32, 32, r, 0, 2 * PI); g.fill(); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -246,7 +285,7 @@ function baueNachtlichter() {
   for (const [raum, [dx, dy]] of Object.entries(inRaum)) {
     const g = geraete.get(`GERAET_17_Orientierungslicht_${raum}`);
     if (!g) continue;
-    const l = new THREE.PointLight(0xffb870, 2, 6, 1.6);
+    const l = new THREE.PointLight(0xffb870, 0, 6, 1.6);
     l.position.copy(g.mitte).add(welt(dx * 0.16, dy * 0.16, 0.02));
     l.shadow.mapSize.setScalar(amHandy.matches ? 256 : 512);
     l.shadow.camera.near = 0.03;
@@ -267,8 +306,8 @@ szene.add(punkte);
 {
   const ring = new THREE.RingGeometry(0.15, 0.2, 40).rotateX(-PI / 2);
   const flaeche = new THREE.CircleGeometry(0.15, 32).rotateX(-PI / 2);
-  const rm = new THREE.MeshBasicMaterial({ color: 0x0f5a5c, transparent: true, opacity: 0.95, toneMapped: false });
-  const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, toneMapped: false });
+  const rm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, toneMapped: false });
+  const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, toneMapped: false });
   for (const [id, [x, y]] of Object.entries(PUNKTE)) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(ring, rm), new THREE.Mesh(flaeche, fm));
@@ -320,10 +359,6 @@ function raster(raum) {
 const nahDran = () => kamera.position.distanceTo(orbit.target) * Math.tan((kamera.fov * grad) / 2) * Math.min(1, kamera.aspect) < 4;
 
 function fokusRaeume() {
-  if (zustand.fokus) {
-    if (orbit.target.distanceTo(zustand.fokus.ziel) < 1.2) return zustand.fokus.raeume;
-    zustand.fokus = null;
-  }
   if (!nahDran()) return [];
   const raum = raumBei(orbit.target.x, -orbit.target.z, daten);
   return raum ? [raum] : [];
@@ -332,19 +367,23 @@ function fokusRaeume() {
 function pruefeWaende() {
   const k = kamera.position;
   const [B, T] = daten.innenmass;
-  const raeume = zustand.innen || zustand.fahrt ? [] : fokusRaeume();
+  const raeume = zustand.innen || zustand.fahrt || jetzt.schnitt !== GANZ ? [] : fokusRaeume();
   const sicht = raeume.flatMap(raster);
   const steil = 0.15 * k.y;
-  const oben = !zustand.innen && k.y > 14 && orbit.getPolarAngle() < 0.2;
-  const kx = k.x, ky = -k.z;
+  const oben = !zustand.innen && k.y > 14 && Math.hypot(k.x - orbit.target.x, k.z - orbit.target.z) < 0.2 * (k.y - orbit.target.y);
+  const ohne = zustand.innen ? [] : jetzt.ohne ?? [];
+  for (const o of blaetter) o.visible = !ohne.includes(o.name);
+  const kx = k.x, ky = -k.z, [x0, y0, x1, y1] = jetzt.schnitt;
   for (const t of teile) {
-    let weg = false;
+    let weg = !zustand.innen && !!t.frei && ohne.includes(t.name);
     if (!zustand.innen && t.art !== 'DEKO') {
       const { min, max } = t.box;
       // Innenwände und ihre Türen bleiben immer stehen, nur Außenwände geben den Blick frei.
       weg = t.aussen && ((max.x < 0.05 && kx < -0.3 - steil) || (min.x > B - 0.05 && kx > B + 0.3 + steil)
         || (-min.z < 0.05 && ky < -0.3 - steil) || (-max.z > T - 0.05 && ky > T + 0.3 + steil)
-        || sicht.some((p) => verdeckt(k, p, t.box)));
+        || sicht.some((p) => verdeckt(k, p, t.box))
+        // Was weggeschnitten ist, soll auch keinen Schatten werfen.
+        || min.x > x1 - 0.02 || max.x < x0 + 0.02 || -max.z > y1 - 0.02 || -min.z < y0 + 0.02);
       if (t.art === 'STURZ' && oben) weg = true; // Draufsicht: Türöffnungen zeigen
     }
     t.ziel = weg ? 0 : 1;
@@ -354,15 +393,18 @@ function pruefeWaende() {
   }
 }
 
+function stelleTeil(t, hoehe) {
+  t.huelle.scale.y = Math.max(0.015, hoehe);
+  t.huelle.visible = !((t.art === 'STURZ' || t.art === 'DEKO') && t.s === 0);
+}
 function bewegeWaende(dt) {
   let bewegt = false;
   for (const t of teile) {
     if (t.s === t.ziel) continue;
-    const schritt = ruhig.matches ? 1 : dt * 3.2;
+    const schritt = ruhig.matches ? 1 : dt * 2.4;
     t.s = t.s < t.ziel ? Math.min(t.ziel, t.s + schritt) : Math.max(t.ziel, t.s - schritt);
     const weich = t.s * t.s * (3 - 2 * t.s);
-    t.huelle.scale.y = Math.max(0.015, weich);
-    t.huelle.visible = !((t.art === 'STURZ' || t.art === 'DEKO') && t.s === 0);
+    stelleTeil(t, weich);
     bewegt = true;
   }
   if (bewegt) schattenNeu();
@@ -371,51 +413,71 @@ function bewegeWaende(dt) {
 function setzeInnen(an) {
   zustand.innen = an;
   for (const d of decken) d.visible = an;
-  zeigeAusblicke();
+  for (const d of ausblicke) d.visible = an;
   setzeSonne();
   setzeHimmel();
-  stile?.licht();
+  stil?.licht();
   schattenNeu();
 }
 
-// Stile mit eigenem Himmel zeigen hinter den Fenstern nicht die gemalte Landschaft.
-function zeigeAusblicke() { for (const d of ausblicke) d.visible = zustand.innen && !d.userData.weg; }
+// ---------- Überblendung ----------
+
+// Legt das letzte Bild über die Bühne und blendet es aus. So springt nichts, wenn sich auf einen Schlag viel ändert.
+const blendeEl = $('#blende'), blendeG = blendeEl.getContext('2d');
+let blendeLauf = null, blendeIm = -1, bildNr = 0;
+function blende(dauer = 650) {
+  if (!gestartet || !bildNr || document.hidden || blendeIm === bildNr) return; // je Bild nur einmal, sonst läge das neue schon darüber
+  blendeIm = bildNr;
+  // Läuft noch eine Überblendung, kommt sie mit ins neue Standbild.
+  const rest = blendeLauf?.playState === 'running' ? Number(getComputedStyle(blendeEl).opacity) : 0;
+  const alt = rest > 0.02 ? Object.assign(document.createElement('canvas'), { width: blendeEl.width, height: blendeEl.height }) : null;
+  alt?.getContext('2d').drawImage(blendeEl, 0, 0);
+  zeichneBild();
+  blendeEl.width = bild.width; blendeEl.height = bild.height;
+  blendeG.drawImage(bild, 0, 0);
+  if (alt) { blendeG.globalAlpha = rest; blendeG.drawImage(alt, 0, 0, bild.width, bild.height); blendeG.globalAlpha = 1; }
+  blendeLauf?.cancel();
+  blendeEl.style.visibility = 'visible'; // sonst müsste der Browser die leere Fläche in jedem Bild mitmischen
+  blendeLauf = blendeEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ruhig.matches ? 200 : dauer, easing: 'ease-in-out' });
+  blendeLauf.onfinish = () => { blendeEl.style.visibility = ''; };
+}
 
 // ---------- Licht ----------
 
 function setzeSonne() {
-  // Drinnen scheint die Sonne durch die Balkonseite, im Puppenhaus von vorne auf die offenen Räume.
+  // Drinnen scheint die Sonne durch die Balkonseite, im Modell von vorne auf die offenen Räume.
   const von = zustand.innen ? welt(9, 21, 11) : welt(-3, -5, 17);
   sonne.position.copy(von);
 }
 
 function setzeHimmel() {
+  szene.background = zustand.innen ? (zustand.nacht ? nachtHimmel : tagHimmel) : FLAECHE[zustand.nacht ? 'nacht' : 'tag'];
   // Drinnen kommt mehr Licht vom Boden zurück, sonst wirkt die Decke grau.
-  himmel.groundColor.set(zustand.nacht ? 0x20283a : zustand.innen ? 0xfaead2 : 0xe0c7a4);
-  himmel.intensity = zustand.nacht ? (zustand.innen ? 0.7 : 0.35) : zustand.innen ? 1.95 : 1.45;
+  himmel.groundColor.set(zustand.nacht ? (zustand.innen ? 0x20283a : 0x3a4560) : zustand.innen ? 0xfaead2 : 0xe0c7a4);
+  himmel.intensity = zustand.nacht ? (zustand.innen ? 0.7 : 1.6) : zustand.innen ? 1.95 : 1.45;
 }
 
-// Licht des ersten Stils. Die anderen Stile setzen ihr eigenes darüber.
 const studio = szene.environment;
 function grundlicht(nacht) {
-  szene.background = nacht ? nachtHimmel : tagHimmel;
   szene.environment = studio;
   szene.environmentIntensity = nacht ? 0.05 : 0.3;
   himmel.color.set(nacht ? 0x7f9bd6 : 0xe6f2ff);
   setzeHimmel();
   sonne.color.set(nacht ? 0x8fb0ff : 0xffe6bd);
-  sonne.intensity = nacht ? 0.22 : 2.5;
+  sonne.intensity = nacht ? (zustand.innen ? 0.22 : 1.2) : 2.5;
   setzeSonne();
 }
-function stelleLampen() { leuchten.tageszeit((zustand.nacht ? 1 : 0.55) * (stile?.lampen ?? 1)); }
+function stelleLampen() { leuchten.tageszeit(zustand.nacht ? 1 : 0.55); }
 
+const TAGFARBE = '#bed8e1', NACHTFARBE = '#102b53'; // so kommen die Flächen am Bildschirm an
 // Tag und Nacht folgen der Uhr der Simulation.
 function setzeLicht(nacht) {
+  if (nacht !== zustand.nacht) blende(900);
   zustand.nacht = nacht;
   document.documentElement.dataset.licht = nacht ? 'nacht' : 'tag';
-  document.querySelectorAll('[data-licht]').forEach((b) => b.matches('button') && b.setAttribute('aria-pressed', String((b.dataset.licht === 'nacht') === nacht)));
+  $('meta[name=theme-color]').content = nacht ? NACHTFARBE : TAGFARBE;
   grundlicht(nacht);
-  stile?.tageszeit(nacht);
+  stil?.tageszeit(nacht);
   zeigeNachtlichter();
   stelleLampen();
   faerbeGeraete();
@@ -424,8 +486,18 @@ function setzeLicht(nacht) {
 
 const nachtlichtAn = (raum) => !!zustand.nachtlichter[raum];
 function zeigeNachtlichter() {
-  for (const l of nachtlichter) l.intensity = nachtlichtAn(l.userData.raum) ? 2 : 0;
+  for (const l of nachtlichter) l.userData.soll = nachtlichtAn(l.userData.raum) ? 2 : 0;
   zeichne();
+}
+// Orientierungslichter gehen weich an und aus, niemand soll nachts geblendet werden.
+function bewegeNachtlichter(dt) {
+  for (const l of nachtlichter) {
+    const { soll = 0 } = l.userData;
+    if (l.intensity === soll) continue;
+    const weg = ruhig.matches ? 2 : dt * (l.intensity < soll ? 2.6 : 1.8);
+    l.intensity = l.intensity < soll ? Math.min(soll, l.intensity + weg) : Math.max(soll, l.intensity - weg);
+    zeichne();
+  }
 }
 
 // Punktlichter: Die Grafikkarte kennt nur zwei Fassungen der Wohnung, ohne und mit allen Punktlichtern.
@@ -451,7 +523,7 @@ async function baueLichter(q) {
   echte.forEach((l) => { l.visible = false; });
   szene.add(probe);
   const uebersetze = () => renderer.compile(gezeichnetes, kamera, szene);
-  if (stile) stile.fuerZiel(uebersetze); else uebersetze();
+  if (stil) stil.fuerZiel(uebersetze); else uebersetze();
   szene.remove(probe);
   echte.forEach((l, i) => { l.visible = vorher[i]; });
   await uebersetzt();
@@ -491,28 +563,51 @@ function faerbeGeraete() {
 
 // ---------- Kamera ----------
 
-const sanft = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+const sanft = (t) => t * t * t * (t * (6 * t - 15) + 10); // fährt ohne Ruck an und bremst ohne Ruck
+const auslaufend = (t) => 1 - (1 - t) ** 3;             // für einen Klick mitten in der Fahrt: Schwung behalten, nur bremsen
+const inFahrt = () => !!zustand.fahrt && zustand.fahrt.t > 0.12 && zustand.fahrt.t < 0.88;
+// Weite Wege dauern etwas länger als kurze.
+const fahrzeit = (weg) => Math.min(2.4, 1.3 + weg * 0.05);
 const innenFov = () => (kamera.aspect < 0.8 ? 82 : 68);
 
-// Am Telefon im Hochformat liegt eine Nachricht oben über dem Bild, dann rückt die Ansicht nach unten.
-let oben = 0; // Höhe der eingeblendeten Nachricht, gleitet nach
-function randOben() {
-  const h = $('#handys');
-  return zustand.modus === 'ansicht' && h.childElementCount && h.offsetLeft < bild.clientWidth * 0.3 && !$('.alarmkarte') ? h.offsetHeight : 0;
+// Die Lage, in der die Kamera steht: Ziel, Abstand, Winkel, Versatz im Bild und Schnitt durch die Wohnung.
+let jetzt = { ziel: welt(4.3, 4.4, 1), r: 24, phi: 0.9, theta: 0.7, fov: 24, dx: 0, dy: 0, schnitt: GANZ };
+function stelleLage(L) {
+  jetzt = L;
+  kamera.fov = L.fov;
+  kamera.near = Math.max(0.05, L.r * 0.2); // weit weg ist sonst die Tiefe zu grob, und Flächen flimmern
+  for (const k in rahmenSpeicher) delete rahmenSpeicher[k];
+  setzeAusschnitt();
+  kamera.position.setFromSphericalCoords(L.r, L.phi, L.theta).add(L.ziel);
+  kamera.lookAt(L.ziel);
+  orbit.target.copy(L.ziel);
+  schneide(L.schnitt);
+  zeichne();
 }
-function lage(a) {
-  let fov = a.fov ?? 38;
-  const v = Math.tan((fov * grad) / 2);
-  let r = Math.max(a.h / (v * (1 - oben / bild.clientHeight)), a.b / (v * kamera.aspect));
-  const phi = Math.max(0.0005, (90 - a.neigung) * grad), theta = a.azimut * grad;
-  const ziel = welt(...a.ziel), richtung = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
-  if (a.neigung < 30) {
-    // Innenwände bleiben stehen: Im schmalen Bild rückt die Kamera deshalb nur bis zur Wand zurück und blickt dafür weiter.
-    _strahl.origin.copy(ziel); _strahl.direction.copy(richtung);
-    const frei = Math.min(...teile.map((t) => (!t.aussen && (t.art === 'WAND' || t.art === 'STURZ') && _strahl.intersectBox(t.box, _treffer) ? _treffer.distanceTo(ziel) : Infinity))) - 0.1;
-    if (frei < r) { fov = Math.min(96, (2 * Math.atan((v * r) / frei)) / grad); r = frei; }
-  }
-  return { fov, ziel, r, phi, theta, ort: richtung.multiplyScalar(r).add(ziel) };
+// Nach dem Drehen mit der Hand stimmt die gemerkte Lage nicht mehr.
+const _kugel = new THREE.Spherical();
+function lageJetzt() {
+  _kugel.setFromVector3(_hilf.copy(kamera.position).sub(orbit.target));
+  return { ...jetzt, ziel: orbit.target.clone(), r: _kugel.radius, phi: _kugel.phi, theta: _kugel.theta, fov: kamera.fov };
+}
+
+// Freier Bereich im Bild: im Film neben oder über dem Text, sonst fast alles.
+function frei(wo) {
+  const b = bild.clientWidth, h = innerHeight, hoch = b / h < 0.8, klein = Math.min(b, h) < 500;
+  if (eingebettet) return [b * 0.03, h * 0.04, b * 0.97, h * 0.96];
+  if (wo === 'ganz') return hoch ? [-b * 0.02, h * 0.05, b * 1.02, h * 0.54] : [b * (klein ? 0.43 : 0.39), 0, b * 1.03, h];
+  if (wo === 'film') return hoch ? [b * 0.05, h * 0.07, b * 0.95, h * 0.53] : [b * 0.43, h * 0.07, b * 0.965, h * 0.93];
+  if (wo === 'szene') return hoch ? [b * 0.05, h * 0.11, b * 0.95, h * 0.47] : [b * (klein ? 0.42 : 0.33), h * 0.08, b * 0.92, h * 0.93];
+  return hoch ? [b * 0.03, h * 0.16, b * 0.97, h * 0.84] : [b * 0.06, h * 0.09, b * 0.94, h * 0.93];
+}
+const rahmenSpeicher = {};
+const gerahmt = (schluessel, was, wo) => (rahmenSpeicher[schluessel] ??= rahme(was, frei(wo), bild.clientWidth, bild.clientHeight));
+const filmlage = (nr) => gerahmt(`film${FILM[nr] ? nr : 'ganz'}`, FILM[nr] ?? UEBERSICHT, FILM[nr] ? 'film' : 'ganz');
+// id: 'uebersicht' oder ein Beispiel
+function lageZu(id) {
+  if (id === 'schrank') return schranklage(schrank.phase);
+  const bild = [...FILM, ...WEITERE].find((x) => x.id === id);
+  return bild ? gerahmt(`frei-${id}`, bild, 'szene') : gerahmt('frei', UEBERSICHT, 'frei');
 }
 
 function blick() {
@@ -535,97 +630,104 @@ function bewegeFahrt(dt) {
   zeichne();
   if (f.t === 1 && zustand.fahrt === f) { zustand.fahrt = null; f.ende?.(); zeichne(); }
 }
-
-const mische = (a, b, t) => a + (b - a) * t;
 function setzeFov(f) { kamera.fov = f; kamera.updateProjectionMatrix(); }
 
-function stelleKamera(a) {
-  const n = lage(a);
-  setzeFov(n.fov);
-  kamera.position.copy(n.ort);
-  orbit.target.copy(n.ziel);
-  orbit.enabled = true;
-  orbit.update();
-}
-
-function fahreZuAnsicht(a, sofort = false) {
-  if (!a.ziel) return;
+// Fährt von außen zu einer Lage. Kommt die Kamera von drinnen, geht sie zuerst durch die offene Decke hinaus.
+function fahre(L, fertig) {
   dinge.lege(true);
-  const warInnen = zustand.innen || zustand.modus !== 'ansicht';
-  setzeModusKnopf('ansicht');
-  if (warInnen) setzeInnen(false);
-  zustand.ansicht = a;
-  zustand.fokus = a.fokus ? { raeume: a.fokus, ziel: welt(...a.ziel) } : null;
-  markiereAnsicht();
-  const n = lage(a);
-  const ende = () => { stelleKamera(a); pruefeWaende(); };
-  if (sofort) {
-    zustand.fahrt = null;
-    ende();
-    bewegeWaende(1); // ohne Animation gleich in die Endlage
-    return;
-  }
-
-  const fov0 = kamera.fov;
-  if (warInnen) {
-    const p0 = kamera.position.clone(), q0 = kamera.quaternion.clone();
-    const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(n.ort, n.ziel, kamera.up));
-    starteFahrt(1.6, (t) => {
-      const s = sanft(t);
-      kamera.position.lerpVectors(p0, n.ort, s);
+  const drinnen = zustand.innen || zustand.modus === 'laufen', kurve = inFahrt() ? auslaufend : sanft;
+  const ende = () => { stelleLage(L); orbit.enabled = zustand.ort === 'frei'; orbit.update(); fertig?.(); };
+  if (ruhig.matches) blende();
+  if (drinnen) {
+    setzeModus('ansicht');
+    setzeInnen(false);
+    schneide(GANZ);
+    kamera.near = 0.05;
+    const p0 = kamera.position.clone(), q0 = kamera.quaternion.clone(), f0 = kamera.fov;
+    const p1 = new THREE.Vector3().setFromSphericalCoords(L.r, L.phi, L.theta).add(L.ziel), q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p1, L.ziel, kamera.up));
+    starteFahrt(2, (t) => {
+      const s = kurve(t);
+      kamera.position.lerpVectors(p0, p1, s);
       kamera.quaternion.slerpQuaternions(q0, q1, s);
-      setzeFov(mische(fov0, n.fov, s));
+      jetzt = { ...L, dx: L.dx * s, dy: L.dy * s };
+      kamera.fov = mische(f0, L.fov, s);
+      setzeAusschnitt();
     }, ende);
     return;
   }
-  const z0 = orbit.target.clone();
-  const k0 = new THREE.Spherical().setFromVector3(_hilf.copy(kamera.position).sub(z0));
-  const theta0 = k0.theta;
-  const dTheta = ((((n.theta - theta0) % (2 * PI)) + 3 * PI) % (2 * PI)) - PI;
-  const ziel = new THREE.Vector3();
-  starteFahrt(1.5, (t) => {
-    const s = sanft(t);
-    setzeFov(mische(fov0, n.fov, s));
-    ziel.lerpVectors(z0, n.ziel, s);
-    const r = Math.exp(mische(Math.log(k0.radius * Math.tan(fov0 * grad / 2)), Math.log(n.r * Math.tan(n.fov * grad / 2)), s)) / Math.tan(kamera.fov * grad / 2);
-    kamera.position.setFromSphericalCoords(r, Math.max(0.0005, mische(k0.phi, n.phi, s)), theta0 + dTheta * s).add(ziel);
-    kamera.lookAt(ziel);
-    orbit.target.copy(ziel); // damit ein neuer Klick mitten in der Fahrt hier ansetzt
-  }, ende);
+  const von = lageJetzt(), raeume = von.schnitt !== GANZ && L.schnitt !== GANZ && von.schnitt !== L.schnitt;
+  starteFahrt(raeume ? 2.4 : fahrzeit(kamera.position.distanceTo(_hilf.setFromSphericalCoords(L.r, L.phi, L.theta).add(L.ziel))), (t) => stelleLage(dazwischen(von, L, kurve(t), raeume ? lageZu('uebersicht') : null)), ende);
 }
 
-function geheHinein(modus) {
-  const war = zustand.modus;
-  if (war === modus) return;
-  dinge.lege(true);
-  if (war !== 'ansicht' && zustand.innen) {
-    setzeModusKnopf(modus);
-    if (modus === 'rundgang') {
-      // Aus dem freien Laufen zum nächsten Punkt im selben Raum
-      const p = naechsterPunkt(kamera.position.x, -kamera.position.z, raumBei(kamera.position.x, -kamera.position.z, daten));
-      gleite([p], 0.6);
+// ---------- Film ----------
+
+let filmBild = null;
+function zeigeFilm(dt) {
+  if (zustand.fahrt || !blaettern) return;
+  const f = blaettern.schritt(dt);
+  if (!f) return;
+  const { nr } = f;
+  if (f.gesprungen && filmBild !== null && filmBild !== nr) blende(500);
+  // Ohne Bewegung wird in der Mitte der Fahrt umgeblendet.
+  const bildNr = ruhig.matches ? (f.fahrt < 0.5 ? nr - 1 : nr) : null;
+  if (ruhig.matches && filmBild !== null && filmBild !== bildNr) blende(500);
+  filmBild = bildNr ?? nr;
+  const a = filmlage(nr - 1), b = filmlage(nr);
+  stelleLage(nr < 0 ? b : ruhig.matches ? filmlage(bildNr) : f.fahrt >= 1 ? b : dazwischen(a, b, weich(f.fahrt), filmlage(-1)));
+  if (f.szene) {
+    const v = blaettern.zu(nr);
+    simulation.zeigeFilm(v, f.sek);
+    blaettern.melde(nr, v);
+  } else if (simulation.film) simulation.frei();
+}
+const weich = (t) => t * t * (3 - 2 * t);
+
+// ---------- Auf Augenhöhe ----------
+
+function setzeModus(modus) {
+  zustand.modus = modus;
+  document.body.classList.toggle('laeuft', modus === 'laufen');
+  tasten.clear();
+  if (modus === 'ansicht') punkte.visible = false;
+  zeichne();
+}
+// Der nächste freie Platz zum Stehen im selben Raum, oder null außerhalb der Wohnung. Über einem Möbel landet man daneben.
+function stehplatz(x, y) {
+  const raum = raumBei(x, y, daten);
+  if (!raum) return null;
+  for (let r = 0; r <= 1.8; r += 0.15) {
+    for (let i = 0, n = r ? 16 : 1; i < n; i++) {
+      const p = { x: x + r * Math.cos((i / n) * 2 * PI), y: y + r * Math.sin((i / n) * 2 * PI) };
+      if (schiebe(p, sperren) && raumBei(p.x, p.y, daten) === raum) return p;
     }
-    return;
   }
-  const a = zustand.ansicht;
-  const nah = a ? !['uebersicht', 'oben'].includes(a.id) : nahDran();
-  const ziel = a ? a.ziel : [orbit.target.x, -orbit.target.z];
-  const raum = (nah && raumBei(ziel[0], ziel[1], daten)) || 'Flur';
-  setzeModusKnopf(modus);
-  zustand.ansicht = null; zustand.fokus = null;
-  markiereAnsicht();
-  const [id, richtung] = START[raum];
-  zustand.punkt = id;
-  zustand.gier = richtung * grad; zustand.nick = kamera.aspect < 0.8 ? -0.2 : -0.1;
-  const p0 = kamera.position.clone(), q0 = kamera.quaternion.clone(), f0 = kamera.fov;
-  const p1 = welt(...PUNKTE[id], AUGENHOEHE), q1 = blickQuat(zustand.gier, zustand.nick);
-  starteFahrt(1.8, (t) => {
+  return null;
+}
+// Stellt die Kamera weich auf Augenhöhe. ort: { x, y } im Grundriss, ohne Angabe im Flur
+function betritt(ort) {
+  if (zustand.ort !== 'frei' || schrank?.phase) return;
+  if (simulation.szenario.id !== 'frei') { simulation.beende(); zustand.ansicht = 'uebersicht'; }
+  dinge.lege(true); schliesseKarte();
+  const { x, y } = ort ?? { x: PUNKTE.eingang[0], y: PUNKTE.eingang[1] }, raum = raumBei(x, y, daten);
+  // Der Blick geht quer durch den Raum, dorthin ist am meisten Platz.
+  const [x0, y0, x1, y1] = raum === 'Balkon' ? daten.balkon : daten.raeume[raum], mx = (x0 + x1) / 2 - x, my = (y0 + y1) / 2 - y;
+  const gier = !ort ? START.Flur[1] * grad : Math.hypot(mx, my) > 0.5 ? Math.atan2(mx, my) : START[raum][1] * grad;
+  const von = lageJetzt(), p0 = kamera.position.clone(), q0 = kamera.quaternion.clone(), f0 = kamera.fov;
+  setzeModus('laufen');
+  zustand.gier = gier; zustand.nick = kamera.aspect < 0.8 ? -0.2 : -0.12;
+  const p1 = welt(x, y, AUGENHOEHE), q1 = blickQuat(zustand.gier, zustand.nick);
+  kamera.near = 0.05; schneide(GANZ);
+  if (ruhig.matches) blende();
+  starteFahrt(2.2, (t) => {
     const s = sanft(t);
     kamera.position.lerpVectors(p0, p1, s);
     kamera.quaternion.slerpQuaternions(q0, q1, Math.min(1, s * 1.15));
-    setzeFov(mische(f0, innenFov(), s));
-  }, () => { setzeInnen(true); blick(); zeigePunkte(); zeigeRaum(); });
+    jetzt = { ...von, dx: von.dx * (1 - s), dy: von.dy * (1 - s), schnitt: GANZ };
+    kamera.fov = mische(f0, innenFov(), s);
+    setzeAusschnitt();
+  }, () => { schneide(WEIT); setzeInnen(true); setzeAusschnitt(); blick(); zeigePunkte(); sage(HINWEIS.laufen); });
 }
+function heraus() { zustand.ansicht = 'uebersicht'; fahre(lageZu('uebersicht')); $('#hinweis').hidden = true; }
 
 // Türen auf einer Strecke, mit der Entfernung vom Anfang.
 function tuerenAmWeg(strecke) {
@@ -645,102 +747,177 @@ function tuerenAmWeg(strecke) {
   return liste;
 }
 
-// Bewegt die Kamera im Rundgang über die verbundenen Punkte. Geschlossene Türen gehen dabei von selbst auf.
+
+// Geht über die verbundenen Punkte. Geschlossene Türen gehen dabei von selbst auf.
 function gleite(ids, mindest = 0.7) {
   const strecke = [kamera.position.clone(), ...ids.map((i) => welt(...PUNKTE[i], AUGENHOEHE))];
+  // Liegt der erste Punkt hinter ihr, geht sie nicht erst zurück.
+  if (strecke.length > 2 && strecke[0].distanceTo(strecke[2]) < strecke[1].distanceTo(strecke[2])) strecke.splice(1, 1);
   const laengen = strecke.slice(1).map((p, i) => p.distanceTo(strecke[i]));
   const summe = laengen.reduce((a, b) => a + b, 0);
   const tueren = tuerenAmWeg(strecke);
   let gelaufen = 0;
   for (const { t } of tueren) bewegung.stelle(t.name, 1);
-  zustand.punkt = ids.at(-1);
-  zeigePunkte();
-  starteFahrt(Math.max(mindest, Math.min(3.5, summe / 2.8)), (t) => {
+  starteFahrt(Math.max(mindest, Math.min(5, 0.5 + summe / 2)), (t) => {
     let rest = gelaufen = sanft(t) * summe, i = 0;
     while (i < laengen.length - 1 && rest > laengen[i]) rest -= laengen[i++];
     kamera.position.lerpVectors(strecke[i], strecke[i + 1], laengen[i] ? Math.min(1, rest / laengen[i]) : 1);
     blick();
-    zeigeRaum();
   }, zeigePunkte, () => tueren.some(({ t, bei }) => t.ist < 0.8 && bei > gelaufen - 0.2 && bei < gelaufen + 1));
 }
 function geheZuPunkt(id) {
-  if (id === zustand.punkt || zustand.fahrt) return;
-  gleite(weg(zustand.punkt, id).slice(1));
+  if (zustand.fahrt) return;
+  const x = kamera.position.x, y = -kamera.position.z;
+  gleite(weg(naechsterPunkt(x, y, raumBei(x, y, daten)), id));
 }
 function zeigePunkte() {
-  punkte.visible = zustand.modus === 'rundgang' && zustand.innen;
-  punkte.children.forEach((p) => { p.visible = p.userData.punkt !== zustand.punkt; });
+  punkte.visible = zustand.modus === 'laufen' && zustand.innen;
+  punkte.children.forEach((p) => { p.visible = Math.hypot(p.position.x - kamera.position.x, p.position.z - kamera.position.z) > 0.7; });
   zeichne();
 }
+
+// ---------- Freie Ansicht ----------
+
+// Ein kurzer Satz oben links. Er bleibt nur kurz, der Titel einer Szene bleibt stehen.
+const HINWEIS = {
+  frei: ['Klick auf einen Punkt und sieh zu, was dort passiert. Zieh die Figur in ein Zimmer, dann stehst du drin.', 'Tipp auf einen Punkt und sieh zu, was dort passiert. Zieh die Figur in ein Zimmer, dann stehst du drin.'],
+  laufen: ['Zieh, um dich umzusehen. Klick auf einen Kreis am Boden, dann gehst du hin.', 'Wisch, um dich umzusehen. Tipp auf einen Kreis am Boden, dann gehst du hin.'],
+};
+let hinweisUhr;
+function sage(text, bleibt = false) {
+  const h = $('#hinweis');
+  h.textContent = Array.isArray(text) ? text[amHandy.matches ? 1 : 0] : text;
+  h.hidden = false;
+  clearTimeout(hinweisUhr);
+  if (!bleibt) hinweisUhr = setTimeout(() => { h.hidden = true; }, 7000);
+}
+
+// Punkte am Ort des Geschehens. Antippen startet die Szene dort.
+const tippstellen = TIPPSTELLEN.map(([id, x, y, z, name]) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'stelle' });
+  b.append(Object.assign(document.createElement('span'), { textContent: name }));
+  b.addEventListener('click', () => { b.blur(); spiele(id); });
+  $('#stellen').append(b);
+  return { id, name, b, p: welt(x, y, z) };
+});
+// Ein Ruf am Ort selbst: der Knopf im Bad während der Rückfrage, der Schrank im Beispiel mit den Tabletten.
+const rufe = [
+  ['Knopf drücken', () => simulation.druecke(), () => simulation.darfDruecken, () => geraete.get('GERAET_06_Taster_Abbruch').mitte],
+  ['Schrank öffnen', () => schrank.oeffne(), () => schrank && !schrank.phase && simulation.szenario.id === 'medikamente', () => _schrankmitte],
+].map(([text, tun, an, wo]) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'stelle ruft', hidden: true });
+  b.append(Object.assign(document.createElement('span'), { textContent: text }));
+  b.addEventListener('click', () => { b.blur(); tun(); });
+  $('#oben').before(b);
+  return { b, an, wo };
+});
+const _schrankmitte = new THREE.Vector3(4.6, 1.6, -6.3);
+function zeigeRufe() {
+  for (const { b, an, wo } of rufe) {
+    b.hidden = !(zustand.ort === 'frei' && zustand.modus === 'ansicht' && !zustand.fahrt && an());
+    if (b.hidden) continue;
+    _hilf.copy(wo()).project(kamera);
+    b.classList.toggle('links', ((_hilf.x + 1) / 2) * bild.clientWidth > bild.clientWidth - 180); // sonst ragt die Schrift aus dem Bild
+    b.style.transform = `translate(${(((_hilf.x + 1) / 2) * bild.clientWidth).toFixed(1)}px, ${(((1 - _hilf.y) / 2) * bild.clientHeight).toFixed(1)}px)`;
+  }
+}
+function spiele(id) {
+  schliesseKarte();
+  simulation.starte(id);
+  if (simulation.szenario.id !== id) return;
+  document.body.classList.add('szene');
+  sageTitel();
+}
+function sageTitel() { const { id, titel } = simulation.szenario; sage(TIPPSTELLEN.find(([x]) => x === id)?.[4] ?? titel, true); }
+function zeigeTippstellen() {
+  const an = zustand.ort === 'frei' && zustand.modus === 'ansicht' && !zustand.fahrt && simulation.szenario.id === 'frei' && !eingebettet && !schrank?.phase;
+  $('#stellen').classList.toggle('da', an);
+  if (!an) return;
+  for (const { b, p } of tippstellen) {
+    const zuSehen = freieSicht(p);
+    _hilf.copy(p).project(kamera);
+    b.style.transform = `translate(${(((_hilf.x + 1) / 2) * bild.clientWidth).toFixed(1)}px, ${(((1 - _hilf.y) / 2) * bild.clientHeight).toFixed(1)}px)`;
+    b.classList.toggle('verdeckt', !zuSehen);
+  }
+}
+
+// Das X geht immer genau einen Schritt zurück: vom Laufen nach oben, von einer Szene zur ganzen Wohnung, von dort zur Seite.
+function zurueck() {
+  if (schrank?.phase) { schrank.verlasse(); return; }
+  if (dinge.inHand) { dinge.lege(); return; }
+  if (zustand.gewaehlt) { schliesseKarte(); return; }
+  if (zustand.modus === 'laufen') { heraus(); return; }
+  if (simulation.szenario.id !== 'frei') {
+    simulation.beende();
+    document.body.classList.remove('szene');
+    $('#hinweis').hidden = true;
+    if (/^#sim-/.test(location.hash)) history.replaceState(history.state, '', '#umsehen');
+    heraus();
+    return;
+  }
+  if (vonDerSeite) history.back(); else { history.replaceState(null, '', location.pathname + location.search); verlasse(); }
+}
+$('#zurueck').addEventListener('click', zurueck);
+
+let vonDerSeite = false;
+function oeffne() {
+  if (zustand.ort === 'frei') return;
+  zustand.ort = 'frei';
+  document.body.classList.add('frei');
+  document.documentElement.classList.add('fest');
+  if (simulation.film) { blende(); simulation.frei(); }
+  zustand.ansicht = 'uebersicht';
+  fahre(lageZu('uebersicht'));
+  if (!eingebettet) sage(HINWEIS.frei);
+}
+function verlasse() {
+  if (zustand.ort !== 'frei') return;
+  schliesseKarte(); $('#hinweis').hidden = true;
+  if (simulation.szenario.id !== 'frei') simulation.beende();
+  document.body.classList.remove('frei', 'szene');
+  document.documentElement.classList.remove('fest');
+  zustand.ort = 'film'; filmBild = null;
+  fahre(filmlage(-1), () => { blaettern.neu(); });
+}
+$('#umsehen').addEventListener('click', () => { vonDerSeite = true; location.hash = 'umsehen'; });
+$('#weiter').addEventListener('click', () => blaettern.geheZu(0));
+
+// Landestelle der Figur
+const landering = new THREE.Group();
+{
+  const stoff = (opacity) => new THREE.MeshBasicMaterial({ color: 0x0e2a30, transparent: true, opacity, toneMapped: false, depthTest: false, depthWrite: false });
+  landering.add(new THREE.Mesh(new THREE.CircleGeometry(0.3, 40).rotateX(-PI / 2), stoff(0.35)), new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 48).rotateX(-PI / 2), stoff(1)));
+  landering.children.forEach((m) => { m.renderOrder = 11; });
+  landering.visible = false;
+  szene.add(landering);
+}
+const _boden = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+neueFigur({
+  knopf: $('#figur'), ruhig, betritt,
+  landung(x, y) {
+    let p = null;
+    if (x !== null) {
+      richte({ clientX: x, clientY: y });
+      // Es zählt der Raum, den man unter der Figur sieht, auch über einem Schrank oder vor einer Wand.
+      const t = anfassen.erster(auge.ray.origin, auge.ray.direction)?.point.addScaledVector(auge.ray.direction, -0.12);
+      if (t) p = stehplatz(t.x, -t.z);
+      if (!p && auge.ray.intersectPlane(_boden, _hilf)) p = stehplatz(_hilf.x, -_hilf.z);
+    }
+    landering.visible = !!p;
+    if (p) landering.position.copy(welt(p.x, p.y, 0.02));
+    zeichne();
+    return p;
+  },
+});
 
 // ---------- Bedienung ----------
 
-const HINWEISE = {
-  ansicht: ['Ziehen dreht, Mausrad zoomt. Herd, Lampen, Türen, Schränke und Knöpfe lassen sich anklicken.', 'Ein Finger dreht, zwei Finger zoomen. Herd, Lampen, Türen, Schränke und Knöpfe lassen sich antippen.'],
-  rundgang: ['Punkt am Boden anklicken, zum Umschauen ziehen. Die Sensoren reagieren auf dich wie auf Margarete.', 'Punkt am Boden antippen, zum Umschauen wischen. Die Sensoren reagieren auf dich wie auf Margarete.'],
-  laufen: ['Mit WASD oder Pfeiltasten laufen, zum Umschauen ziehen. Die Sensoren reagieren auf dich wie auf Margarete.', 'Links mit dem Kreis laufen, rechts zum Umschauen wischen. Die Sensoren reagieren auf dich wie auf Margarete.'],
-};
-let hinweisUhr;
-function hinweis(modus) {
-  const h = $('#hinweis');
-  h.textContent = HINWEISE[modus][amHandy.matches ? 1 : 0];
-  h.classList.remove('weg');
-  clearTimeout(hinweisUhr);
-  hinweisUhr = setTimeout(() => h.classList.add('weg'), 7000);
-}
-
-function setzeModusKnopf(modus) {
-  if (zustand.modus !== modus) hinweis(modus);
-  zustand.modus = modus;
-  document.querySelectorAll('[data-modus]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modus === modus)));
-  $('#stick').hidden = !(modus === 'laufen' && amHandy.matches);
-  $('#raum').hidden = modus === 'ansicht';
-  tasten.clear();
-  if (modus !== 'rundgang') punkte.visible = false;
-  zeichne();
-}
-function markiereAnsicht() {
-  document.querySelectorAll('[data-ansicht]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ansicht === zustand.ansicht?.id)));
-}
-function zeigeRaum() {
-  const r = raumBei(kamera.position.x, -kamera.position.z, daten);
-  if (r && $('#raum').textContent !== RAUMNAMEN[r]) $('#raum').textContent = RAUMNAMEN[r];
-}
-function menue(auf) {
-  $('#leiste').classList.toggle('offen', auf);
-  $('#menue').setAttribute('aria-expanded', String(auf));
-}
-
 const tasten = new Set();
-for (const a of [...ANSICHTEN, ...SZENEN.filter((x) => x.name)]) {
-  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: a.name });
-  b.dataset.ansicht = a.id;
-  b.setAttribute('aria-pressed', 'false');
-  b.addEventListener('click', () => { schliesseKarte(); menue(false); fahreZuAnsicht(holeAnsicht(a.id)); });
-  $('#ansichten').append(b);
-}
-$('#menue').addEventListener('click', () => menue(!$('#leiste').classList.contains('offen')));
-document.querySelectorAll('[data-modus]').forEach((b) => b.addEventListener('click', () => {
-  menue(false);
-  schliesseKarte();
-  if (b.dataset.modus === 'ansicht') { if (zustand.modus !== 'ansicht') fahreZuAnsicht(ANSICHTEN[0]); }
-  else geheHinein(b.dataset.modus);
-}));
-document.querySelectorAll('button[data-licht]').forEach((b) => b.addEventListener('click', () => simulation.stelleTageszeit(b.dataset.licht === 'nacht')));
-document.querySelectorAll('[data-geraete]').forEach((b) => b.addEventListener('click', () => {
-  zustand.geraete = b.dataset.geraete;
-  document.querySelectorAll('[data-geraete]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  if (zustand.geraete === 'aus') schliesseKarte();
-  geraeteGruppe.visible = zustand.geraete !== 'aus';
-  faerbeGeraete();
-}));
-
 // Infokarte
 function zeigeKarte(name) {
   const g = geraete.get(name), k = $('#karte');
   zustand.gewaehlt = name;
   k.querySelector('h3').textContent = g.info.name;
-  k.querySelector('.ort').textContent = RAUMNAMEN[g.raum];
   k.querySelector('.aufgabe').textContent = g.info.aufgabe;
   k.querySelector('.teile').replaceChildren(...g.info.teile.map(([was, preis, link]) => {
     const li = document.createElement('li'), name = document.createElement(link ? 'a' : 'span');
@@ -751,7 +928,7 @@ function zeigeKarte(name) {
     return li;
   }));
   k.querySelector('.stand').hidden = !g.info.teile.some(([, preis]) => preis);
-  k.hidden = false;
+  k.hidden = false; $('#tipp').hidden = true; // der Name steht jetzt auf der Karte
   karteNeu();
   faerbeGeraete();
 }
@@ -774,40 +951,6 @@ function schliesseKarte() {
 }
 $('#karte-zu').addEventListener('click', schliesseKarte);
 
-function fuelleListe() {
-  const liste = $('#geraeteliste');
-  for (const raum of Object.keys(RAUMNAMEN)) {
-    const hier = [...geraete.values()].filter((g) => g.raum === raum);
-    if (!hier.length) continue;
-    liste.append(Object.assign(document.createElement('h3'), { textContent: RAUMNAMEN[raum] }));
-    for (const g of hier) {
-      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: g.info.name });
-      b.addEventListener('click', () => {
-        if (zustand.geraete === 'aus') $('[data-geraete="normal"]').click();
-        menue(false);
-        zeigeGeraet(g);
-      });
-      liste.append(b);
-    }
-  }
-}
-// Ansicht auf ein Gerät, von der Raumseite aus schräg auf seine Wand.
-function ansichtZu(g, vorgabe = {}) {
-  const [x0, y0, x1, y1] = daten.raeume[g.raum];
-  const x = g.mitte.x, y = -g.mitte.z, z = g.mitte.y;
-  const [abstand, wand] = [[x - x0, 90], [x1 - x, -90], [y - y0, 180], [y1 - y, 0]].sort((a, b) => a[0] - b[0])[0];
-  let azimut = 20;
-  if (abstand < 0.6) {
-    const mitte = Math.atan2((x0 + x1) / 2 - x, y - (y0 + y1) / 2) / grad;
-    const dreh = ((mitte - wand + 540) % 360) - 180;
-    azimut = wand + Math.max(-28, Math.min(28, dreh));
-  }
-  return { id: null, ziel: [x, y, z], azimut, neigung: z > 2.3 ? 12 : 28, b: 0.55, h: 0.55, fokus: [g.raum], ...vorgabe };
-}
-function zeigeGeraet(g) {
-  zeigeKarte(g.name);
-  fahreZuAnsicht(ansichtZu(g));
-}
 
 // Zeiger: Klick, Umschauen
 const zeiger = new THREE.Vector2(), auge = new THREE.Raycaster();
@@ -819,6 +962,8 @@ function richte(e) {
 // Nur Wände und Stürze: Die Hülle einer offenen Tür umfasst ihren ganzen Schwenkbereich.
 const freieSicht = (p) => !teile.some((t) => t.s > 0.5 && (t.art === 'WAND' || t.art === 'STURZ') && verdeckt(kamera.position, p, t.box));
 
+// Was weggeschnitten ist, lässt sich nicht anklicken.
+const imBild = (p) => { const [x0, y0, x1, y1] = jetzt.schnitt; return p.x > x0 && p.x < x1 && -p.z > y0 && -p.z < y1; };
 const _box = new THREE.Box3(), _richtung = new THREE.Vector3();
 const inZweig = (o, wurzel) => { for (; o; o = o.parent) if (o === wurzel) return true; return false; };
 // Steckt ein Gerät hinter einer geschlossenen Tür, trifft der Klick die Tür.
@@ -833,6 +978,7 @@ const platten = []; // [Name, Mitte] der vier Kochplatten
 function plattenBei(p) { return [...platten].sort((a, b) => a[1].distanceToSquared(p) - b[1].distanceToSquared(p))[0]?.[0]; }
 function treffer(e) {
   richte(e);
+  if (schrank?.phase) { const fach = schrank.phase === 'offen' && schrank.trifft(auge.ray); return fach ? { fach } : null; }
   if (dinge.inHand) { const teil = dinge.teilInHand(auge.ray.origin, auge.ray.direction); return teil && { teil }; }
   const vorn = anfassen.erster(auge.ray.origin, auge.ray.direction);
   let teil = vorn && anfassen.teilVon(vorn.object);
@@ -840,6 +986,7 @@ function treffer(e) {
   const zoll = e.pointerType === 'touch' ? 0.028 : 0.014, nah = [];
   if (zustand.geraete !== 'aus') {
     for (const g of geraete.values()) {
+      if (!imBild(g.mitte)) continue;
       const d = g.mitte.distanceTo(kamera.position);
       const rand = Math.min(0.25, d * zoll * (kamera.fov / 40));
       _box.copy(g.box).expandByScalar(rand);
@@ -873,9 +1020,10 @@ function treffer(e) {
   return ziel && { punkt: ziel };
 }
 
+
 const finger = new Map();
 let ruheUhr;
-let klick = null, schwebt = null, schwebeZeit = 0, ruhtSeit = 0;
+let klick = null, schwebt = null, schwebeZeit = 0;
 const textZu = (t) => (zustand.geraete !== 'hervor' && simulation.bedienung(t.geraet, t.platte)?.text) || geraete.get(t.geraet).info.name;
 // In welchem Raum etwas steht. Eine Zimmertür gehört zu dem Raum, in dem Margarete gerade ist, sonst zum Flur.
 function raumVon(t) {
@@ -884,13 +1032,15 @@ function raumVon(t) {
   for (let k = o; k; k = k.parent) if (RAUMNAMEN[k.userData.raum]) return k.userData.raum;
   return t.lampen?.[0].raum;
 }
+// Der Medikamentenschrank geht groß auf, außer in den anderen Beispielen.
+const zumSchrank = (t) => !!schrank && ['frei', 'medikamente'].includes(simulation.szenario.id) && zustand.geraete !== 'hervor' && (t?.geraet === 'GERAET_13_Kamera_Medikamente' || (!!t?.teil && !t.teil.lampen && schrank.gehoert(t.teil.ding?.o ?? t.teil.o)));
 function fasseAn(t) {
   const raum = raumVon(t), o = t.ding?.o ?? t.o ?? t.lampen?.[0].o, [x, y] = o ? [_box.setFromObject(o).getCenter(_hilf).x, -_hilf.z] : [0, 0];
   if (raum) simulation.beruehre(raum, x, y);
   if (t.ding) {
     dinge.klick(t.ding);
     if (dinge.inHand) { orbit.enabled = false; bild.classList.add('haelt'); $('#hinweis').classList.add('weg'); schattenNeu(); }
-  } else if (t.lampen) { leuchten.schalte(t.lampen); stile?.lichtNeu(); klang.spiele('schalter'); }
+  } else if (t.lampen) { leuchten.schalte(t.lampen); klang.spiele('schalter'); }
   else if (!simulation.griff(t)) bewegung.stelle(t.name, t.soll > 0.5 ? 0 : 1);
   zeichne();
 }
@@ -900,27 +1050,26 @@ function nimmGeraet(name, platte) {
   schliesseKarte();
   klang.spiele('schalter');
 }
+
 // Zeigt unter der Maus, was ein Klick tut.
-function schwebe(jetzt) {
-  if (!schwebt || jetzt - schwebeZeit < 45) return;
+function schwebe(jetztZeit) {
+  if (!schwebt || jetztZeit - schwebeZeit < 45) return;
   const e = schwebt, tipp = $('#tipp');
-  schwebt = null; schwebeZeit = jetzt;
-  let t = finger.size || zustand.fahrt || e.type === 'pointerleave' ? null : treffer(e);
+  schwebt = null; schwebeZeit = jetztZeit;
+  let t = zustand.ort !== 'frei' || finger.size || zustand.fahrt || e.type === 'pointerleave' ? null : treffer(e);
   if (t?.teil && simulation.gesperrt(t.teil)) t = null;
   bild.classList.toggle('ziel', !!t && !t.boden);
   if (anfassen.betone(t?.teil ?? null)) zeichne();
-  const text = dinge.inHand && !t ? '' : t?.teil ? anfassen.text(t.teil) : t?.geraet ? textZu(t) : t?.boden && jetzt - ruhtSeit > 500 ? simulation.zielText(t.boden) : '';
-  tipp.hidden = !text;
-  if (!text) return;
+  const text = t?.fach ? schrank.text(t.fach) : dinge.inHand && !t ? '' : t?.teil ? anfassen.text(t.teil) : t?.geraet && t.geraet !== zustand.gewaehlt ? textZu(t) : '';
+  tipp.hidden = !text || eingebettet;
+  if (tipp.hidden) return;
   tipp.textContent = text;
-  const r = bild.getBoundingClientRect();
-  tipp.style.left = `${Math.min(e.clientX - r.left + 16, r.width - tipp.offsetWidth - 8)}px`;
-  tipp.style.top = `${Math.min(e.clientY - r.top + 18, r.height - tipp.offsetHeight - 8)}px`;
+  tipp.style.left = `${Math.min(e.clientX + 16, innerWidth - tipp.offsetWidth - 8)}px`;
+  tipp.style.top = `${Math.min(e.clientY + 18, innerHeight - tipp.offsetHeight - 8)}px`;
 }
 bild.addEventListener('pointerleave', (e) => { schwebt = e; });
 bild.addEventListener('pointerdown', (e) => {
   document.activeElement?.blur(); // sonst lösen Tasten beim Laufen den letzten Knopf aus
-  menue(false);
   finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
   klick = finger.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
   bild.classList.add('zieht');
@@ -929,7 +1078,7 @@ bild.addEventListener('pointerdown', (e) => {
 bild.addEventListener('pointermove', (e) => {
   const f = finger.get(e.pointerId);
   if (klick && Math.hypot(e.clientX - klick.x, e.clientY - klick.y) > 7) klick = null;
-  if (!f) { if (e.pointerType === 'mouse') { schwebt = e; ruhtSeit = performance.now(); clearTimeout(ruheUhr); ruheUhr = setTimeout(() => { if (!finger.size) schwebt = e; }, 550); } return; }
+  if (!f) { if (e.pointerType === 'mouse') { schwebt = e; clearTimeout(ruheUhr); ruheUhr = setTimeout(() => { if (!finger.size) schwebt = e; }, 550); } return; }
   if (dinge.inHand) {
     if (finger.size === 1) dinge.drehe((e.clientX - f.x) * 0.011, (e.clientY - f.y) * 0.011);
     f.x = e.clientX; f.y = e.clientY;
@@ -939,8 +1088,8 @@ bild.addEventListener('pointermove', (e) => {
   if (zustand.modus !== 'ansicht' && zustand.innen) {
     const andere = [...finger].find(([id]) => id !== e.pointerId)?.[1];
     if (andere) {
-      const vorher = Math.hypot(f.x - andere.x, f.y - andere.y), jetzt = Math.hypot(e.clientX - andere.x, e.clientY - andere.y);
-      zoomeInnen(vorher / Math.max(1, jetzt));
+      const vorher = Math.hypot(f.x - andere.x, f.y - andere.y), nun = Math.hypot(e.clientX - andere.x, e.clientY - andere.y);
+      zoomeInnen(vorher / Math.max(1, nun));
     } else {
       const k = (kamera.fov * grad) / bild.clientHeight;
       zustand.gier -= (e.clientX - f.x) * k;
@@ -959,7 +1108,9 @@ const loslassen = (e) => {
   } else if (e.type === 'pointerup' && klick && performance.now() - klick.t < 600 && !zustand.fahrt) {
     const t = treffer(e);
     const karteOffen = !!zustand.gewaehlt;
-    if (t?.geraet) nimmGeraet(t.geraet, t.platte);
+    if (schrank?.phase) schrank.tippe(t?.fach);
+    else if (zumSchrank(t)) { schliesseKarte(); schrank.oeffne(); }
+    else if (t?.geraet) nimmGeraet(t.geraet, t.platte);
     else { schliesseKarte(); if (t?.teil) fasseAn(t.teil); else if (t?.punkt) geheZuPunkt(t.punkt); else if (t?.boden && !karteOffen) simulation.schicke(t.boden, t.x, t.y); }
     if (e.pointerType === 'mouse') schwebt = e;
   }
@@ -967,91 +1118,58 @@ const loslassen = (e) => {
 };
 bild.addEventListener('pointerup', loslassen);
 bild.addEventListener('pointercancel', loslassen);
-function zoomeInnen(faktor) { setzeFov(Math.max(30, Math.min(90, kamera.fov * faktor))); zeichne(); }
+function zoomeInnen(faktor) { setzeFov(Math.max(30, Math.min(90, kamera.fov * faktor))); }
 bild.addEventListener('wheel', (e) => {
   if (dinge.inHand) { e.preventDefault(); dinge.naeher(Math.exp(e.deltaY * 0.0008)); zeichne(); return; }
   if (zustand.modus === 'ansicht') return;
   e.preventDefault();
-  zoomeInnen(Math.exp(e.deltaY * 0.0008));
+  zoomeInnen(Math.exp(e.deltaY * 0.0008)); zeichne();
 }, { passive: false });
-orbit.addEventListener('start', () => { zustand.ansicht = null; markiereAnsicht(); });
+orbit.addEventListener('start', () => { zustand.ansicht = null; });
 
-// Tastatur
+// Tastatur. Von oben drehen die Pfeile die Wohnung, Plus und Minus zoomen. Auf Augenhöhe läuft man mit Pfeilen oder WASD.
 const RICHTUNG = { KeyW: 'vor', ArrowUp: 'vor', KeyS: 'zurueck', ArrowDown: 'zurueck', KeyA: 'links', KeyD: 'rechts', ArrowLeft: 'drehl', ArrowRight: 'drehr' };
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { dinge.lege(); schliesseKarte(); menue(false); return; }
-  const r = RICHTUNG[e.code];
-  if (r && dinge.inHand) dinge.lege();
-  if (!r || zustand.modus === 'ansicht' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (zustand.ort !== 'frei') return;
+  if (e.key === 'Escape') { zurueck(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const r = RICHTUNG[e.code] ?? (zustand.modus === 'ansicht' ? { '+': 'naeher', '-': 'weiter' }[e.key] : undefined);
+  if (!r) return;
+  if (dinge.inHand) dinge.lege();
   e.preventDefault();
-  if (zustand.modus === 'rundgang' && !zustand.fahrt && (r === 'vor' || r === 'zurueck')) {
-    const [x, y] = PUNKTE[zustand.punkt];
-    const soll = zustand.gier + (r === 'zurueck' ? PI : 0);
-    const nah = nachbarn[zustand.punkt].map((id) => {
-      const w = Math.atan2(PUNKTE[id][0] - x, PUNKTE[id][1] - y) - soll;
-      return [Math.abs(Math.atan2(Math.sin(w), Math.cos(w))), id];
-    }).sort((a, b) => a[0] - b[0])[0];
-    if (nah[0] < 65 * grad) geheZuPunkt(nah[1]);
-    return;
-  }
   tasten.add(r);
   if (e.shiftKey) tasten.add('schnell'); else tasten.delete('schnell');
 });
-addEventListener('keyup', (e) => { if (e.key === 'Shift') tasten.delete('schnell'); tasten.delete(RICHTUNG[e.code]); });
+addEventListener('keyup', (e) => { if (e.key === 'Shift') tasten.delete('schnell'); tasten.delete(RICHTUNG[e.code]); if (/^[+-]$/.test(e.key)) { tasten.delete('naeher'); tasten.delete('weiter'); } });
 addEventListener('blur', () => tasten.clear());
 
-// Daumenkreis
-const stick = { x: 0, y: 0, id: null };
-{
-  const el = $('#stick'), knopf = el.firstElementChild;
-  const setze = (x, y) => { stick.x = x; stick.y = y; knopf.style.transform = `translate(${x * 38}px, ${y * 38}px)`; zeichne(); };
-  const lies = (e) => {
-    const r = el.getBoundingClientRect();
-    let x = (e.clientX - r.left - r.width / 2) / 45, y = (e.clientY - r.top - r.height / 2) / 45;
-    const l = Math.hypot(x, y);
-    if (l > 1) { x /= l; y /= l; }
-    setze(x, y);
-  };
-  el.addEventListener('pointerdown', (e) => { stick.id = e.pointerId; el.setPointerCapture(e.pointerId); lies(e); });
-  el.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) lies(e); });
-  for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, (e) => { if (e.pointerId === stick.id) { stick.id = null; setze(0, 0); } });
-}
-
+const gang = { x: 0, y: 0, dreh: 0 }; // Schwung beim Laufen und Drehen mit den Tasten
 function laufe(dt) {
-  if (zustand.modus === 'ansicht' || !zustand.innen || zustand.fahrt || dinge.inHand) return;
   const hat = (t) => (tasten.has(t) ? 1 : 0);
-  const dreh = hat('drehr') - hat('drehl') + (zustand.modus === 'rundgang' ? hat('rechts') - hat('links') : 0);
-  if (dreh) { zustand.gier += dreh * dt * 1.7; blick(); }
-  if (zustand.modus !== 'laufen') return;
-  let v = hat('vor') - hat('zurueck') - stick.y, s = hat('rechts') - hat('links') + stick.x;
-  const l = Math.hypot(v, s);
-  if (l < 0.08) return;
-  if (l > 1) { v /= l; s /= l; }
-  const weit = (hat('schnell') ? 2.8 : 1.5) * dt;
-  const p = { x: kamera.position.x, y: -kamera.position.z };
-  gehe(p, (Math.sin(zustand.gier) * v + Math.cos(zustand.gier) * s) * weit, (Math.cos(zustand.gier) * v - Math.sin(zustand.gier) * s) * weit, [...sperren, ...bewegung.sperren(p)]);
-  kamera.position.copy(welt(p.x, p.y, AUGENHOEHE));
-  zeigeRaum();
-  zeichne();
-}
-
-// ---------- Beschriftung ----------
-
-const namen = [['Kueche', 1.6, 2.3], ['Gaestezimmer', 4.95, 1.5], ['Bad', 7.45, 1.7], ['Flur', 4.3, 3.97], ['Wohnzimmer', 1.9, 6.3], ['Schlafzimmer', 6.3, 5.5], ['Balkon', 3.6, 10.1]]
-  .map(([r, x, y]) => {
-    const el = Object.assign(document.createElement('span'), { textContent: RAUMNAMEN[r] });
-    $('#raumnamen').append(el);
-    return { el, p: welt(x, y, r === 'Balkon' ? 0.8 : 2.4) };
-  });
-function zeigeNamen() {
-  const an = zustand.modus === 'ansicht' && !zustand.fahrt && !fokusRaeume().length;
-  $('#raumnamen').hidden = !an;
-  if (!an) return;
-  for (const { el, p } of namen) {
-    _hilf.copy(p).project(kamera);
-    el.style.transform = `translate(${(_hilf.x + 1) / 2 * bild.clientWidth}px, ${(1 - _hilf.y) / 2 * bild.clientHeight}px) translate(-50%, -50%)`;
+  if (zustand.modus === 'ansicht') {
+    if (zustand.fahrt || !tasten.size || dinge.inHand) return;
+    const L = lageJetzt();
+    zustand.ansicht = null;
+    L.theta += (hat('drehr') + hat('rechts') - hat('drehl') - hat('links')) * dt * 1.2;
+    L.phi = Math.max(0.05, Math.min(1.5, L.phi + (hat('zurueck') - hat('vor')) * dt * 0.8));
+    L.r = Math.max(3, Math.min(90, L.r * Math.exp((hat('weiter') - hat('naeher')) * dt * 1.2)));
+    stelleLage(L);
+    return;
   }
+  if (!zustand.innen || zustand.fahrt || dinge.inHand) { gang.x = gang.y = gang.dreh = 0; return; }
+  const traege = ruhig.matches ? 1 : 1 - Math.exp(-dt * 9);
+  gang.dreh += ((hat('drehr') - hat('drehl')) * 1.7 - gang.dreh) * traege;
+  if (Math.abs(gang.dreh) > 0.01) { zustand.gier += gang.dreh * dt; blick(); } else gang.dreh = 0;
+  const v = hat('vor') - hat('zurueck'), s = hat('rechts') - hat('links'), tempo = (hat('schnell') ? 2.8 : 1.5) / Math.max(1, Math.hypot(v, s));
+  gang.x += ((Math.sin(zustand.gier) * v + Math.cos(zustand.gier) * s) * tempo - gang.x) * traege;
+  gang.y += ((Math.cos(zustand.gier) * v - Math.sin(zustand.gier) * s) * tempo - gang.y) * traege;
+  if (Math.hypot(gang.x, gang.y) < 0.02) { gang.x = gang.y = 0; return; }
+  const p = { x: kamera.position.x, y: -kamera.position.z };
+  gehe(p, gang.x * dt, gang.y * dt, [...sperren, ...bewegung.sperren(p)]);
+  kamera.position.copy(welt(p.x, p.y, AUGENHOEHE));
+  zeigePunkte();
 }
+
 function zeigeMarken() {
   // Ein ausgewähltes Gerät wird immer markiert, auch wenn es im Bett oder im Schrank steckt.
   marken.visible = zustand.geraete === 'hervor' || !!zustand.gewaehlt;
@@ -1064,6 +1182,7 @@ function zeigeMarken() {
   }
 }
 
+
 // ---------- Ablauf ----------
 
 const _mass = new THREE.Vector2();
@@ -1071,123 +1190,91 @@ function groesse() {
   const b = buehne.clientWidth, h = buehne.clientHeight;
   if (!b || !h) return;
   renderer.setSize(b, h, false);
-  renderer.getDrawingBufferSize(_mass); stile?.groesse(_mass.x, _mass.y);
+  renderer.getDrawingBufferSize(_mass); stil?.groesse(_mass.x, _mass.y);
   kamera.aspect = b / h;
   setzeAusschnitt();
-  if (zustand.ansicht && !zustand.fahrt) fahreZuAnsicht(zustand.ansicht, true);
+  if (zustand.ort === 'film') blaettern?.neu(); else if (zustand.modus === 'ansicht' && zustand.ansicht && !zustand.fahrt) stelleLage(lageZu(zustand.ansicht));
   zeichne();
 }
 
-// Hält den freien Teil des Bildes in der Mitte.
+// Rückt die Bildmitte dorthin, wo neben dem Text Platz ist.
 function setzeAusschnitt() {
-  const b = bild.clientWidth, h = bild.clientHeight;
-  if (oben) kamera.setViewOffset(b, h, 0, -oben / 2, b, h); else kamera.clearViewOffset();
+  const b = bild.clientWidth, h = bild.clientHeight, { dx, dy } = jetzt;
+  if (!zustand.innen && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)) kamera.setViewOffset(b, h, -dx, -dy, b, h); else kamera.clearViewOffset();
   kamera.updateProjectionMatrix();
-}
-function folgeMeldung(dt) {
-  if ($('.alarmkarte')) return;
-  const soll = randOben();
-  if (oben === soll) return;
-  oben = Math.abs(soll - oben) < 1 ? soll : oben + (soll - oben) * (1 - Math.exp(-dt * 6));
-  setzeAusschnitt();
-  if (zustand.ansicht && !zustand.fahrt) stelleKamera(zustand.ansicht);
-  zeichne();
 }
 
 function zeichneBild() {
-  if (!stile) { renderer.render(szene, kamera); return; }
+  if (!stil) { renderer.render(szene, kamera); return; }
   // Von oben spiegelt der Fußboden kaum, dann entfällt das zweite Zeichnen der Wohnung.
-  const { werte } = stile.boden, kraft = werte.x;
+  const { werte } = stil.boden, kraft = werte.x;
   if (kamera.getWorldDirection(_hilf).y < -0.5) werte.x = 0;
-  stile.zeichne();
+  stil.zeichne();
   werte.x = kraft;
 }
 
 let vorher = 0;
 function bildschritt(jetzt) {
-  const echt = Math.min(0.25, (jetzt - vorher) / 1000), dt = Math.min(0.1, echt);
+  // Stockt ein Bild, geht die Bewegung etwas langsamer weiter, statt zu springen. Nur die Uhr holt auf.
+  const echt = Math.min(0.25, (jetzt - vorher) / 1000), dt = Math.min(0.1, echt), fluss = Math.min(0.09, echt);
   vorher = jetzt;
-  bewegeFahrt(echt);
-  laufe(dt);
-  if (simulation.schritt(echt)) { zeichne(); messe(echt); }
-  const bewegt = Math.max(bewegung.schritt(echt), dinge.schritt(echt, simulation.logik.s.zeit), leuchten.schritt(echt));
-  if (!dinge.inHand && bild.classList.contains('haelt')) { bild.classList.remove('haelt'); if (zustand.modus === 'ansicht' && !zustand.fahrt) orbit.enabled = true; }
+  bildNr++;
+  bewegeFahrt(fluss);
+  if (zustand.ort === 'film') zeigeFilm(fluss); else laufe(dt);
+  bewegeNachtlichter(fluss);
+  if (simulation.schritt(echt)) zeichne();
+  if (neuZeichnen) messe(echt);
+  if (schrank?.phase) simulation.figur.gruppe.visible = false; // sie stünde im Bild
+  const bewegt = Math.max(schrank?.schritt(fluss) ?? 0, bewegung.schritt(fluss), dinge.schritt(echt, simulation.logik.s.zeit), leuchten.schritt(fluss));
+  if (!dinge.inHand && bild.classList.contains('haelt')) { bild.classList.remove('haelt'); if (zustand.modus === 'ansicht' && !zustand.fahrt) orbit.enabled = zustand.ort === 'frei'; }
   if (bewegt === 2) schattenNeu(); else if (bewegt) zeichne();
   schwebe(jetzt);
-  folgeMeldung(echt);
-  if (zustand.modus === 'ansicht' && !zustand.fahrt && !dinge.inHand) orbit.update();
+  if (orbit.enabled && !dinge.inHand) orbit.update();
   if (neuZeichnen) pruefeWaende();
-  bewegeWaende(echt);
+  bewegeWaende(fluss);
   if (!neuZeichnen) return;
   neuZeichnen = false;
   zeigeMarken();
-  zeigeNamen();
+  zeigeTippstellen();
+  zeigeRufe();
   pruefePunktlichter();
   buendel.gleicheAb();
-  stile?.raum(zustand.innen ? raummitte[raumBei(kamera.position.x, -kamera.position.z, daten)] ?? null : null);
+  stil?.innen(zustand.innen && raumBei(kamera.position.x, -kamera.position.z, daten) in daten.raeume);
   szene.matrixWorldAutoUpdate = false; // hat gleicheAb schon erledigt
   zeichneBild();
   szene.matrixWorldAutoUpdate = true;
-  if (!stile?.wechselt) dinge.zeichne(renderer, sonne, himmel, buendel);
-}
-
-// ---------- Stil ----------
-
-const STILE = ['Freundlich', 'Gemalt', '1980er', 'Effekte', 'Zeichnung'];
-STILE.forEach((name, i) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
-  b.dataset.stil = i + 1;
-  b.setAttribute('aria-pressed', 'false');
-  b.addEventListener('click', () => waehleStil(i + 1));
-  $('.stile').append(b);
-});
-// Schaltet um, ohne die Seite neu zu laden: Kamera, Türen, Licht und Simulation bleiben. Ergebnis: gelungen?
-async function waehleStil(n) {
-  if (!stile) return false;
-  const knoepfe = [...document.querySelectorAll('[data-stil]')], ihrer = knoepfe[n - 1];
-  ihrer.setAttribute('aria-busy', 'true');
-  let ging = false;
-  await lichtlauf; // sonst bricht der Wechsel eine laufende Übersetzung ab
-  try { ging = await stile.setze(n, { nacht: zustand.nacht }); } catch (fehler) { console.warn(`Stil ${n} lässt sich nicht laden.`, fehler); }
-  ihrer.removeAttribute('aria-busy');
-  knoepfe.forEach((b, i) => { b.title = stile.daten[i + 1]?.name ?? ''; b.setAttribute('aria-pressed', String(i + 1 === stile.nr)); });
-  if (!ging) return false;
-  const ort = new URL(location.href);
-  if (n > 1) ort.searchParams.set('stil', n); else if (ort.searchParams.has('stil')) ort.searchParams.delete('stil');
-  if (n > 1 || /[?&]stil=/.test(location.search)) history.replaceState(null, '', ort);
-  zeigeAusblicke();
-  stelleLampen();
-  wasser?.passe();
-  if (gestartet) stelleLichterEin(zustand.qualitaet);
-  schattenNeu();
-  return true;
+  dinge.zeichne(renderer, sonne, himmel, buendel);
 }
 
 // ---------- Grafikstufe ----------
 
-let simulation, bewegung, leuchten, dinge, anfassen, buendel, wasser, stile = null;
-const holeAnsicht = (id) => { const a = [...ANSICHTEN, ...SZENEN].find((x) => x.id === id); return a.geraet && geraete.has(a.geraet) ? ansichtZu(geraete.get(a.geraet), a) : a; };
+let schrank = null, simulation, blaettern, bewegung, leuchten, dinge, anfassen, buendel, wasser, stil = null;
 const STUFEN = ['niedrig', 'mittel', 'hoch'];
 let gestartet = false; // Vor dem ersten Bild keine Lampenfassungen übersetzen, das hielte den Start um Sekunden auf
+// Wird es zäh, sinkt zuerst die Auflösung. Das sieht man kaum, und es bleibt flüssig.
+let schaerfe = 1;
+const stelleSchaerfe = () => renderer.setPixelRatio(Math.min(devicePixelRatio, { hoch: 2, mittel: 1.25, niedrig: 1 }[zustand.qualitaet]) * schaerfe);
 function setzeQualitaet(q) {
   zustand.qualitaet = q;
-  $('#grafik').value = q;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, { hoch: 2, mittel: 1.25, niedrig: 1 }[q]));
+  schaerfe = 1;
+  stelleSchaerfe();
   sonne.shadow.mapSize.setScalar({ hoch: 2048, mittel: 2048, niedrig: 1024 }[q]);
   sonne.shadow.map?.dispose(); sonne.shadow.map = null;
-  stile?.stufe(q);
+  stil?.stufe(q);
   if (gestartet) stelleLichterEin(q);
   simulation.qualitaet(q);
   wasser?.qualitaet(q);
   groesse();
   schattenNeu();
 }
-$('#grafik').addEventListener('change', (e) => { zustand.qualitaetFest = true; setzeQualitaet(e.target.value); });
-// Ruckelt es dauerhaft, geht die Grafik eine Stufe zurück.
-let langsam = 0;
+// Ruckelt es dauerhaft, sinkt erst die Auflösung in zwei Schritten, dann die Grafik um eine Stufe.
+let zaeh = 0, langsam = 0;
 function messe(dt) {
   if (zustand.qualitaetFest || document.hidden || !document.hasFocus()) return;
+  if (dt >= 0.25) return; // die Seite lag im Hintergrund
+  zaeh = dt > 0.036 ? zaeh + 1 : Math.max(0, zaeh - 1);
   langsam = dt > 0.034 ? langsam + 1 : Math.max(0, langsam - 1);
+  if (zaeh >= 45 && schaerfe > 0.72 && renderer.getPixelRatio() > 0.9) { zaeh = langsam = 0; schaerfe *= 0.84; blende(300); stelleSchaerfe(); groesse(); return; }
   if (langsam < 90) return;
   langsam = 0;
   const i = STUFEN.indexOf(zustand.qualitaet);
@@ -1198,58 +1285,85 @@ baueAuf(await ladeModell());
 bewegung = neueBewegung(szene);
 leuchten = neueLeuchten({ szene, kamera, bewegung, welt, raumVon: (x, y) => raumBei(x, y, daten), raeume: { ...daten.raeume, Balkon: daten.balkon } });
 dinge = neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon: (x, y) => raumBei(x, y, daten) });
-// Die fünf Stile. Fehlt das Modul oder eins seiner Bilder, bleibt die Wohnung im ersten Stil ohne Nachbearbeitung.
-const raummitte = Object.fromEntries(Object.entries(daten.raeume).map(([r, [x0, y0, x1, y1]]) => [r, welt((x0 + x1) / 2, (y0 + y1) / 2, 1.5)]));
+// Der Bildstil. Fehlt das Modul, bleibt die Wohnung ohne Nachbearbeitung.
 try {
-  stile = await neueStile({
-    renderer, szene, kamera, sonne, fuell: himmel, ausblicke, handy: amHandy.matches, raeume: Object.values(raummitte), grundlicht,
-    umgefaerbt() { szene.updateMatrixWorld(); buendel?.baue(); }, gezeichnet: gezeichnetes, neuZeichnen: zeichne,
-  });
-} catch (fehler) { console.warn('Die Stile lassen sich nicht laden.', fehler); $('#stil').hidden = true; }
-buendel = neueBuendel({ szene, netze, eigene: new Set([...(stile?.ferne ?? []), ...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
+  stil = await neuerStil({ renderer, szene, kamera, fuell: himmel, ausblicke, handy: amHandy.matches, grundlicht, gezeichnet: gezeichnetes, neuZeichnen: zeichne });
+} catch (fehler) { console.warn('Der Bildstil lässt sich nicht laden.', fehler); }
+buendel = neueBuendel({ szene, netze, eigene: new Set([...(stil?.ferne ?? []), ...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
 buendel.baue();
 szene.traverse((o) => { const z = /Kochfeld_Sensortasten_(Zone_\d)$/.exec(o.name)?.[1]; if (z) platten.push([z, new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())]); });
 const wassermelder = geraete.get('GERAET_12_Wasser_Bad')?.mitte;
-wasser = neuesWasser({ szene, kamera, renderer, bewegung, melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null, zielbild: () => stile?.effekte?.ziel ?? null });
-anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser });
+wasser = neuesWasser({ szene, kamera, renderer, bewegung, melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null, zielbild: () => stil?.effekte?.ziel ?? null });
+anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser, imBild });
 bewegung.melde.gehalten = (o) => !!dinge.inHand && inZweig(dinge.inHand.o, o);
 bewegung.melde.zu = (t) => { if (t.dauer > 0.5) klang.spiele(t.tuer ? 'tuer' : 'schrank'); };
-document.querySelectorAll('[data-ton]').forEach((b) => b.addEventListener('click', () => {
-  klang.stumm = b.dataset.ton === 'aus';
-  document.querySelectorAll('[data-ton]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-}));
 szene.add(leuchten.gruppe);
 simulation = neueSimulation({
   szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, punktlichter, bewegung, wasser, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
   setzeNachtlichter(n) {
     if (Object.keys(n).every((r) => !!zustand.nachtlichter[r] === n[r])) return;
     zustand.nachtlichter = n;
-    zeigeNachtlichter(); faerbeGeraete(); stile?.lichtNeu();
+    zeigeNachtlichter(); faerbeGeraete();
   },
   leuchte(name, farbe) { if (zustand.leuchten[name] === farbe) return; zustand.leuchten[name] = farbe; faerbeGeraete(); },
-  karteNeu, menue,
-  fahreZu(id) { if (zustand.modus === 'ansicht') fahreZuAnsicht(holeAnsicht(id)); },
+  karteNeu, blende, ruhig, figur, sage, schnitt: () => jetzt.schnitt,
+  weite() { if (zustand.modus === 'ansicht') { zustand.ansicht = 'uebersicht'; fahre(lageZu('uebersicht')); } },
+  naeher(id) { if (!amHandy.matches) this.fahreZu({ id }); }, // auf dem Handy bleibt neben der Schrift kein Platz dafür
+  fahreZu(szenario) { zustand.ansicht = szenario.id; if (zustand.modus === 'ansicht') fahre(lageZu(szenario.id)); },
 });
-fuelleListe();
 simulation.frei();
 setzeLicht(!simulation.logik.hellDraussen());
 setzeInnen(false);
-new ResizeObserver(groesse).observe(buehne);
 groesse();
+blaettern = neuesBlaettern({ film: $('#film'), tafeln: [...document.querySelectorAll('.tafel')], daten, ruhig });
+new ResizeObserver(groesse).observe(buehne);
 setzeQualitaet(amHandy.matches ? 'niedrig' : 'hoch');
 pruefePunktlichter();
-const wunsch = Number(new URLSearchParams(location.search).get('stil'));
-if (!(await waehleStil(STILE[wunsch - 1] ? wunsch : 1)) && wunsch > 1) await waehleStil(1);
-fahreZuAnsicht(ANSICHTEN[0], true);
-hinweis('ansicht');
+await stil?.starte({ nacht: zustand.nacht });
+schattenNeu();
+orbit.enabled = false;
+
+// Nah vor dem Medikamentenschrank. Mit Ergebnis rückt er zur Seite.
+function schranklage(phase) {
+  const b = bild.clientWidth, h = bild.clientHeight, hoch = b / h < 0.8, offen = phase === 'offen', fov = 24, k = 2 * Math.tan((fov * grad) / 2);
+  const r = Math.max((offen ? (hoch ? 0.5 : 0.98) : hoch ? 1.5 : 1.7) / (k * (b / h)), (hoch ? 1 : 0.8) / k);
+  return { ziel: new THREE.Vector3(4.72, 1.5, offen && hoch ? -6.24 : -6.3), r, phi: (offen ? 57 : 70) * grad, theta: -90 * grad, fov, dx: offen || hoch ? 0 : -b * 0.24, dy: offen || !hoch ? 0 : -h * 0.32, schnitt: [2.7, 4.6, 5.03, 9.05, -0.05] };
+}
+schrank = neuerSchrank({
+  szene, renderer, bewegung, buendel, zeichne, geraete, ruhig, sage, simulation: () => simulation,
+  fahreHin(phase) { zustand.ansicht = 'schrank'; fahre(schranklage(phase), () => { orbit.enabled = false; }); },
+  fahreWeg() {
+    const { id } = simulation.szenario;
+    if (id === 'frei') heraus(); else { zustand.ansicht = id; fahre(lageZu(id)); if (simulation.logik.s.tabletten !== 'genommen') sageTitel(); }
+    if (location.hash === '#schrank') history.replaceState(history.state, '', '#umsehen');
+  },
+});
+
+// Adressen: #umsehen öffnet die freie Ansicht, #schrank den Medikamentenschrank, #sim-rauch startet dort ein Beispiel.
+function lies() {
+  const id = /^#sim-(\w+)$/.exec(location.hash)?.[1];
+  schrank?.verlasse(true);
+  if (id) { oeffne(); if (zustand.modus === 'laufen') { setzeModus('ansicht'); setzeInnen(false); } spiele(id); }
+  else if (location.hash === '#schrank' && schrank) { oeffne(); schrank.oeffne(); }
+  else if (location.hash === '#umsehen' || eingebettet) oeffne();
+  else if (zustand.ort === 'frei') verlasse();
+}
+addEventListener('hashchange', lies);
+if (location.hash || eingebettet) lies();
+if (zustand.ort === 'frei') { // gleich dort anfangen, ohne Fahrt
+  zustand.fahrt = null;
+  stelleLage(lageZu(zustand.ansicht));
+  orbit.enabled = !schrank?.phase;
+} else {
+  stelleLage(filmlage(-1));
+  // Beim Öffnen wachsen die Wände einmal aus dem Boden.
+  if (!ruhig.matches && !document.hidden && blaettern.u < 0.2) for (const t of teile) { t.s = 0; stelleTeil(t, 0); }
+}
 $('#laden').hidden = true;
-$('#leiste').inert = false;
+document.body.classList.add('bereit');
 renderer.setAnimationLoop(bildschritt);
 gestartet = true;
-setTimeout(() => stelleLichterEin(zustand.qualitaet), 400); // die Fassungen mit Lampen entstehen, während man sich schon umsieht
-// Direkter Einstieg in ein Beispiel: index.html#sim-rauch
-const einstieg = /^#sim-(\w+)$/.exec(location.hash)?.[1];
-if (document.querySelector(`[data-sim="${einstieg}"]`)) simulation.starte(einstieg);
+setTimeout(() => stelleLichterEin(zustand.qualitaet), 400); // die Fassungen mit Lampen entstehen, während man schon liest
 
 // Nur zum Prüfen in der Konsole.
-window.wohnung = { bewegung, wasser, stile, waehleStil, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation };
+window.wohnung = { get schrank() { return schrank; }, bewegung, wasser, stil, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation, blaettern, betritt, zurueck, spiele, auge, lage: () => jetzt };

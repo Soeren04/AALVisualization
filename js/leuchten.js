@@ -128,7 +128,7 @@ export function neueLeuchten({ szene, kamera, bewegung, welt, raumVon, raeume })
       for (const l of lampen) {
         const soll = l.an ? 1 : 0;
         if (l.glut === soll) continue;
-        l.glut = l.glut < soll ? Math.min(soll, l.glut + dt * 7) : Math.max(soll, l.glut - dt * 5);
+        l.glut = l.glut < soll ? Math.min(soll, l.glut + dt * 4) : Math.max(soll, l.glut - dt * 3);
         for (const { m, farbe, kraft } of l.stoffe) { m.emissive.copy(farbe).lerp(l.farbe, l.glut); m.emissiveIntensity = kraft + (1.5 - kraft) * l.glut; }
         neu = true;
         was = 1;
