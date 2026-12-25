@@ -2,25 +2,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=407e146e9a';
-import { GERAETE } from './geraete.js?v=407e146e9a';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=407e146e9a';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=407e146e9a';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=407e146e9a';
-import { neueFigur } from './figur.js?v=407e146e9a';
-import { FILM, WEITERE } from './sim/film.js?v=407e146e9a';
-import { standflaechen, nachWand } from './zerlegen.js?v=407e146e9a';
-import { neueBewegung } from './bewegung.js?v=407e146e9a';
-import { neueLeuchten } from './leuchten.js?v=407e146e9a';
-import { neueDinge } from './dinge.js?v=407e146e9a';
-import { klang } from './klang.js?v=407e146e9a';
-import { neuesAnfassen } from './anfassen.js?v=407e146e9a';
-import { neueBuendel } from './buendeln.js?v=407e146e9a';
-import { neuerSchrank } from './ki/schrank.js?v=407e146e9a';
-import { neueSimulation } from './sim/simulation.js?v=407e146e9a';
-import { neuesWasser } from './wasser/wasser.js?v=407e146e9a';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=407e146e9a';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=407e146e9a';
+import { platzhalter } from './platzhalter.js?v=0f9548775a';
+import { GERAETE } from './geraete.js?v=0f9548775a';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=0f9548775a';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=0f9548775a';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=0f9548775a';
+import { neueFigur } from './figur.js?v=0f9548775a';
+import { FILM, WEITERE } from './sim/film.js?v=0f9548775a';
+import { standflaechen, nachWand } from './zerlegen.js?v=0f9548775a';
+import { neueBewegung } from './bewegung.js?v=0f9548775a';
+import { neueLeuchten } from './leuchten.js?v=0f9548775a';
+import { neueDinge } from './dinge.js?v=0f9548775a';
+import { klang } from './klang.js?v=0f9548775a';
+import { neuesAnfassen } from './anfassen.js?v=0f9548775a';
+import { neueBuendel } from './buendeln.js?v=0f9548775a';
+import { neuerSchrank } from './ki/schrank.js?v=0f9548775a';
+import { neueSimulation } from './sim/simulation.js?v=0f9548775a';
+import { neuesWasser } from './wasser/wasser.js?v=0f9548775a';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=0f9548775a';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=0f9548775a';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -1337,7 +1337,7 @@ simulation = neueSimulation({
     zeigeNachtlichter(); faerbeGeraete();
   },
   leuchte(name, farbe) { if (zustand.leuchten[name] === farbe) return; zustand.leuchten[name] = farbe; faerbeGeraete(); },
-  karteNeu, blende, ruhig, figur, sage, schnitt: () => jetzt.schnitt,
+  karteNeu, blende, ruhig, figur, sage, schnitt: () => jetzt.schnitt, schnittTeil: () => !zustand.innen && jetzt.schnitt !== GANZ,
   weite() { if (zustand.modus === 'ansicht') { zustand.ansicht = 'uebersicht'; fahre(lageZu('uebersicht')); } },
   naeher(id) { if (!amHandy.matches) this.fahreZu({ id }); }, // auf dem Handy bleibt neben der Schrift kein Platz dafür
   fahreZu(szenario) { zustand.ansicht = szenario.id; if (zustand.modus === 'ansicht') fahre(lageZu(szenario.id)); },

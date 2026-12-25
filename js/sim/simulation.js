@@ -1,14 +1,14 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=407e146e9a';
-import { SPIEL } from './film.js?v=407e146e9a';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=407e146e9a';
-import { neuerLeerlauf, darfLeerlauf, GEHTEMPO } from './leerlauf.js?v=407e146e9a';
-import { neuerKnopfgang } from './knopf.js?v=407e146e9a';
-import { antworten } from './anzeige.js?v=407e146e9a';
-import { neuerRauch } from './rauch.js?v=407e146e9a';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=407e146e9a';
+import { neueLogik, STD, TAG } from './logik.js?v=0f9548775a';
+import { SPIEL } from './film.js?v=0f9548775a';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=0f9548775a';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=0f9548775a';
+import { neuerKnopfgang } from './knopf.js?v=0f9548775a';
+import { antworten } from './anzeige.js?v=0f9548775a';
+import { neuerRauch } from './rauch.js?v=0f9548775a';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=0f9548775a';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -117,7 +117,7 @@ export function neueSimulation(api) {
   const kern = new THREE.Vector3();
   let schwung = 0;
   function bewegeMarke(dt) {
-    const vonAllein = vonSelbst(), gemuetlich = vonAllein || (knopfgang.phase && imBad), p = markierung.gruppe.position;
+    const vonAllein = vonSelbst(), gemuetlich = vonAllein || pfad === zimmerweg || (knopfgang.phase && imBad), p = markierung.gruppe.position;
     if (!vonAllein) oeffneFuerMarke(p); // im Raum bleiben geschlossene Türen zu
     if (pfad.length && kern.y < 0) kern.y = 0.03; // erst aufstehen, dann gehen
     let rest = 0;
@@ -149,9 +149,11 @@ export function neueSimulation(api) {
   // ---------- Leerlauf ----------
   const teilOffen = (n) => { const t = bewegung.teile.get(n); return t ? t.soll > 0.5 : undefined; };
   let eigenerPfad = null; // so bleibt ein Weg, den ein Klick vorgibt, unberührt
+  let zimmerweg = null; // von selbst in ein anderes Zimmer: gemächlich, die Türen gehen dabei auf
   const vonSelbst = () => pfad === eigenerPfad && pfad.length > 0;
   const leerlauf = neuerLeerlauf({
     geh(punkte) { pfad = eigenerPfad = punkte.map(([x, y]) => welt(x, y, 0.03)); },
+    wechsle(ort) { l.geh(ort); nachTat(); zimmerweg = pfad; },
     da: () => !pfad.length, halt() { if (vonSelbst()) pfad = []; },
     zeige(ort) { if (GERAET[ort] && l.lebt(ort)) pulsiere(ort); }, // nur der Ring, die Logik erfährt davon nichts
     offen: teilOffen, stelle: (n, an) => bewegung.stelle(n, an ? 1 : 0),
@@ -162,7 +164,7 @@ export function neueSimulation(api) {
     leerlauf.schritt(dt, l.s.ort, darfLeerlauf(l.s, {
       pause: !laeuft || sprung !== null, gesteuert: alsMargarete(), handlung: warter.length > 0 || !!knopfgang.phase || (pfad.length > 0 && !vonSelbst()),
       brennt: simApi.brennt(), nass: simApi.nass() || !!wasser?.laeuftUeber,
-    }), l.nachts());
+    }), l.nachts(), darfWandern(l.s, { frei: szenario === FREI && !schrankInHand && !api.schnittTeil(), nachts: l.nachts(), hahnAuf: simApi.hahnAuf() }));
   }
 
   function gleicheAb() { // Aktoren in 3D nachziehen

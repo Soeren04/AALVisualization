@@ -66,6 +66,10 @@ export const TAETIGKEITEN = {
   },
 };
 export const GEHTEMPO = 0.9; // Meter je Sekunde
+// Tagsüber geht sie von selbst reihum durch alle Zimmer. Bad und Schlafzimmer gehören dazu, Balkon, Bett und Wohnungstür nicht.
+export const RUNDE = ['wohnzimmer', 'kueche', 'gaestezimmer', 'bad', 'flur', 'schlafzimmer'];
+// Darf sie das Zimmer wechseln? Läuft der Herd oder ein Wasserhahn, bleibt sie, sonst löste sie von allein einen Alarm aus.
+export const darfWandern = (s, lage = {}) => !!lage.frei && !lage.nachts && !lage.hahnAuf && !s.herdAn;
 
 // Darf sie gerade von selbst etwas tun? s: Zustand aus logik.js. lage: was nur die Ansicht weiß
 export const darfLeerlauf = (s, lage = {}) => !!TAETIGKEITEN[s.ort] && s.aktiv && !s.radarVerloren
@@ -73,10 +77,19 @@ export const darfLeerlauf = (s, lage = {}) => !!TAETIGKEITEN[s.ort] && s.aktiv &
   && !lage.pause && !lage.gesteuert && !lage.handlung && !lage.brennt && !lage.nass;
 
 // geh(punkte): schickt sie los. da(): ist sie angekommen? halt(): bleibt stehen.
+// wechsle(ort): schickt sie in ein anderes Zimmer, die Ablauflogik erfährt davon.
 // offen(name), stelle(name, an): bewegliche Teile. hahnFrei(name): zu, und das Wasser kann ablaufen. hahn(name, an)
-export function neuerLeerlauf({ geh, da, halt, zeige = () => {}, offen, stelle, hahnFrei, hahnAn, hahn, zufall = Math.random }) {
-  let phase = 'ruhe', rest = 1.5, t = 0, jetzt = null, letzte = null, ort = null, gang = true, meins = [];
+export function neuerLeerlauf({ geh, da, halt, wechsle = () => {}, zeige = () => {}, offen, stelle, hahnFrei, hahnAn, hahn, zufall = Math.random }) {
+  let phase = 'ruhe', rest = 1.5, t = 0, jetzt = null, letzte = null, ort = null, gang = true, meins = [], getan = 0, soll = 1, reihe = [];
   const pause = (nachts) => (nachts ? 8 : 4) + zufall() * 4;
+  const zimmer = (o) => (o === 'bettkante' ? 'schlafzimmer' : o);
+  // Jedes Zimmer kommt in einer Runde einmal dran, die Reihenfolge wechselt.
+  function naechstesZimmer() {
+    const hier = zimmer(ort);
+    reihe = reihe.filter((o) => o !== hier);
+    if (!reihe.length) { reihe = RUNDE.filter((o) => o !== hier); for (let i = reihe.length - 1; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [reihe[i], reihe[j]] = [reihe[j], reihe[i]]; } }
+    return reihe.shift();
+  }
   // Schließt nur, was sie selbst geöffnet hat und was noch so steht.
   function raeumeAuf() {
     for (const [art, name] of meins) {
@@ -113,16 +126,18 @@ export function neuerLeerlauf({ geh, da, halt, zeige = () => {}, offen, stelle, 
     // Ein Klick oder ein Beispiel greift ein. Aufgeräumt wird erst im nächsten Bild: Klickt jemand auf die Tür, die sie gerade geöffnet hat, geht sie einfach zu.
     stoere() { stoerung = true; },
     // Alles steht wieder am Anfang, zum Beispiel bei einem neuen Beispiel.
-    vergiss() { phase = 'ruhe'; rest = 1.5; jetzt = letzte = ort = null; meins = []; gang = true; stoerung = false; },
-    schritt(dt, neuerOrt, darf, nachts = false) {
-      if (stoerung) { stoerung = false; ende(8); }
+    vergiss() { phase = 'ruhe'; rest = 1.5; jetzt = letzte = ort = null; meins = []; gang = true; stoerung = false; getan = 0; soll = 1; reihe = []; },
+    schritt(dt, neuerOrt, darf, nachts = false, wandert = false) {
+      if (stoerung) { stoerung = false; getan = 0; ende(8); }
       if (!darf || neuerOrt !== ort) {
         if (phase !== 'ruhe' || meins.length) ende(3); else rest = Math.max(rest, 1.5);
+        if (neuerOrt !== ort) { getan = 0; soll = zufall() < 0.5 ? 1 : 2; gang = true; }
         ort = neuerOrt;
         return;
       }
       if (phase === 'ruhe') {
         if ((rest -= dt) > 0) return;
+        if (wandert && getan >= soll) { getan = 0; wechsle(naechstesZimmer()); return; }
         const w = waehle(nachts), { mitte } = TAETIGKEITEN[ort];
         jetzt = { ...w, fertig: null }; letzte = w.id === 'schritte' ? letzte : w.id;
         phase = 'gehen';
@@ -134,7 +149,7 @@ export function neuerLeerlauf({ geh, da, halt, zeige = () => {}, offen, stelle, 
         t += dt;
         for (const x of jetzt.teile ?? []) schalte('teil', x, stelle);
         if (jetzt.hahn) schalte('hahn', jetzt.hahn, hahn);
-        if (t >= jetzt.dauer) ende(pause(nachts));
+        if (t >= jetzt.dauer) { if (jetzt.id !== 'schritte') getan++; ende(pause(nachts)); }
       }
     },
   };
