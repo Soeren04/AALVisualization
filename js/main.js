@@ -2,25 +2,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=638ccbace4';
-import { GERAETE } from './geraete.js?v=638ccbace4';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=638ccbace4';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=638ccbace4';
-import { neuesBlaettern } from './blaettern.js?v=638ccbace4';
-import { neueFigur } from './figur.js?v=638ccbace4';
-import { FILM, WEITERE } from './sim/film.js?v=638ccbace4';
-import { standflaechen, nachWand } from './zerlegen.js?v=638ccbace4';
-import { neueBewegung } from './bewegung.js?v=638ccbace4';
-import { neueLeuchten } from './leuchten.js?v=638ccbace4';
-import { neueDinge } from './dinge.js?v=638ccbace4';
-import { klang } from './klang.js?v=638ccbace4';
-import { neuesAnfassen } from './anfassen.js?v=638ccbace4';
-import { neueBuendel } from './buendeln.js?v=638ccbace4';
-import { neuerSchrank } from './ki/schrank.js?v=638ccbace4';
-import { neueSimulation } from './sim/simulation.js?v=638ccbace4';
-import { neuesWasser } from './wasser/wasser.js?v=638ccbace4';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=638ccbace4';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=638ccbace4';
+import { platzhalter } from './platzhalter.js?v=fdf1cc94a7';
+import { GERAETE } from './geraete.js?v=fdf1cc94a7';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=fdf1cc94a7';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=fdf1cc94a7';
+import { neuesBlaettern } from './blaettern.js?v=fdf1cc94a7';
+import { neueFigur } from './figur.js?v=fdf1cc94a7';
+import { FILM, WEITERE } from './sim/film.js?v=fdf1cc94a7';
+import { standflaechen, nachWand } from './zerlegen.js?v=fdf1cc94a7';
+import { neueBewegung } from './bewegung.js?v=fdf1cc94a7';
+import { neueLeuchten } from './leuchten.js?v=fdf1cc94a7';
+import { neueDinge } from './dinge.js?v=fdf1cc94a7';
+import { klang } from './klang.js?v=fdf1cc94a7';
+import { neuesAnfassen } from './anfassen.js?v=fdf1cc94a7';
+import { neueBuendel } from './buendeln.js?v=fdf1cc94a7';
+import { neuerSchrank } from './ki/schrank.js?v=fdf1cc94a7';
+import { neueSimulation } from './sim/simulation.js?v=fdf1cc94a7';
+import { neuesWasser } from './wasser/wasser.js?v=fdf1cc94a7';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=fdf1cc94a7';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=fdf1cc94a7';
 
 const $ = (s) => document.querySelector(s);
 // index.html?einbetten zeigt nur das Bild, ohne Text und Knöpfe, zum Beispiel in einem Rahmen auf einer anderen Seite.
@@ -605,7 +605,7 @@ const gerahmt = (schluessel, was, wo) => (rahmenSpeicher[schluessel] ??= rahme(w
 const filmlage = (nr) => gerahmt(`film${FILM[nr] ? nr : 'ganz'}`, FILM[nr] ?? UEBERSICHT, FILM[nr] ? 'film' : 'ganz');
 // id: 'uebersicht' oder ein Beispiel
 function lageZu(id) {
-  if (id === 'schrank') return schranklage(schrank.phase);
+  if (id === 'schrank') return schranklage();
   const bild = [...FILM, ...WEITERE].find((x) => x.id === id);
   return bild ? gerahmt(`frei-${id}`, bild, 'szene') : gerahmt('frei', UEBERSICHT, 'frei');
 }
@@ -796,7 +796,7 @@ function sage(text, bleibt = false) {
 const tippstellen = TIPPSTELLEN.map(([id, x, y, z, name]) => {
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'stelle' });
   b.append(Object.assign(document.createElement('span'), { textContent: name }));
-  b.addEventListener('click', () => { b.blur(); spiele(id); });
+  b.addEventListener('click', () => { b.blur(); spiele(id); if (id === 'medikamente') schrank?.oeffne(); });
   $('#stellen').append(b);
   return { id, name, b, p: welt(x, y, z) };
 });
@@ -1323,15 +1323,15 @@ await stil?.starte({ nacht: zustand.nacht });
 schattenNeu();
 orbit.enabled = false;
 
-// Nah vor dem Medikamentenschrank. Mit Ergebnis rückt er zur Seite.
-function schranklage(phase) {
-  const b = bild.clientWidth, h = bild.clientHeight, hoch = b / h < 0.8, offen = phase === 'offen', fov = 24, k = 2 * Math.tan((fov * grad) / 2);
-  const r = Math.max((offen ? (hoch ? 0.5 : 0.98) : hoch ? 1.5 : 1.7) / (k * (b / h)), (hoch ? 1 : 0.8) / k);
-  return { ziel: new THREE.Vector3(4.72, 1.5, offen && hoch ? -6.24 : -6.3), r, phi: (offen ? 57 : 70) * grad, theta: -90 * grad, fov, dx: offen || hoch ? 0 : -b * 0.24, dy: offen || !hoch ? 0 : -h * 0.32, schnitt: [2.7, 4.6, 5.03, 9.05, -0.05] };
+// Nah vor dem Medikamentenschrank, er steht neben dem Netz, im Hochformat darüber.
+function schranklage() {
+  const b = bild.clientWidth, h = bild.clientHeight, hoch = b / h < 0.8, fov = 24, k = 2 * Math.tan((fov * grad) / 2);
+  const r = Math.max((hoch ? 0.56 : 1.5) / (k * (b / h)), (hoch ? 1.1 : 0.95) / k);
+  return { ziel: new THREE.Vector3(4.72, 1.5, hoch ? -6.24 : -6.3), r, phi: 57 * grad, theta: -90 * grad, fov, dx: hoch ? 0 : -b * 0.25, dy: hoch ? -h * 0.24 : 0, schnitt: [2.7, 4.6, 5.03, 9.05, -0.05] };
 }
 schrank = neuerSchrank({
-  szene, renderer, bewegung, buendel, zeichne, geraete, ruhig, sage, simulation: () => simulation,
-  fahreHin(phase) { zustand.ansicht = 'schrank'; fahre(schranklage(phase), () => { orbit.enabled = false; }); },
+  szene, renderer, bewegung, buendel, zeichne, geraete, ruhig, simulation: () => simulation,
+  fahreHin() { zustand.ansicht = 'schrank'; fahre(schranklage(), () => { orbit.enabled = false; }); },
   fahreWeg() {
     const { id } = simulation.szenario;
     if (id === 'frei') heraus(); else { zustand.ansicht = id; fahre(lageZu(id)); if (simulation.logik.s.tabletten !== 'genommen') sageTitel(); }

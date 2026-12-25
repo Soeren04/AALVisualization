@@ -1,16 +1,16 @@
 // Der Medikamentenschrank zum Anfassen: Tabletten und Dosen herausnehmen, Tür zu, und das Netz sagt, was es auf dem Kamerabild erkennt.
 import * as THREE from 'three';
-import { bildwert, DOSEN, FAECHER, ladeNetz, PLAETZE } from './netz.js?v=638ccbace4';
-import { BREITE, HOEHE, neueSchrankkamera } from './kamera.js?v=638ccbace4';
+import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=fdf1cc94a7';
+import { neueSchrankkamera } from './kamera.js?v=fdf1cc94a7';
+import { neuesNetzbild } from './netzbild.js?v=fdf1cc94a7';
 
-const S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
+const DOSENX = [0.08, -0.062, -0.195], S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
 const KLASSE = { platz_leer: 'Platz leer', fach_voll: 'Fach voll', fach_leer: 'Fach leer', unbrauchbar: 'unbrauchbar' };
-const prozent = (x) => `${x > 0.99 && x < 1 ? 99 : Math.round(x * 100)} %`;
-const neu = (art, was = {}, ...kinder) => { const e = Object.assign(document.createElement(art), was); e.append(...kinder); return e; };
 
-// api: szene, renderer, bewegung, buendel, zeichne, geraete, simulation(), ruhig, fahreHin(phase), fahreWeg(), sage
+// api: szene, renderer, bewegung, buendel, zeichne, geraete, simulation(), ruhig, fahreHin(), fahreWeg()
 export function neuerSchrank(api) {
-  const { szene, bewegung } = api, da = (n) => szene.getObjectByName(n), schrank = da(S), kasten = da(`${S}_Dosierer`), feld = document.querySelector('#ki'), knopf = document.querySelector('#ki-zu');
+  const { szene, bewegung } = api, da = (n) => szene.getObjectByName(n), schrank = da(S), kasten = da(`${S}_Dosierer`), feld = document.querySelector('#ki'), knopf = feld.querySelector('button'), titel = feld.querySelector('h3'), folge = feld.querySelector('.folge');
+  const netzbild = neuesNetzbild(feld.querySelector('canvas'), api.ruhig);
   const dosen = ['Antidementivum', 'Blutdrucksenker', 'Vitamin_D'].map((n) => da(`DETAIL_Medikamentenschrank_Dose_${n}`));
   const tabletten = Array.from({ length: 7 }, (_, i) => da(`${S}_Dosierer_Tabletten_${i + 1}`));
   // Anderes Modell ohne diese Teile: Der Schrank bleibt, wie er war.
@@ -23,9 +23,19 @@ export function neuerSchrank(api) {
     k.visible = false;
     kasten.add(k);
   }
-  const kamera = neueSchrankkamera({ szene, renderer: api.renderer, schrank, ohne: () => [da('GERAET_13_Kamera_Medikamente'), api.simulation().figur.gruppe, ...[...api.geraete.values()].map((g) => g.marke)] });
+  const kamera = neueSchrankkamera({ szene, renderer: api.renderer, schrank, ohne: () => [rahmen, da('GERAET_13_Kamera_Medikamente'), api.simulation().figur.gruppe, ...[...api.geraete.values()].map((g) => g.marke)] });
   const dinge = [...dosen, ...tabletten].map((o, i) => ({ o, i, tag: i - 3, dose: i < 3, da: true, t: 1, p: o.position.clone(), s: o.scale.clone() }));
-  let phase = null, heute = 0, ergebnis = null, lauf = 0;
+  let phase = null, heute = 0, ergebnis = null, lauf = 0, wahl = null, veraltet = false, rechnet = 0;
+
+  // Rahmen um das Fach oder die Dose, die das Netz gerade zeigt
+  const rahmen = new THREE.Group(), stoff = new THREE.MeshBasicMaterial({ color: 0x1fb5a8, toneMapped: false, depthTest: false, transparent: true });
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), stoff); m.renderOrder = 20; m.raycast = () => {}; rahmen.add(m); }
+  rahmen.visible = false;
+  schrank.add(rahmen);
+  function setzeRahmen(d) {
+    const [x, y, a, b, z] = d.dose ? [DOSENX[d.i], 0.044, 0.05, 0.04, 0.176] : [0.0695 - d.tag * 0.0465, 0.136, 0.0232, 0.047, 0.05], s = 0.0065;
+    rahmen.children.forEach((m, i) => { const quer = i < 2, v = i % 2 ? 1 : -1; m.position.set(0.175 - y - (quer ? v * b : 0), z, -x - (quer ? 0 : v * a)); m.scale.set(quer ? s : 2 * b + s, 0.001, quer ? 2 * a + s : s); });
+  }
 
   // ---------- Herausnehmen und zurücklegen ----------
   function stelle(d) {
@@ -39,7 +49,7 @@ export function neuerSchrank(api) {
   function trifft(strahl) {
     let nah = null, weit = Infinity;
     for (const d of dinge) {
-      const [x, y, a, b, unten, oben] = d.dose ? [[0.08, -0.062, -0.195][d.i], 0.044, 0.055, 0.045, 0.17, 0.275] : [0.0695 - d.tag * 0.0465, 0.136, 0.0232, 0.05, 0.015, 0.055];
+      const [x, y, a, b, unten, oben] = d.dose ? [DOSENX[d.i], 0.044, 0.055, 0.045, 0.17, 0.275] : [0.0695 - d.tag * 0.0465, 0.136, 0.0232, 0.05, 0.015, 0.055];
       _k.makeEmpty().expandByPoint(kamera.inWelt(x - a, y - b, unten)).expandByPoint(kamera.inWelt(x + a, y + b, oben));
       if (!strahl.intersectBox(_k, _p)) continue;
       const s = _p.distanceTo(strahl.origin);
@@ -47,9 +57,13 @@ export function neuerSchrank(api) {
     }
     return nah;
   }
-  const text = (d) => (d.dose ? `Dose ${DOSE[d.i]} ${d.da ? 'herausnehmen' : 'zurückstellen'}` : `${TAGE[d.tag]} ${d.da ? 'herausnehmen' : 'zurücklegen'}`);
+  const text = (d) => (d !== wahl ? `${name(d)} zeigen` : d.dose ? `Dose ${DOSE[d.i]} ${d.da ? 'herausnehmen' : 'zurückstellen'}` : `${TAGE[d.tag]} ${d.da ? 'herausnehmen' : 'zurücklegen'}`);
+  const name = (d) => (d.dose ? `Dose ${DOSE[d.i]}` : TAGE[d.tag]);
+  // Der erste Klick wählt, was das Netz zeigt. Erst der zweite nimmt heraus oder legt zurück.
   function tippe(d) {
     if (phase !== 'offen' || !d) return;
+    if (d !== wahl) { waehle(d); return; }
+    veraltet = true;
     d.da = !d.da;
     if (!d.dose) klappe(d, !d.da);
     d.warte = d.dose || d.da ? 0 : 0.35; // erst geht die Klappe auf
@@ -63,59 +77,68 @@ export function neuerSchrank(api) {
     if (!phase) {
       heute = (l.s.wochentag + Math.floor(l.s.zeit / 86400)) % 7;
       for (const d of dinge) { d.da = d.dose || d.tag > heute || (d.tag === heute && l.s.fach === 'voll'); d.t = d.da ? 1 : 0; d.warte = 0; stelle(d); }
+      netzbild.leere(); ergebnis = null;
+      titel.textContent = 'Das Netz lädt.'; wahl = null;
     }
-    phase = 'offen'; lauf++; ergebnis = null;
+    phase = 'offen'; lauf++; veraltet = true;
     sim.halteSchrank(true);
     l.schrankAuf();
     bewegung.stelle(`${S}_Tuer`, 1);
-    feld.hidden = true; knopf.hidden = false;
+    feld.hidden = false; knopf.textContent = 'Schrank schließen';
+    folge.textContent = 'Antippen wählt aus. Noch mal antippen nimmt heraus.';
     document.body.classList.add('schrank');
-    api.fahreHin('offen');
-    api.sage(['Klick auf Tabletten oder Dosen, um sie herauszunehmen.', 'Tipp auf Tabletten oder Dosen, um sie herauszunehmen.'], true);
-    ladeNetz().catch(() => {}); // Den Fehler zeigt das Schließen.
+    waehle(wahl ?? dinge[3 + heute]);
+    api.fahreHin();
+    ladeNetz().catch(() => {}); // Den Fehler zeigt das Auswerten.
+  }
+  // Ein Bild der Schrankkamera geht durchs Netz. Ergebnis: false, wenn es nicht lädt oder schon überholt ist
+  async function werteAus() {
+    const nr = ++lauf;
+    veraltet = false; rechnet++;
+    kamera.richte();
+    const ecken = kamera.ecken();
+    api.buendel.gleicheAb();
+    const px = kamera.nimmAuf();
+    api.zeichne();
+    try {
+      const netz = await ladeNetz(), r = await netz.frage(px, ecken);
+      if (nr !== lauf) return false;
+      ergebnis = { r, netz, wert: bildwert(r.faecher, heute + 1) };
+      await zeige();
+      return nr === lauf;
+    } catch (e) {
+      console.error(e);
+      if (nr === lauf) { titel.textContent = 'Das Netz lädt nicht.'; ergebnis = null; }
+      return false;
+    } finally { rechnet--; }
   }
   async function schliesse() {
     if (phase !== 'offen') return;
-    phase = 'bild';
-    const nr = ++lauf, l = api.simulation().logik;
+    phase = 'zu'; knopf.disabled = true;
+    const l = api.simulation().logik;
     for (const d of dinge) { d.t = d.da ? 1 : 0; d.warte = 0; stelle(d); if (!d.dose) klappe(d, !d.da, true); }
     // Das letzte Bild, bevor die Tür zugeht
-    kamera.richte();
-    const ecken = kamera.ecken();
     bewegung.stelle(`${S}_Tuer`, 1, true);
-    api.buendel.gleicheAb();
-    const px = kamera.nimmAuf();
+    const fertig = werteAus();
     bewegung.stelle(`${S}_Tuer`, 0);
-    knopf.hidden = true; document.querySelector('#hinweis').hidden = true;
-    api.fahreHin('ergebnis');
-    feld.hidden = false; feld.scrollTop = 0;
-    baueFeld();
-    zeigeBild(px, ecken);
-    ueberschrift('Das Netz schaut sich das Bild an.', '');
-    let netz, r;
-    try { netz = await ladeNetz(); r = await netz.frage(px, ecken); } catch (e) {
-      console.error(e);
-      if (nr === lauf) { phase = 'ergebnis'; l.schrankZu('unklar'); ueberschrift('Das Netz lädt nicht.', 'Prüf die Verbindung und versuch es noch mal.'); }
-      return;
-    }
-    if (nr !== lauf) return;
+    rahmen.visible = false;
+    const gut = await fertig;
+    knopf.disabled = false;
+    if (phase !== 'zu') return;
     phase = 'ergebnis';
-    ergebnis = { px, ecken, r, netz, wert: bildwert(r.faecher, heute + 1) };
     if (!dinge[3 + heute].da) l.nimmTabletten();
-    l.schrankZu(ergebnis.wert);
-    ueberschrift(...urteil(l));
-    zeigeStellen();
-    const falsch = FAECHER.findIndex((f, i) => i > heute && r.faecher[f] === 'leer'), dose = DOSEN.findIndex((p, i) => r.plaetze[p].was !== DOSE[i]);
-    await waehle(falsch >= 0 ? FAECHER[falsch] : ergebnis.wert === 'voll' && dose >= 0 ? DOSEN[dose] : FAECHER[heute]);
+    l.schrankZu(gut ? ergebnis.wert : 'unklar');
+    if (gut) [titel.textContent, folge.textContent] = urteil(l);
+    knopf.textContent = 'Schrank wieder öffnen';
   }
   function verlasse(ohneFahrt = false) {
     if (!phase) return;
     const l = api.simulation().logik;
     lauf++;
     if (l.s.schrankOffen) { if (!dinge[3 + heute].da) l.nimmTabletten(); l.schrankZu('unklar'); }
-    phase = null; ergebnis = null;
+    phase = null; ergebnis = null; wahl = null; knopf.disabled = false;
     for (const d of dinge) { d.t = 1; d.da = true; stelle(d); }
-    feld.hidden = true; knopf.hidden = true; document.querySelector('#hinweis').hidden = true;
+    feld.hidden = true; rahmen.visible = false;
     document.body.classList.remove('schrank');
     api.simulation().halteSchrank(false);
     if (!ohneFahrt) api.fahreWeg();
@@ -133,98 +156,25 @@ export function neuerSchrank(api) {
   }
 
   // ---------- Was das Netz sieht ----------
-  let titel, folge, bild, stellen, genau, wahl = null;
-  function ueberschrift(a, b) { titel.textContent = a; folge.textContent = b; }
-  function baueFeld() {
-    wahl = null;
-    bild = neu('canvas', { width: BREITE, height: HOEHE });
-    bild.addEventListener('click', (e) => {
-      if (!ergebnis) return;
-      const k = bild.getBoundingClientRect(), x = (e.clientX - k.left) / k.width, y = (e.clientY - k.top) / k.height;
-      const mitte = (p) => ergebnis.ecken[p].reduce((m, q) => [m[0] + q[0] / 4, m[1] + q[1] / 4], [0, 0]);
-      const abstand = (p) => { const [a, b] = mitte(p); return Math.hypot(a - x, ((b - y) * HOEHE) / BREITE); };
-      waehle([...PLAETZE].sort((a, b) => abstand(a) - abstand(b))[0]);
-    });
-    bild.setAttribute('role', 'img'); bild.setAttribute('aria-label', 'Bild der Kamera im Medikamentenschrank');
-    const nochmal = neu('button', { type: 'button', textContent: 'Schrank wieder öffnen' });
-    nochmal.addEventListener('click', oeffne);
-    titel = neu('h3'); titel.setAttribute('role', 'status');
-    folge = neu('p', { className: 'folge' });
-    stellen = neu('div', { className: 'stellen' }); genau = neu('div', { className: 'genau' });
-    feld.replaceChildren(titel, folge, bild, stellen, genau, neu('div', { className: 'antworten' }, nochmal));
+  const platz = (d) => (d.dose ? DOSEN[d.i] : FAECHER[d.tag]);
+  function waehle(d) {
+    wahl = d;
+    setzeRahmen(d); rahmen.visible = true;
+    api.zeichne();
+    if (ergebnis) zeige();
   }
-  function zeigeBild(px, ecken) {
-    const g = bild.getContext('2d');
-    g.putImageData(px, 0, 0);
-    for (const p of PLAETZE) {
-      const s = ergebnis?.r.plaetze[p];
-      g.beginPath();
-      ecken[p].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * BREITE, y * HOEHE));
-      g.closePath();
-      g.lineWidth = p === wahl ? 5 : 2; g.strokeStyle = s && s.was === null ? '#e8743b' : p === wahl ? '#0e2a30' : '#1fb5a8';
-      g.stroke();
-    }
+  async function zeige() {
+    const { r, netz } = ergebnis, d = wahl, p = platz(d), s = r.plaetze[p], n = await netz.neuronen(s.eingang);
+    if (!ergebnis || ergebnis.r !== r || d !== wahl) return;
+    const was = s.was === null ? 'ist unklar' : { fach_voll: 'ist voll', fach_leer: 'ist leer', platz_leer: 'fehlt' }[s.was] ?? (s.was === DOSE[d.i] ? 'ist da' : `steht falsch, hier ist Dose ${s.was}`);
+    if (phase === 'offen') titel.textContent = `${name(d)} ${was}.`;
+    netzbild.zeige({ ...n, eingabe: name(d), ausgaben: netz.klassenVon(p).map((k) => ({ name: KLASSE[netz.info.klassen[k]] ?? `Dose ${netz.info.klassen[k]}`, wert: s.alle[k], beitrag: n.beitrag[k], vorn: k === s.klasse })) });
   }
-  const zustand = (p) => {
-    const { was } = ergebnis.r.plaetze[p];
-    return was === null ? 'unklar' : { fach_voll: 'voll', fach_leer: 'leer', platz_leer: 'weg' }[was] ?? (was === DOSE[DOSEN.indexOf(p)] ? 'da' : `Dose ${was}`);
-  };
-  function zeigeStellen() {
-    stellen.replaceChildren(...[...FAECHER, ...DOSEN].map((p, i) => {
-      const b = neu('button', { type: 'button' }, neu('b', { textContent: i < 7 ? TAGE[i].slice(0, 2) : `Dose ${DOSE[i - 7]}` }), neu('span', { textContent: zustand(p) }), neu('small', { textContent: prozent(ergebnis.r.plaetze[p].sicher) }));
-      b.dataset.platz = p; b.dataset.ist = zustand(p);
-      b.addEventListener('click', () => waehle(p));
-      return b;
-    }));
-  }
-  // Farbe von dunkel über Türkis nach hell
-  const farbe = (t) => (t < 0.5 ? [14 + 34 * t, 42 + 278 * t, 48 + 240 * t] : [31 + (t - 0.5) * 448, 181 + (t - 0.5) * 148, 168 + (t - 0.5) * 174]);
-  function karte({ hoch, werte }, b, h) {
-    const c = neu('canvas', { width: b, height: h }), g = c.getContext('2d'), px = g.createImageData(b, h);
-    for (let i = 0; i < b * h; i++) px.data.set([...farbe(hoch > 0 ? Math.max(0, werte[i]) / hoch : 0), 255], i * 4);
-    g.putImageData(px, 0, 0);
-    return c;
-  }
-  function ausschnitt(eingang, waerme) {
-    const n = 64, c = neu('canvas', { width: n, height: n }), g = c.getContext('2d'), px = g.createImageData(n, n);
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const i = y * n + x;
-      let a = 0;
-      if (waerme) {
-        const f = waerme.felder, grenze = (v) => Math.min(f - 1, Math.max(0, v)), u = grenze(((x + 0.5) / n) * f - 0.5), v = grenze(((y + 0.5) / n) * f - 0.5), u0 = Math.floor(u), v0 = Math.floor(v), du = u - u0, dv = v - v0;
-        const w = (p, q) => waerme.werte[grenze(q) * f + grenze(p)];
-        a = ((w(u0, v0) * (1 - du) + w(u0 + 1, v0) * du) * (1 - dv) + (w(u0, v0 + 1) * (1 - du) + w(u0 + 1, v0 + 1) * du) * dv) / Math.max(0.05, waerme.hoch);
-      }
-      const heiss = [255, 90 + 240 * Math.max(0, a - 0.5), 30];
-      for (let k = 0; k < 3; k++) { const grund = waerme ? eingang[i * 3 + k] * 0.45 + eingang[i * 3 + 1] * 0.25 : eingang[i * 3 + k]; px.data[i * 4 + k] = grund * (1 - 0.85 * a) + heiss[k] * 0.85 * a; }
-      px.data[i * 4 + 3] = 255;
-    }
-    g.putImageData(px, 0, 0);
-    return c;
-  }
-  const abbildung = (c, unter) => neu('figure', {}, c, neu('figcaption', { textContent: unter }));
-  async function waehle(p) {
-    if (!ergebnis) return;
-    wahl = p;
-    const { px, ecken, r, netz } = ergebnis, s = r.plaetze[p], nr = lauf;
-    zeigeBild(px, ecken);
-    for (const b of stellen.children) b.setAttribute('aria-pressed', b.dataset.platz === p);
-    const waerme = await netz.waerme(s.eingang, s.klasse), schichten = await netz.schichten(s.eingang, 2);
-    if (nr !== lauf || wahl !== p) return;
-    const balken = s.alle.map((x, i) => [netz.info.klassen[i], x]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, x]) => {
-      const strich = neu('i'); strich.style.width = `${x * 100}%`;
-      return neu('li', {}, neu('span', { textContent: KLASSE[k] ?? `Dose ${k}` }), neu('small', { textContent: prozent(x) }), strich);
-    });
-    genau.replaceChildren(
-      neu('div', { className: 'blick' }, abbildung(ausschnitt(s.eingang), 'Ausschnitt'), abbildung(ausschnitt(s.eingang, waerme), waerme.hoch < 0.05 ? 'Kein Fleck entscheidet allein' : 'Darauf kommt es an'), neu('ul', {}, ...balken)),
-      neu('div', { className: 'schichten' }, ...schichten.map((x, i) => neu('figure', {}, ...x.karten.map((k) => karte(k, x.breite, x.hoehe)), neu('figcaption', { textContent: `Schicht ${i + 1}` })))),
-    );
-  }
-  knopf.addEventListener('click', schliesse);
+  knopf.addEventListener('click', () => (phase === 'offen' ? schliesse() : oeffne()));
 
   return {
     oeffne, schliesse, verlasse, trifft, tippe, text, dinge,
-    get phase() { return phase; }, get ergebnis() { return ergebnis; }, get wahl() { return wahl; },
+    get phase() { return phase; }, get ergebnis() { return ergebnis; }, get wahl() { return wahl; }, get frisch() { return !veraltet && !rechnet; }, netzbild,
     // Gehört dieses Teil zum Schrank?
     gehoert: (o) => { for (; o; o = o.parent) if (o === schrank) return true; return false; },
     schritt(dt) {
@@ -239,6 +189,8 @@ export function neuerSchrank(api) {
         d.t = d.t < soll ? Math.min(1, d.t + weg) : Math.max(0, d.t - weg);
         stelle(d);
       }
+      // Erst wenn alles ruhig liegt, gibt es ein neues Bild.
+      if (phase === 'offen' && veraltet && !was && [...bewegung.teile.values()].every((t) => t.ist === t.soll || !t.name.startsWith(S))) werteAus();
       return was;
     },
   };

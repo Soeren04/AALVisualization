@@ -45,7 +45,7 @@ let laden = null;
 export const ladeNetz = () => (laden ??= baue().catch((e) => { laden = null; throw e; }));
 async function baue() {
   const [ort, wasm, info] = await Promise.all([
-    import('../../ki/rechner.mjs?v=638ccbace4'),
+    import('../../ki/rechner.mjs?v=fdf1cc94a7'),
     hole('rechner.bin').then((a) => new Response(a.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
     hole('netz.json').then((a) => a.json()),
   ]);
@@ -72,29 +72,22 @@ async function baue() {
       });
       return { plaetze, ...deute(plaetze), ms: performance.now() - t };
     },
-    // Was die Schichten bei einem Ausschnitt ausgeben: je Schicht die Karten, die am stärksten ansprechen.
-    async schichten(eingang, anzahl = 4) {
-      const aus = await rechne(eingang, info.schichten);
-      return info.schichten.map((s) => {
-        const { data, dims: [, c, h, b] } = aus[s], staerke = Array.from({ length: c }, (_, k) => { let hoch = 0, summe = 0; for (let i = k * h * b; i < (k + 1) * h * b; i++) { summe += data[i]; hoch = Math.max(hoch, data[i]); } return { k, hoch, summe }; });
-        return { anzahl: c, breite: b, hoehe: h, karten: staerke.sort((x, y) => y.summe - x.summe).slice(0, anzahl).map(({ k, hoch }) => ({ hoch, werte: data.slice(k * h * b, (k + 1) * h * b) })) };
+    // Was im Netz bei einem Ausschnitt anspringt. Je Schicht eine feste Auswahl von Kanälen, 0 bis 1 im üblichen Bereich des Kanals.
+    // beitrag: je Klasse, was die gezeigten Kanäle der letzten Schicht zur Antwort beitragen, Gewicht mal Wert, -1 bis 1.
+    async neuronen(eingang) {
+      const aus = await rechne(eingang, info.schichten), eng = (x, a, b) => Math.min(b, Math.max(a, x));
+      const roh = info.schichten.map((s, i) => {
+        const { data, dims: [, , h, b] } = aus[s];
+        return info.spalten[i].kanaele.map((k) => { let summe = 0, hoch = 0; for (let j = k * h * b; j < (k + 1) * h * b; j++) { summe += data[j]; hoch = Math.max(hoch, data[j]); } return [summe / (h * b), hoch]; });
       });
+      const { mittel, hoechst, stark } = info.letzte;
+      return {
+        spalten: roh.map((z, i) => z.map(([m], k) => { const { von, bis } = info.spalten[i]; return eng((m - von[k]) / (bis[k] - von[k] || 1), 0, 1); })),
+        beitrag: info.klassen.map((_, j) => roh.at(-1).map(([m, x], k) => eng((m * mittel[j][k] + x * hoechst[j][k]) / stark, -1, 1))),
+        // Eingabe: mittlere Farbe von acht Streifen des Ausschnitts, von oben nach unten
+        farben: Array.from({ length: 8 }, (_, s) => [0, 1, 2].map((f) => { let x = 0; const ab = (s * je) / 8; for (let i = ab + f; i < ab + je / 8; i += 3) x += eingang[i]; return Math.round((x / je) * 24); })),
+      };
     },
-    // Worauf das Netz achtet: Ein graues Feld wandert über den Ausschnitt. Wo die Sicherheit dabei sinkt, kam die Antwort her.
-    async waerme(eingang, klasse, felder = 12) {
-      const schritt = g / felder, halb = g / 8, mittel = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < je; i += 3) s += eingang[i]; return s / (g * g); });
-      const werte = new Float32Array(felder * felder), stapel = 24, voll = (await rechne(eingang, ['sicherheit'])).sicherheit.data[klasse];
-      for (let ab = 0; ab < werte.length; ab += stapel) {
-        const m = Math.min(stapel, werte.length - ab), X = new Float32Array(m * je);
-        for (let j = 0; j < m; j++) {
-          X.set(eingang, j * je);
-          const mx = (((ab + j) % felder) + 0.5) * schritt, my = (Math.floor((ab + j) / felder) + 0.5) * schritt;
-          for (let y = Math.max(0, Math.round(my - halb)); y < Math.min(g, Math.round(my + halb)); y++) for (let x = Math.max(0, Math.round(mx - halb)); x < Math.min(g, Math.round(mx + halb)); x++) for (let k = 0; k < 3; k++) X[(j * g * g + y * g + x) * 3 + k] = mittel[k];
-        }
-        const P = (await rechne(X, ['sicherheit'])).sicherheit.data;
-        for (let j = 0; j < m; j++) werte[ab + j] = Math.max(0, voll - P[j * n + klasse]);
-      }
-      return { felder, werte, voll, hoch: Math.max(...werte) };
-    },
+    klassenVon: (p) => klassen[istDose(p) ? 'dose' : 'fach'],
   };
 }

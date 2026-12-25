@@ -1,14 +1,14 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=638ccbace4';
-import { SPIEL } from './film.js?v=638ccbace4';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=638ccbace4';
-import { neuerLeerlauf, darfLeerlauf, GEHTEMPO } from './leerlauf.js?v=638ccbace4';
-import { neuerKnopfgang } from './knopf.js?v=638ccbace4';
-import { antworten } from './anzeige.js?v=638ccbace4';
-import { neuerRauch } from './rauch.js?v=638ccbace4';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=638ccbace4';
+import { neueLogik, STD, TAG } from './logik.js?v=fdf1cc94a7';
+import { SPIEL } from './film.js?v=fdf1cc94a7';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=fdf1cc94a7';
+import { neuerLeerlauf, darfLeerlauf, GEHTEMPO } from './leerlauf.js?v=fdf1cc94a7';
+import { neuerKnopfgang } from './knopf.js?v=fdf1cc94a7';
+import { antworten } from './anzeige.js?v=fdf1cc94a7';
+import { neuerRauch } from './rauch.js?v=fdf1cc94a7';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=fdf1cc94a7';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
