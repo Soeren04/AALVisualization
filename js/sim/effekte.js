@@ -452,7 +452,7 @@ export function neueMarkierung(eigene = {}) {
         if (h.da !== ziel) { h.da = sofort ? ziel : an ? Math.min(1, h.da + dt * 2.6) : Math.max(0, h.da - dt * 3.4); wechselt = true; }
         h.huelle.visible = h.da > 0;
         for (const m of h.stoffe) m.opacity = h.da;
-        h.schatten.material.opacity = 0.22 * h.da;
+        h.schatten.material.opacity = g.position.y < 0 ? 0 : 0.22 * h.da; // im Sitzen läge der Schatten unter dem Boden
       }
       if (gezeigt && haltung.da < 1) wechselt = true;
       sofort = false;
@@ -467,7 +467,7 @@ export function neueMarkierung(eigene = {}) {
       }
       const p = (zeit * 0.8) % 1;
       welle.scale.setScalar(1 + p * 1.1);
-      welle.material.opacity = aktiv && pulst && haltung === steht ? 0.6 * (1 - p) * steht.da : 0;
+      welle.material.opacity = aktiv && pulst && haltung === steht && g.position.y >= 0 ? 0.6 * (1 - p) * steht.da : 0;
       return wechselt;
     },
   };

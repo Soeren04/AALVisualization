@@ -4,8 +4,8 @@
 export const MIN = 60, STD = 3600, TAG = 86400;
 
 export const ZEITEN = {
-  bad: 10 * MIN, badLange: 30 * MIN, stufe: 5 * MIN, wasser: 2 * MIN, balkon: 45 * MIN,
-  herdAnsage: 10 * MIN, herdAus: 20 * MIN, herdSperre: 5 * STD,
+  bad: 10 * MIN, stufe: 5 * MIN, wasser: 2 * MIN, balkon: 45 * MIN,
+  herdAnsage: 20 * MIN, herdAus: 30 * MIN, herdSperre: 5 * STD,
   tablettenAnsage: 10 * STD, tablettenMeldung: 11.5 * STD,
   nachtlicht: [22 * STD, 6.5 * STD], tuer: [22 * STD, 6 * STD], tuerFrist: 3 * MIN,
   stufenDauer: 6 * STD, stufenNacht: [21 * STD, 8 * STD],
@@ -44,7 +44,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     letzte: {},                 // Sensor -> letzte Reaktion
     zuletzt: null,              // { sensor, zeit }
     ausfall: new Set(),
-    badBelegt: ort === 'bad', badSeit: start, badGemeldet: false, radarVerloren: false,
+    badBelegt: ort === 'bad', radarVerloren: false,
     balkonSeit: ort === 'balkon' ? start : null, balkonGemeldet: false, // seit wann sie draußen ist, null: Die Wache ruht
     internet: true, rauchZentrale: false,
     notfall: null,              // { stufe: 1..4, wer }
@@ -103,9 +103,8 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     if (s.balkonSeit !== null && s.ort !== 'balkon') { s.balkonSeit = null; s.balkonGemeldet = false; }
     if (sensor !== 'bad' && s.badBelegt && s.ort !== 'bad') { s.badBelegt = false; s.radarVerloren = false; if (s.notfall?.stufe === 1) beendeNotfall('Margarete ist nicht mehr im Bad.'); }
     if (sensor === 'bad') {
-      if (!s.badBelegt) { s.badSeit = s.zeit; s.badGemeldet = false; }
       s.badBelegt = true; s.radarVerloren = false;
-      if (s.notfall?.stufe === 1 && s.notfall.quelle === 'bad') beendeNotfall('Im Bad bewegt sich wieder jemand.');
+      if (s.notfall?.stufe === 1) beendeNotfall('Im Bad bewegt sich wieder jemand.');
     }
     if (sensor === 'kueche') s.herdRef = s.zeit;
     if (sensor === 'flur') morgenansage();
@@ -115,12 +114,9 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
 
   function pruefe() {
     const st = stufe(), z = s.zeit;
-    // Solange sich Margarete im Raum bewegt, zählt die Zeit nicht.
+    // Es zählt nur, wie lange sie sich nicht bewegt. Wie lange sie im Bad ist, spielt keine Rolle.
     const badRuhig = s.badBelegt && lebt('bad') && !(s.ort === 'bad' && s.aktiv && !s.radarVerloren);
-    halte('bad', badRuhig && st >= 1 && !s.notfall && !s.rauchAlarm, (s.letzte.bad ?? z) + ZEITEN.bad, () => badAnsage('bad'));
-    // Auch wenn sie sich bewegt: nach 30 Minuten im Bad einmal nachfragen. Nach dem Knopf zählt die Zeit neu.
-    halte('badLange', s.badBelegt && st >= 1 && !s.notfall && !s.rauchAlarm && !s.badGemeldet, s.badSeit + ZEITEN.badLange,
-      () => badAnsage((fristen.get('bad')?.wann ?? Infinity) <= s.zeit ? 'bad' : 'badLange'));
+    halte('bad', badRuhig && st >= 1 && !s.notfall && !s.rauchAlarm, (s.letzte.bad ?? z) + ZEITEN.bad, badAnsage);
     halte('balkon', s.balkonSeit !== null && !s.balkonGemeldet && st >= 2, (s.balkonSeit ?? 0) + ZEITEN.balkon, () => {
       s.balkonGemeldet = true;
       meldung('Claudia', 'balkon', 'Deine Mutter ist seit 45 Minuten nicht vom Balkon zurück. Ruf am besten kurz an.');
@@ -129,7 +125,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     const kuecheRuhig = lebt('kueche') && !(s.ort === 'kueche' && s.aktiv);
     const herdWache = s.herdAn && s.herdStrom && kuecheRuhig && st >= 1 && s.laengerBis === null;
     halte('herdAnsage', herdWache && z < s.herdRef + ZEITEN.herdAnsage, s.herdRef + ZEITEN.herdAnsage, () => ansage('Der Herd ist noch an. Schau bitte kurz in die Küche.', { orte: ['flur'] }));
-    halte('herdAus', herdWache, s.herdRef + ZEITEN.herdAus, () => sperreHerd('Der Herd war 20 Minuten unbeaufsichtigt an. Er ist jetzt aus.'));
+    halte('herdAus', herdWache, s.herdRef + ZEITEN.herdAus, () => sperreHerd('Der Herd war 30 Minuten unbeaufsichtigt an. Er ist jetzt aus.'));
 
     // Kamera war heute aus: Das System weiß nicht mehr, ob die Tabletten genommen wurden.
     if (!kameraStrom() && s.tabletten === 'offen' && z % TAG < 23.9 * STD) s.tabletten = 'unbekannt';
@@ -138,15 +134,14 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   }
 
   // ---------- 1 Bad und Notfallkette ----------
-  // quelle bad: Bewegung zählt als Antwort. badLange: nur der Knopf oder dass sie das Bad verlässt.
-  function badAnsage(quelle) {
-    const text = quelle === 'bad' ? 'Bad: keine Bewegung und keine Antwort auf die Ansage.' : 'Sie ist seit über 30 Minuten im Bad und antwortet nicht.';
-    s.notfall = { stufe: 1, quelle, text, wer: null };
-    protokoll(quelle === 'bad' ? 'Im Bad hat sich 10 Minuten nichts bewegt.' : 'Sie ist seit 30 Minuten im Bad.', 'warn');
+  // Als Antwort zählen der Knopf, eine Bewegung und dass sie das Bad verlässt.
+  function badAnsage() {
+    const text = 'Bad: keine Bewegung und keine Antwort auf die Ansage.';
+    s.notfall = { stufe: 1, text, wer: null };
+    protokoll('Im Bad hat sich 10 Minuten nichts bewegt.', 'warn');
     ansage('Ist alles okay? Drück bitte kurz den Knopf neben dir.');
     // Ohne Internet käme keine Nachricht an: nach der Durchsage direkt die Zentrale.
     frist('notfall', s.zeit + ZEITEN.stufe, () => {
-      s.badGemeldet = true;
       if (!s.internet) return zentrale();
       s.notfall.stufe = 2;
       meldung('Claudia', 'notfall', text, { ton: 'laut' });
@@ -391,7 +386,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     radarVerliert() { s.radarVerloren = true; s.aktiv = false; protokoll('Das Radar sieht niemanden mehr. Kein anderer Sensor hat reagiert, also ist sie wohl noch im Bad.', 'warn'); pruefe(); },
     taster() {
       melde('sensor', { sensor: 'taster' });
-      if (s.badBelegt) { s.badSeit = s.letzte.bad = s.zeit; s.badGemeldet = false; } // beide Fristen im Bad beginnen neu
+      if (s.badBelegt) s.letzte.bad = s.zeit; // die 10 Minuten beginnen neu
       if (s.notfall?.stufe === 1) beendeNotfall('Margarete hat den Knopf gedrückt.');
       else protokoll('Margarete hat den Knopf gedrückt. Es hatte aber niemand gefragt.');
       pruefe();
@@ -470,13 +465,13 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       for (const k in s.letzte) s.letzte[k] += um;
       if (s.zuletzt) s.zuletzt.zeit += um;
       if (s.tuerAlarm) s.tuerAlarm.beginn += um;
-      for (const k of ['badSeit', 'balkonSeit', 'tuerSeit', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis']) if (s[k] !== null) s[k] += um;
+      for (const k of ['balkonSeit', 'tuerSeit', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis']) if (s[k] !== null) s[k] += um;
       s.zeit = ziel;
       if (Math.floor(ziel / TAG) !== tag) neuerTag();
       for (const f of taegliche.values()) f();
       if (!imFenster(ziel, ZEITEN.nachtlicht) && wuenscht('nacht')) verzichte('nacht');
       s.ort = neuerOrt; s.aktiv = neuerOrt !== 'bett'; s.radarVerloren = false;
-      if (!s.badBelegt || neuerOrt !== 'bad') { s.badBelegt = neuerOrt === 'bad'; s.badSeit = ziel; s.badGemeldet = false; }
+      s.badBelegt = neuerOrt === 'bad';
       if (neuerOrt !== 'balkon') s.balkonSeit = null;
       if (RAUMSENSOR[neuerOrt]) { s.letzte[RAUMSENSOR[neuerOrt]] = ziel; s.zuletzt = { sensor: RAUMSENSOR[neuerOrt], zeit: ziel }; }
       pruefe();

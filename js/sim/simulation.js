@@ -1,14 +1,14 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=c331ce07a3';
-import { SPIEL } from './film.js?v=c331ce07a3';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=c331ce07a3';
-import { neuerLeerlauf, darfLeerlauf, GEHTEMPO } from './leerlauf.js?v=c331ce07a3';
-import { neuerKnopfgang } from './knopf.js?v=c331ce07a3';
-import { antworten } from './anzeige.js?v=c331ce07a3';
-import { neuerRauch } from './rauch.js?v=c331ce07a3';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=c331ce07a3';
+import { neueLogik, STD, TAG } from './logik.js?v=70e93ab69c';
+import { SPIEL } from './film.js?v=70e93ab69c';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=70e93ab69c';
+import { neuerLeerlauf, darfLeerlauf, GEHTEMPO } from './leerlauf.js?v=70e93ab69c';
+import { neuerKnopfgang } from './knopf.js?v=70e93ab69c';
+import { antworten } from './anzeige.js?v=70e93ab69c';
+import { neuerRauch } from './rauch.js?v=70e93ab69c';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=70e93ab69c';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -24,7 +24,7 @@ const PLATZ = { bett: [7.55, 7.3, 0.62], bettkante: [7.35, 6.3], schlafzimmer: [
 const LIEGT = { bett: 0, bad: 1.2 }; // wohin der Kopf zeigt, Winkel im Grundriss
 const RAUM = { bett: 'Schlafzimmer', bettkante: 'Schlafzimmer', schlafzimmer: 'Schlafzimmer', flur: 'Flur', kueche: 'Kueche', bad: 'Bad', wohnzimmer: 'Wohnzimmer', gaestezimmer: 'Gaestezimmer', balkon: 'Balkon' };
 const RAUMORT = { Schlafzimmer: 'schlafzimmer', Flur: 'flur', Kueche: 'kueche', Bad: 'bad', Wohnzimmer: 'wohnzimmer', Gaestezimmer: 'gaestezimmer', Balkon: 'balkon' };
-const EILIG = /^(bad|herdAnsage|herdAus|notfall|tuer|wasser|ausfall-.+)$/; // Fristen, auf die man beim Zusehen wartet. Bad und Balkon ohne Notfall laufen in Echtzeit
+const EILIG = /^(bad|herdAnsage|herdAus|notfall|tuer|wasser|ausfall-.+)$/; // Fristen, auf die man beim Zusehen wartet. Der Balkon läuft in Echtzeit
 const el = (tag, mehr = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), mehr); e.append(...kinder.filter((k) => k !== null && k !== undefined)); return e; };
 const knopf = (text, tun, klasse = '') => { const b = el('button', { type: 'button', textContent: text, className: klasse }); b.addEventListener('click', tun); return b; };
 
@@ -119,6 +119,7 @@ export function neueSimulation(api) {
   function bewegeMarke(dt) {
     const vonAllein = vonSelbst(), gemuetlich = vonAllein || (knopfgang.phase && imBad), p = markierung.gruppe.position;
     if (!vonAllein) oeffneFuerMarke(p); // im Raum bleiben geschlossene Türen zu
+    if (pfad.length && kern.y < 0) kern.y = 0.03; // erst aufstehen, dann gehen
     let rest = 0;
     pfad.forEach((q, i) => { rest += q.distanceTo(i ? pfad[i - 1] : kern); });
     const kraft = gemuetlich ? 1.6 : 4.5, hoechstens = gemuetlich ? GEHTEMPO : Math.min(4, Math.max(1.8, 1.4 + rest * 0.3));
@@ -225,26 +226,28 @@ export function neueSimulation(api) {
     if (mein === lauf) nachTat();
   }
   // ---------- Knopf im Bad ----------
-  let kappe = null, kappeRuhe = 0, kappeUnten = false, beruhigt = false, imBad = false; // beruhigt: Sie hat gedrückt, danach läuft die Zeit normal weiter
+  let kappe = null, kappeRuhe = 0, kappeUnten = false, imBad = false;
   geraete.get(GERAET.taster)?.objekt.traverse((o) => { if (o.isMesh && /Petrol/.test([o.material].flat()[0].name)) { kappe = o; kappeRuhe = o.position.z; } });
   const knopfgang = neuerKnopfgang({
-    geh([x, y]) { imBad = l.s.ort === 'bad'; geheZu('Bad', x, y, true); nachTat(); },
+    geh([x, y]) { imBad = l.s.ort === 'bad'; if (kern.y >= 0) geheZu('Bad', x, y, true); nachTat(); }, // im Sitzen reicht sie vom Platz aus hin,
     da: () => l.s.ort === 'bad' && !pfad.length && markierung.gruppe.position.distanceTo(kern) < 0.02,
-    pose: (name, ziel) => markierung.pose(name, ziel),
+    pose: (name, ziel) => markierung.pose(name, ziel?.hand ? { ...ziel, blick: Math.atan2(ziel.hand[0] - kern.x, ziel.hand[1] + kern.z) * 180 / Math.PI } : ziel),
     taste(an) { kappeUnten = an; api.leuchte('Taster_Abbruch', an ? 0x35e0c8 : null); if (an) pulsiere('taster', 0x1fb5a8, { groesse: 0.4 }); },
     druecke() {
       const gut = l.s.notfall?.stufe === 1;
-      tat((x) => x.taster());
+      tat((x) => { x.taster(); if (x.s.ort === 'bad') x.bewegt(true); }); // der Griff zum Knopf ist auch eine Bewegung
       if (!gut || l.s.notfall) return;
-      beruhigt = true; warteschlange = []; sprechRest = 0;
+      warteschlange = []; sprechRest = 0;
       if (szenario.id === 'badlang') api.sage('Alles gut.', true);
     },
     fertig() { if (zustand.ansicht === 'badknopf') api.fahreZu(szenario); }, // wer inzwischen selbst gedreht hat, behält seine Ansicht
   });
-  // Fragt das System nach, und sie kann antworten? Am Boden liegend kann sie es nicht.
-  const fragt = () => l.s.notfall?.stufe === 1 && l.s.ort === 'bad' && l.s.aktiv && !film;
+  // Eingenickt weckt sie erst die Durchsage. Am Boden liegend kann sie nicht antworten.
+  const wach = () => l.s.aktiv || (szenario.id === 'badlang' && l.s.ort === 'bad' && l.s.notfall?.stufe === 1);
+  // Fragt das System nach, und sie kann antworten?
+  const fragt = () => l.s.notfall?.stufe === 1 && l.s.ort === 'bad' && wach() && !film;
   function druecke() {
-    if (!l || !ortVon(GERAET.taster) || l.s.ort === 'draussen' || (!l.s.aktiv && l.s.ort !== 'bett')) return false;
+    if (!l || !ortVon(GERAET.taster) || l.s.ort === 'draussen' || (!wach() && l.s.ort !== 'bett')) return false;
     leerlauf.stoere();
     if (knopfgang.starte(alsMargarete()) && szenario.id === 'badlang') api.naeher('badknopf');
     return true;
@@ -277,7 +280,7 @@ export function neueSimulation(api) {
   }
   // Von außen gesehen geht sie dorthin, wo man etwas anfasst. Liegt sie reglos da, bleibt sie, wo sie ist.
   function geheZu(raum, x, y, genau = false) {
-    if (alsMargarete() || !RAUMORT[raum] || l.s.ort === 'draussen' || (!l.s.aktiv && l.s.ort !== 'bett')) return;
+    if (alsMargarete() || !RAUMORT[raum] || l.s.ort === 'draussen' || (!wach() && l.s.ort !== 'bett')) return;
     const da = RAUM[l.s.ort] === raum;
     if (da && l.s.ort === 'bett') return;
     markenStelle = genau ? [x, y] : api.PUNKTE[api.naechsterPunkt(x, y, raum)];
@@ -354,7 +357,7 @@ export function neueSimulation(api) {
     lauf++;
     l = neueLogik(neu);
     l.hoere(empfange);
-    knopfgang.vergiss(); beruhigt = false;
+    knopfgang.vergiss();
     leerlauf.vergiss(); ringe = []; gang = 1; nachrichten = []; protokoll = []; warteschlange = []; spricht = null; warter = []; sprung = null; bremse = 0; hier = null; film = null; eile = null; markenStelle = null; pfad = [];
     for (const w in sichtbar) delete sichtbar[w];
     sprechblase.hidden = true; signale.leere();
@@ -366,6 +369,7 @@ export function neueSimulation(api) {
   }
   function zeigeAnfang() {
     setzeMarke(l.s.ort, true, szenario.ab ?? null); markenOrt = l.s.ort;
+    if (szenario.ab?.[3] !== undefined) markierung.schaue((90 - szenario.ab[3]) * Math.PI / 180);
     gleicheAb(); zeigeStand(); zeigeHandys();
   }
   // Freier Betrieb: Uhrzeit und Wochentag stimmen beim Öffnen der Seite, im Dunkeln beginnt es am Vormittag.
@@ -421,12 +425,11 @@ export function neueSimulation(api) {
   function schnelle() {
     if (knopfgang.phase) return 0.2; // der Weg zum Knopf soll nicht an der Frist scheitern
     if (tempo !== 'auto') return tempo;
-    const lang = szenario.id === 'badlang' && !beruhigt;
-    const w = leerlauf.hahnOffen ? null : wasser?.bisVoll(), liste = l.fristen().filter((x) => EILIG.test(x.name) || (lang && x.name === 'badLange'));
+    const w = leerlauf.hahnOffen ? null : wasser?.bisVoll(), liste = l.fristen().filter((x) => EILIG.test(x.name));
     if (w) liste.push({ name: `wasser-${w.becken}`, wann: l.s.zeit + w.rest });
     const f = liste.sort((a, b) => a.wann - b.wann)[0];
     if (!f) { eile = null; return wasser?.laeuftUeber && !l.s.wasser ? 4 : wasser?.schwappt && !wasser.offen ? 8 : 1; }
-    if (eile?.name !== f.name || Math.abs(eile.wann - f.wann) > (f.name.startsWith('wasser') ? 40 : 0)) eile = { ...f, tempo: Math.min(lang ? 150 : 90, Math.max(4, (f.wann - l.s.zeit) / (lang && l.s.notfall?.stufe === 1 ? 16 : 10))) };
+    if (eile?.name !== f.name || Math.abs(eile.wann - f.wann) > (f.name.startsWith('wasser') ? 40 : 0)) eile = { ...f, tempo: Math.min(90, Math.max(4, (f.wann - l.s.zeit) / (szenario.id === 'badlang' && l.s.notfall?.stufe === 1 ? 16 : 10))) };
     return eile.tempo;
   }
   const qualmt = () => Object.values(rauch.dicke).some((d) => d > 0.001);
@@ -578,7 +581,7 @@ export function neueSimulation(api) {
     if (!l) return null;
     const licht = /Orientierungslicht_(\w+)/.exec(name)?.[1], s = l.s;
     if (licht) return { raum: licht, text: `Nachtlicht ${l.lichtAn(licht.toLowerCase()) ? 'ausmachen' : 'anmachen'}`, tun: (x) => x.lichtschalter(licht.toLowerCase()) };
-    if (name === GERAET.taster) return l.s.ort === 'bad' && !l.s.aktiv ? null : { raum: 'Bad', text: 'Knopf drücken', tun: (x) => x.taster() };
+    if (name === GERAET.taster) return l.s.ort === 'bad' && !wach() ? null : { raum: 'Bad', text: 'Knopf drücken', tun: (x) => x.taster() };
     if (name === GERAET.knopf) return { raum: 'Flur', text: 'Knopf „Ich habe Besuch“ drücken', tun: (x) => x.besuchsknopf() };
     if (!/Kochfeld|Backofen/.test(name)) return null;
     const t = /Backofen/.test(name) ? 'ofen' : teil, an = s.herdTeile.has(t);

@@ -1,5 +1,5 @@
 // Ausgangslagen der Vorführung. Was danach passiert, entscheidet allein die Ablauflogik.
-import { STD, MIN, SENSOREN } from './logik.js?v=c331ce07a3';
+import { STD, MIN, SENSOREN } from './logik.js?v=70e93ab69c';
 
 const S = (name, tun, wenn = () => true) => ({ name, tun, wenn });
 const inBett = (l) => l.s.ort === 'bett';
@@ -53,8 +53,9 @@ export const SZENARIEN = [
     ],
   },
   {
-    id: 'badlang', name: 'Länger im Bad', titel: 'Sie braucht nur länger im Bad', start: 9 * STD + 10 * MIN, ort: 'bad', ab: [7.12, 1.75], tempo: 'auto',
-    text: 'Margarete geht es gut, sie ist nur schon lange im Bad. Nach 30 Minuten fragt Claudias Stimme nach, und sie kann den Knopf drücken.',
+    id: 'badlang', name: 'Im Bad eingenickt', titel: 'Sie ist im Bad eingenickt', start: 9 * STD + 10 * MIN, ort: 'bad', ab: [8.24, 2.65, -0.41, 270], tempo: 'auto', // sitzt auf der Toilette, der Knopf ist in Reichweite
+    text: 'Margarete geht es gut, sie ist nur im Sitzen eingenickt. Nach 10 Minuten ohne Bewegung fragt Claudias Stimme nach, und sie kann den Knopf drücken.',
+    los: (l) => l.bewegt(false),
     schritte: [
       S('Drückt den Knopf im Bad', (l) => l.taster(), (l) => l.s.notfall?.stufe === 1),
       S('Verlässt das Bad', (l) => l.geh('flur'), (l) => l.s.ort === 'bad'),

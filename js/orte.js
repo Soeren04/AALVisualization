@@ -37,7 +37,7 @@ export const START = {
 // Punkte in der freien Ansicht: [Beispiel, x, y, Höhe, Text]
 export const TIPPSTELLEN = [
   ['bad', 7.55, 1.6, 0.05, 'Im Bad bewegt sich nichts mehr'],
-  ['badlang', 8.15, 3.0, 0.9, 'Sie braucht nur länger im Bad'],
+  ['badlang', 8.15, 3.0, 0.9, 'Sie ist im Bad eingenickt'],
   ['herd', 0.3, 1.5, 1.15, 'Der Herd bleibt an'],
   ['medikamente', 4.6, 6.3, 2.62, 'Die Tabletten liegen noch da'],
   ['nachtlicht', 7.6, 7.3, 0.8, 'Nachts muss sie ins Bad'],

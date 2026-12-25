@@ -25,7 +25,7 @@ export const GERAETE = {
   },
   GERAET_05_Radar_FP1E: {
     name: 'Radar im Bad',
-    aufgabe: 'Merkt, ob jemand im Bad ist, ganz ohne Kamera. Bewegt sich 10 Minuten nichts, fragt Claudias Stimme nach. Nach 30 Minuten im Bad fragt sie auf jeden Fall.',
+    aufgabe: 'Merkt, ob jemand im Bad ist, ganz ohne Kamera. Bewegt sich 10 Minuten nichts, fragt Claudias Stimme nach. Wie lange Margarete im Bad ist, spielt keine Rolle.',
     teile: [['Aqara FP400', '69,95 €', 'https://www.tink.de/p/aqara-r-umlicher-multi-sensor-fp400-pr-senzsensor-innen-bis-10-m']],
   },
   GERAET_06_Taster_Abbruch: {
@@ -35,7 +35,7 @@ export const GERAETE = {
   },
   GERAET_07_Unterverteilung_Herd: {
     name: 'Der Herd-Schalter im Sicherungskasten',
-    aufgabe: 'Ein Zähler merkt am Strom, dass der Herd läuft. Ist 20 Minuten niemand in der Küche, gehen Kochfeld und Backofen aus.',
+    aufgabe: 'Ein Zähler merkt am Strom, dass der Herd läuft. Ist 30 Minuten niemand in der Küche, gehen Kochfeld und Backofen aus.',
     teile: [
       ['Energiezähler NodOn SEM-4-3-20', '59,42 €', 'https://www.domadoo.fr/de/1046-zigbee-stromzaehler-3-phasen'],
       ['Schütz Hager, 25 A, 4 Schließer', '28,95 €', 'https://www.galaxus.de/en/s1/product/hager-contactor-25a-relays-20450903'],

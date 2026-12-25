@@ -1,5 +1,5 @@
 // Das Hinunterscrollen: Aus der Scrollposition wird eine Stelle im Film. Die Texte liegen fest im Bild und blenden ein und aus.
-import { FILM, neueVorstellung, sekunde } from './sim/film.js?v=c331ce07a3';
+import { FILM, neueVorstellung, sekunde } from './sim/film.js?v=70e93ab69c';
 
 // Alles in Bildschirmhöhen. Jede Szene: Kamerafahrt, erster Teil, zweiter Teil.
 // vor einer Szene: So lange läuft sie schon, bevor der erste Text kommt.
