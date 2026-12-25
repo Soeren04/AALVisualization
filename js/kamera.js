@@ -19,14 +19,14 @@ const _k = new THREE.PerspectiveCamera(), _v = new THREE.Vector3();
 // Ergebnis: Abstand, Winkel und Versatz in Bildpunkten.
 export function rahme(bild, frei, b, h) {
   const hoch = b / h < 0.8, fov = bild.fov ?? (hoch ? 32 : 24), [x0, y0, x1, y1] = bild.rahmen ?? bild.schnitt;
-  const ziel = new THREE.Vector3((x0 + x1) / 2, 1.0, -(y0 + y1) / 2);
+  const hoehen = bild.hoehen ?? [0, 2.5], ziel = new THREE.Vector3((x0 + x1) / 2, bild.hoehen ? (hoehen[0] + hoehen[1]) / 2 : 1.0, -(y0 + y1) / 2);
   const phi = Math.max(0.0005, (90 - bild.neigung) * grad), theta = (hoch ? bild.azimutHoch ?? bild.azimut : bild.azimut) * grad;
   const breite = frei[2] - frei[0], hoehe = frei[3] - frei[1];
   _k.fov = fov; _k.aspect = b / h; _k.near = 0.01; _k.far = 500; _k.updateProjectionMatrix();
   const rand = (r) => {
     _k.position.setFromSphericalCoords(r, phi, theta).add(ziel); _k.lookAt(ziel); _k.updateMatrixWorld();
     const m = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [0, 2.5]) {
+    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of hoehen) {
       _v.set(x, z, -y).project(_k);
       if (_v.z > 1) return null;
       const px = ((_v.x + 1) / 2) * b, py = ((1 - _v.y) / 2) * h;
@@ -37,7 +37,7 @@ export function rahme(bild, frei, b, h) {
   let nah = 1, fern = 160;
   for (let i = 0; i < 40; i++) { const r = (nah + fern) / 2, m = rand(r); if (m && m[2] - m[0] <= breite && m[3] - m[1] <= hoehe) fern = r; else nah = r; }
   const m = rand(fern);
-  return { ziel, r: fern, phi, theta, fov, dx: (frei[0] + frei[2] - m[0] - m[2]) / 2, dy: (frei[1] + frei[3] - m[1] - m[3]) / 2, schnitt: bild.schnitt ? [...bild.schnitt, -0.05] : GANZ, ohne: bild.ohne };
+  return { ziel, r: fern, phi, theta, fov, dx: (frei[0] + frei[2] - m[0] - m[2]) / 2, dy: (frei[1] + frei[3] - m[1] - m[3]) / 2, schnitt: bild.schnitt ? [...bild.schnitt, -0.05].slice(0, 5) : GANZ, ohne: bild.ohne };
 }
 
 const kurz = (d) => ((((d + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;

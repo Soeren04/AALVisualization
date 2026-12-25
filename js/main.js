@@ -2,25 +2,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=8b7c7c73ef';
-import { GERAETE } from './geraete.js?v=8b7c7c73ef';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=8b7c7c73ef';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=8b7c7c73ef';
-import { neuesBlaettern } from './blaettern.js?v=8b7c7c73ef';
-import { neueFigur } from './figur.js?v=8b7c7c73ef';
-import { FILM, WEITERE } from './sim/film.js?v=8b7c7c73ef';
-import { standflaechen, nachWand } from './zerlegen.js?v=8b7c7c73ef';
-import { neueBewegung } from './bewegung.js?v=8b7c7c73ef';
-import { neueLeuchten } from './leuchten.js?v=8b7c7c73ef';
-import { neueDinge } from './dinge.js?v=8b7c7c73ef';
-import { klang } from './klang.js?v=8b7c7c73ef';
-import { neuesAnfassen } from './anfassen.js?v=8b7c7c73ef';
-import { neueBuendel } from './buendeln.js?v=8b7c7c73ef';
-import { neuerSchrank } from './ki/schrank.js?v=8b7c7c73ef';
-import { neueSimulation } from './sim/simulation.js?v=8b7c7c73ef';
-import { neuesWasser } from './wasser/wasser.js?v=8b7c7c73ef';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=8b7c7c73ef';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=8b7c7c73ef';
+import { platzhalter } from './platzhalter.js?v=50ad4da775';
+import { GERAETE } from './geraete.js?v=50ad4da775';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=50ad4da775';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=50ad4da775';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=50ad4da775';
+import { neueFigur } from './figur.js?v=50ad4da775';
+import { FILM, WEITERE } from './sim/film.js?v=50ad4da775';
+import { standflaechen, nachWand } from './zerlegen.js?v=50ad4da775';
+import { neueBewegung } from './bewegung.js?v=50ad4da775';
+import { neueLeuchten } from './leuchten.js?v=50ad4da775';
+import { neueDinge } from './dinge.js?v=50ad4da775';
+import { klang } from './klang.js?v=50ad4da775';
+import { neuesAnfassen } from './anfassen.js?v=50ad4da775';
+import { neueBuendel } from './buendeln.js?v=50ad4da775';
+import { neuerSchrank } from './ki/schrank.js?v=50ad4da775';
+import { neueSimulation } from './sim/simulation.js?v=50ad4da775';
+import { neuesWasser } from './wasser/wasser.js?v=50ad4da775';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=50ad4da775';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=50ad4da775';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -678,7 +678,7 @@ function zeigeFilm(dt) {
   if (ruhig.matches && filmBild !== null && filmBild !== bildNr) blende(500);
   filmBild = bildNr ?? nr;
   const a = filmlage(nr - 1), b = filmlage(nr);
-  stelleLage(nr < 0 ? b : ruhig.matches ? filmlage(bildNr) : f.fahrt >= 1 ? b : dazwischen(a, b, weich(f.fahrt), filmlage(-1)));
+  stelleLage(nr < 0 ? b : ruhig.matches ? filmlage(bildNr) : f.fahrt >= 1 ? b : dazwischen(a, b, weich(f.fahrt), FILM[nr]?.nah ? null : filmlage(-1)));
   if (f.szene) {
     const v = blaettern.zu(nr);
     simulation.zeigeFilm(v, f.sek);
@@ -882,9 +882,10 @@ function verlasse() {
   document.body.classList.remove('frei', 'szene');
   document.documentElement.classList.remove('fest');
   zustand.ort = 'film'; filmBild = null;
-  fahre(filmlage(-1), () => { blaettern.neu(); });
+  fahre(filmlage(stelleBei(blaettern.u).nr), () => { blaettern.neu(); }, true); // dorthin, wo die Seite gerade steht
 }
 $('#umsehen').addEventListener('click', () => { vonDerSeite = true; location.hash = 'umsehen'; });
+$('#zumschrank').addEventListener('click', () => { vonDerSeite = true; location.hash = 'schrank'; });
 $('#weiter').addEventListener('click', () => blaettern.geheZu(0));
 
 // Landestelle der Figur
@@ -1370,6 +1371,7 @@ schrank = neuerSchrank({
     fahre(L, () => { orbit.enabled = false; }, true);
   },
   fahreWeg() {
+    if (vonDerSeite && location.hash === '#schrank') { herkunft = null; history.back(); return; } // vom Abschnitt aus geöffnet
     const h = herkunft, { id } = simulation.szenario, da = () => { herkunft = null; };
     if (h?.id === id && h.ort) kehreZurueck(h, da);
     else {

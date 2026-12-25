@@ -1,9 +1,9 @@
 // Die Szenen zum Hinunterscrollen. Jede stellt nur die Ausgangslage und sagt, was Margarete tut. Was die Wohnung daraus macht, entscheidet logik.js.
 // Eine Stelle im Film ist ein Zeitpunkt in Sekunden. Rückwärts rechnet die Szene von vorn bis dorthin, so ist sie vor und zurück gleich.
-import { neueLogik, STD, MIN } from './logik.js?v=8b7c7c73ef';
-import { neuerRauch } from './rauch.js?v=8b7c7c73ef';
+import { neueLogik, STD, MIN } from './logik.js?v=50ad4da775';
+import { neuerRauch } from './rauch.js?v=50ad4da775';
 
-// schnitt: Ausschnitt der Wohnung [x0, y0, x1, y1], alles andere ist weggeschnitten. rahmen: was ins Bild passen muss, sonst der Schnitt.
+// schnitt: Ausschnitt der Wohnung [x0, y0, x1, y1], alles andere ist weggeschnitten, mit fünfter Zahl auch alles unter dieser Höhe. rahmen: was ins Bild passen muss, sonst der Schnitt.
 // tun: [Sekunde, Handlung]. weg: wo Margarete ist, [Sekunde, x, y, liegt 0 bis 1]. zeit: [Anteil am Teil, Sekunde], je Teil eine Liste.
 // ohne: Möbel, die an einer weggeschnittenen Wand hängen, und was vor einer Türöffnung im Weg wäre (WAND_19 sind die 20 cm links neben der Badtür). tuer: von wann bis wann die Wohnungstür aufgeht. vor: wie lange die Szene vor dem ersten Text schon läuft.
 const NACHT_OHNE = ['MOEBEL_Waschbecken', 'MOEBEL_Bad_Hochschrank', 'MOEBEL_Bad_Spiegelschrank', 'MOEBEL_Bad_Seifenspender', 'MOEBEL_Bad_Zahnputzbecher', 'MOEBEL_Bad_Waeschekorb', 'TUER_Bad_Blatt', 'WAND_19'];
@@ -30,6 +30,13 @@ export const FILM = [
     zeit: [[[0, 0], [0.5, 21]], [[0, 21], [0.3, 60], [0.5, 80], [0.85, 101]]],
   },
   {
+    id: 'erkennung', start: 10 * STD, ort: 'wohnzimmer', nah: true, // dasselbe Zimmer, nur näher am offenen Schrank
+    schnitt: [4.0, 5.72, 5.03, 6.92, 1.12], hoehen: [1.12, 2.4], azimut: -72, neigung: 24,
+    tun: [[0, (l) => l.schrankAuf()]],
+    weg: [[0, 3.05, 7.6], [2, 3.05, 7.6]],
+    zeit: [[[0, 0], [1, 1]], [[0, 1], [1, 2]]],
+  },
+  {
     id: 'nachtlicht', start: 1.5 * STD, ort: 'bett',
     schnitt: [6.385, 0.78, 8.91, 8.5], azimut: -50, neigung: 36, ohne: NACHT_OHNE,
     tun: [[10, (l) => l.geh('bettkante')], [18, (l) => l.geh('bad')], [60, (l) => l.geh('bett')]],
@@ -53,13 +60,13 @@ export const FILM = [
 ];
 
 // Bilder zu den Beispielen, die nur über ihre Adresse laufen
-const BAD = FILM[0];
+const bild = (id) => FILM.find((s) => s.id === id), BAD = bild('bad');
 export const WEITERE = [
   { id: 'badlang', schnitt: BAD.schnitt, azimut: BAD.azimut, neigung: BAD.neigung, ohne: BAD.ohne },
   { id: 'badknopf', schnitt: BAD.schnitt, rahmen: [6.5, 1.1, 8.6, 3.2], azimut: BAD.azimut, neigung: 30, ohne: BAD.ohne }, // nah, während sie den Knopf drückt
   { id: 'balkon', schnitt: [1.13, 9.05, 5.0, 10.6], azimut: 150, neigung: 30 },
-  { id: 'morgen', schnitt: FILM[3].schnitt, azimut: -50, neigung: 36, ohne: NACHT_OHNE },
-  { id: 'besuch', schnitt: FILM[4].schnitt, azimut: 116, neigung: 28 },
+  { id: 'morgen', schnitt: bild('nachtlicht').schnitt, azimut: -50, neigung: 36, ohne: NACHT_OHNE },
+  { id: 'besuch', schnitt: bild('tuer').schnitt, azimut: 116, neigung: 28 },
 ];
 
 const linear = (liste, t) => {

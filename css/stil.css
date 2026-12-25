@@ -85,6 +85,18 @@ body:not(.bereit) .knopf { visibility: hidden; }
 [data-licht=nacht] #figur svg, [data-licht=nacht] #gezogen { fill: #fff; stroke: #0e2a30; }
 .laeuft #figur, .szene #figur { display: none; }
 
+/* ---------- Tablettenerkennung: ein echtes Bild der Schrankkamera mit dem, was darauf erkannt wurde ---------- */
+.blick { position: relative; width: 100%; aspect-ratio: 640 / 426; border-radius: 16px; overflow: hidden; }
+.blick img { display: block; width: 100%; height: 100%; }
+.blick span { --f: #3fe0cf; position: absolute; border: 2px solid var(--f); border-radius: 4px; }
+.blick .weg { --f: #ffc857; }
+.blick b { position: absolute; left: 50%; bottom: -.7em; translate: -50% 0; padding: 0 .35em; border-radius: .4em; background: var(--f); color: #0e2a30; font-size: clamp(8px, .85vw, 14px); font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.blick i { position: absolute; inset: 0; border-bottom: 3px solid #d8fffa; background: linear-gradient(transparent 80%, rgba(63, 224, 207, .42)); opacity: 0; }
+.tafel:not(.zu) .blick span { animation: schnapp .25s calc(.5s + var(--o) * 1.2s) both var(--weich); }
+.tafel:not(.zu) .blick i { animation: suche 1.2s .5s linear; }
+@keyframes schnapp { from { opacity: 0; scale: 1.5; } }
+@keyframes suche { from { translate: 0 -100%; opacity: 1; } to { translate: 0 0; opacity: 1; } }
+
 /* ---------- Medikamentenschrank ---------- */
 #ki { position: absolute; inset: 0 0 0 50%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: #0e2a30; color: #fff; padding: clamp(22px, 4vw, 48px) clamp(20px, 3vw, 44px) clamp(20px, 3vw, 40px); }
 #ki h3 { font-size: clamp(28px, 2.9vw, 46px); font-weight: 560; letter-spacing: -.03em; line-height: 1.05; padding-right: 64px; text-wrap: balance; }
@@ -140,6 +152,7 @@ body:not(.bereit) .knopf { visibility: hidden; }
   h1 { font-size: clamp(40px, 11.6vw, 76px); }
   h2 { font-size: clamp(29px, 7.9vw, 56px); line-height: 1.07; }
   .nachricht { font-size: 16px; padding: 13px 17px 15px; }
+  .blick { width: min(100%, 38vh); }
   .szene:not(.laeuft) #hinweis { max-width: calc(100% - var(--rand) - 84px); }
   #meldungen { right: var(--rand); width: auto; top: 49vh; top: 49svh; translate: none; max-height: 49svh; gap: 14px; overflow: hidden auto; scrollbar-width: none; pointer-events: auto; }
 }
