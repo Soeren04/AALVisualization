@@ -5,10 +5,10 @@
 //   boden.rechne(simuliert);                               // sammelt nur
 //   boden.schritt(echt);                                   // einmal je Bild, rechnet höchstens HOECHSTZEIT. Ergebnis: Bewegt sich etwas?
 import * as THREE from 'three';
-import { neueKarte, WAND, TEPPICH } from './karte.js?v=f678e3491e';
-import { neuerFluss } from './fluss.js?v=f678e3491e';
-import { neuesNass } from './nass.js?v=f678e3491e';
-import { fingerabdruck } from '../buendeln.js?v=f678e3491e';
+import { neueKarte, WAND, TEPPICH } from './karte.js?v=6d988c8091';
+import { neuerFluss } from './fluss.js?v=6d988c8091';
+import { neuesNass } from './nass.js?v=6d988c8091';
+import { fingerabdruck } from '../buendeln.js?v=6d988c8091';
 
 const STUFEN = { niedrig: { zelle: 0.06, takt: 2, hoechstzeit: 2.2 }, mittel: { zelle: 0.05, takt: 3, hoechstzeit: 3 }, hoch: { zelle: 0.05, takt: 4, hoechstzeit: 3 } }; // hoechstzeit: Millisekunden je Bild für den Fluss
 const ANKUNFT = 2.1;                                                          // Sekunden, bis die gezeichnete Bahn vom Rand den Boden erreicht
@@ -36,7 +36,7 @@ export function neuerBoden({ szene, renderer, daten, netze, ferne, bewegung, sta
       s.tief = Math.min(s.tief, k.min.y); s.netze.push({ geometrie: n.geometry, lage: n.matrixWorld.clone() });
     }
     // Gleiche Oberflächen stecken später in einem Bündel und müssen denselben Shader haben.
-    const abdruecke = new Set([...fuss].map(fingerabdruck));
+    const abdruecke = new Set([...fuss].map((m) => fingerabdruck(m)));
     for (const n of netze) { const m = n.material; if (!Array.isArray(m) && m.isMeshStandardMaterial && !ferne.has(m) && !fuss.has(m) && abdruecke.has(fingerabdruck(m))) fuss.add(m); }
     for (const m of fuss) nass.erweitere(m);
   }

@@ -2,9 +2,9 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=f678e3491e';
-import { neueHanddinge } from './handdinge.js?v=f678e3491e';
-import { winkel, TEMPO, EILIG } from './gang.js?v=f678e3491e';
+import { neuerKoerper } from './koerper.js?v=6d988c8091';
+import { neueHanddinge } from './handdinge.js?v=6d988c8091';
+import { winkel, TEMPO, EILIG } from './gang.js?v=6d988c8091';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 export const vomBlick = (grad) => Math.PI - (grad * Math.PI) / 180; // 0 zum Balkon, 90 nach rechts

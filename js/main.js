@@ -2,27 +2,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=f678e3491e';
-import { GERAETE } from './geraete.js?v=f678e3491e';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=f678e3491e';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=f678e3491e';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=f678e3491e';
-import { neueFigur } from './figur.js?v=f678e3491e';
-import { FILM, WEITERE } from './sim/film.js?v=f678e3491e';
-import { standflaechen, nachWand } from './zerlegen.js?v=f678e3491e';
-import { neueBewegung } from './bewegung.js?v=f678e3491e';
-import { neueLeuchten } from './leuchten.js?v=f678e3491e';
-import { neueDinge } from './dinge.js?v=f678e3491e';
-import { klang } from './klang.js?v=f678e3491e';
-import { neuesAnfassen } from './anfassen.js?v=f678e3491e';
-import { neueBuendel } from './buendeln.js?v=f678e3491e';
-import { neuerSchrank } from './ki/schrank.js?v=f678e3491e';
-import { neueSimulation } from './sim/simulation.js?v=f678e3491e';
-import { neueSchattenkarte } from './schattenkarte.js?v=f678e3491e';
-import { neuesWasser } from './wasser/wasser.js?v=f678e3491e';
-import { neuerAnschluss } from './brand/anschluss.js?v=f678e3491e';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=f678e3491e';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=f678e3491e';
+import { platzhalter } from './platzhalter.js?v=6d988c8091';
+import { GERAETE } from './geraete.js?v=6d988c8091';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=6d988c8091';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=6d988c8091';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=6d988c8091';
+import { neueFigur } from './figur.js?v=6d988c8091';
+import { FILM, WEITERE } from './sim/film.js?v=6d988c8091';
+import { standflaechen, nachWand } from './zerlegen.js?v=6d988c8091';
+import { neueBewegung } from './bewegung.js?v=6d988c8091';
+import { neueLeuchten } from './leuchten.js?v=6d988c8091';
+import { neueDinge } from './dinge.js?v=6d988c8091';
+import { klang } from './klang.js?v=6d988c8091';
+import { neuesAnfassen } from './anfassen.js?v=6d988c8091';
+import { neueBuendel } from './buendeln.js?v=6d988c8091';
+import { neuerSchrank } from './ki/schrank.js?v=6d988c8091';
+import { neueSimulation } from './sim/simulation.js?v=6d988c8091';
+import { neueSchattenkarte } from './schattenkarte.js?v=6d988c8091';
+import { neuesWasser } from './wasser/wasser.js?v=6d988c8091';
+import { neuerAnschluss } from './brand/anschluss.js?v=6d988c8091';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=6d988c8091';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=6d988c8091';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -1228,6 +1228,7 @@ const _mass = new THREE.Vector2();
 function groesse() {
   const b = buehne.clientWidth, h = buehne.clientHeight;
   if (!b || !h) return;
+  stelleSchaerfe();
   renderer.setSize(b, h, false);
   renderer.getDrawingBufferSize(_mass); stil?.groesse(_mass.x, _mass.y);
   kamera.aspect = b / h;
@@ -1252,7 +1253,7 @@ function zeichneBild() {
   werte.x = kraft;
 }
 
-let vorher = 0;
+let vorher = 0, nachzug = false;
 function bildschritt(jetzt) {
   // Stockt ein Bild, geht die Bewegung etwas langsamer weiter, statt zu springen. Nur die Uhr holt auf.
   const echt = Math.max(0, Math.min(0.25, (jetzt - vorher) / 1000)), dt = Math.min(0.1, echt), fluss = Math.min(0.09, echt);
@@ -1272,17 +1273,20 @@ function bildschritt(jetzt) {
   if (orbit.enabled && !dinge.inHand) orbit.update();
   if (neuZeichnen) pruefeWaende();
   bewegeWaende(fluss);
-  if (!neuZeichnen) return;
+  // Nach dem letzten Bild einer Bewegung folgt noch eins, in dem jedes Teil geprüft wird.
+  const mitten = nachzug && neuZeichnen;
+  if (!neuZeichnen && !nachzug) return;
+  nachzug = neuZeichnen;
   neuZeichnen = false;
   zeigeMarken();
   zeigeTippstellen();
   zeigeRufe();
   pruefePunktlichter();
-  buendel.gleicheAb();
+  buendel.gleicheAb(mitten);
   brand.vorBild();
   stil?.innen(zustand.innen && raumBei(kamera.position.x, -kamera.position.z, daten) in daten.raeume);
   szene.matrixWorldAutoUpdate = false; // hat gleicheAb schon erledigt
-  zeichneBild();
+  buendel.zeichne(zeichneBild);
   szene.matrixWorldAutoUpdate = true;
   dinge.zeichne(renderer, sonne, himmel, buendel);
 }
@@ -1294,7 +1298,11 @@ const STUFEN = ['niedrig', 'mittel', 'hoch'];
 let gestartet = false; // Vor dem ersten Bild keine Lampenfassungen übersetzen, das hielte den Start um Sekunden auf
 // Wird es zäh, sinkt zuerst die Auflösung. Das sieht man kaum, und es bleibt flüssig.
 let schaerfe = 1;
-const stelleSchaerfe = () => renderer.setPixelRatio(Math.min(devicePixelRatio, { hoch: 2, mittel: 1.25, niedrig: 1 }[zustand.qualitaet]) * schaerfe);
+const HOECHSTENS = { hoch: 5.2e6, mittel: 3.2e6, niedrig: 1.6e6 }; // Bildpunkte. Auf sehr großen Bildschirmen käme die Grafikkarte sonst nicht nach
+const stelleSchaerfe = () => {
+  const q = zustand.qualitaet, passt = Math.sqrt(HOECHSTENS[q] / Math.max(1, buehne.clientWidth * buehne.clientHeight));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, { hoch: 2, mittel: 1.25, niedrig: 1 }[q], passt) * schaerfe);
+};
 function setzeQualitaet(q) {
   zustand.qualitaet = q;
   schaerfe = 1;
@@ -1311,11 +1319,11 @@ function setzeQualitaet(q) {
 // Ruckelt es dauerhaft, sinkt erst die Auflösung in zwei Schritten, dann die Grafik um eine Stufe.
 let zaeh = 0, langsam = 0;
 function messe(dt) {
-  if (zustand.qualitaetFest || document.hidden || !document.hasFocus()) return;
+  if (zustand.qualitaetFest || document.hidden) return;
   if (dt >= 0.25) return; // die Seite lag im Hintergrund
-  zaeh = dt > 0.036 ? zaeh + 1 : Math.max(0, zaeh - 1);
+  zaeh = dt > 0.024 ? zaeh + 1 : Math.max(0, zaeh - 0.5); // ein ausgelassenes Bild bei 60 Hz
   langsam = dt > 0.034 ? langsam + 1 : Math.max(0, langsam - 1);
-  if (zaeh >= 45 && schaerfe > 0.72 && renderer.getPixelRatio() > 0.9) { zaeh = langsam = 0; schaerfe *= 0.84; blende(300); stelleSchaerfe(); groesse(); return; }
+  if (zaeh >= 30 && schaerfe > 0.72 && renderer.getPixelRatio() > 0.6) { zaeh = langsam = 0; schaerfe *= 0.84; groesse(); return; }
   if (langsam < 90) return;
   langsam = 0;
   const i = STUFEN.indexOf(zustand.qualitaet);
@@ -1341,10 +1349,11 @@ wasser = neuesWasser({
 brand = neuerAnschluss({
   szene, kamera, renderer, daten, netze, bewegung, dinge, leuchten, stil, ferne: new Set(stil?.ferne ?? []), ruhig: () => ruhig.matches, handy: amHandy.matches, schattenNeu,
   haengt: (o, mitte) => platz(o) === 'wand' || inNische(mitte), lichter: () => (lichtstufe ? allePunktlichter() : null),
-  aussehen: (n) => { const e = buendel.vonNetz.get(n); return e ? { material: e.korb.netz.material, farbe: e.farbe } : null; },
+  aussehen: (n) => buendel.aussehen(n),
 });
-buendel = neueBuendel({ szene, netze, eigene: new Set([...(stil?.ferne ?? []), ...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
-buendel.baue();
+buendel = neueBuendel({ szene, netze, renderer, eigene: new Set([...(stil?.ferne ?? []), ...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
+szene.traverse((o) => { for (const m of [o.material ?? []].flat()) if (m.transparent) m.forceSinglePass = true; }); // sonst entsteht Glas in jedem Bild zweimal und mit neu geprüftem Shader
+await buendel.baue();
 szene.traverse((o) => { const z = /Kochfeld_Sensortasten_(Zone_\d)$/.exec(o.name)?.[1]; if (z) platten.push([z, new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())]); });
 anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser, imBild });
 bewegung.melde.gehalten = (o) => !!dinge.inHand && inZweig(dinge.inHand.o, o);

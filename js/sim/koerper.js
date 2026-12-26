@@ -3,8 +3,8 @@
 // Wo eine Hand hinfasst, wann die Tür aufgeht und wie lang etwas dauert, kommt von dort. Eine neue Fassung der Datei wirkt ohne Änderung hier.
 // Drei Schichten je Bild: Bewegungen mischen, Füße am Boden festhalten, Hand und Kopf zum Ziel führen.
 import * as THREE from 'three';
-import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=f678e3491e';
-import { ungeschnitten } from './effekte.js?v=f678e3491e';
+import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=6d988c8091';
+import { ungeschnitten } from './effekte.js?v=6d988c8091';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, HOCH = new V(0, 1, 0);
 const weich = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10));
