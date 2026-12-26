@@ -1,6 +1,6 @@
 // Wo Flammen stehen: Was in einem Würfel von etwa 30 cm gerade brennt, trägt zusammen eine Flamme. Ihre Höhe folgt der Kraft des Feuers ringsum.
 // Nachbarn stehen so dicht, dass sie sich überlappen, und der Shader formt alle aus demselben Rauschen. So wird aus ihnen eine Feuerfront.
-import { X0, Y0, H0, Z, NX, NH, NY } from './feld.js?v=c91235aba9';
+import { X0, Y0, H0, Z, NX, NH, NY } from './feld.js?v=eb0553fb48';
 
 const BX = Math.ceil(NX / 3), BH = Math.ceil(NH / 4), BY = Math.ceil(NY / 3), EB = BX * BH, NB = EB * BY, EBENE = NX * NH, TAKT = 0.1;
 const wurf = () => Math.random();

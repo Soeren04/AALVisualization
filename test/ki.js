@@ -1,5 +1,5 @@
 // Misst, wie gut das Netz Bilder aus der Webansicht erkennt. Jede Lösung ist bekannt, weil die Messung den Schrank selbst stellt.
-import { ladeNetz, PLAETZE } from '../js/ki/netz.js?v=c91235aba9';
+import { ladeNetz, PLAETZE } from '../js/ki/netz.js?v=eb0553fb48';
 const wahl = new URLSearchParams(location.search), SAETZE = Number(wahl.get('saetze') ?? 40), warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const rahmen = Object.assign(document.createElement('iframe'), { src: '../index.html#umsehen', width: 800, height: 600 });
 document.body.append(rahmen);
@@ -9,7 +9,7 @@ w.renderer.setAnimationLoop(null);
 await warte(1500);
 let T = f.performance.now(); const laufe = (n) => { for (let i = 0; i < n; i++) { T += 50; w.zeichne(); w.bildschritt(T); } };
 laufe(20);
-const { neueSchrankkamera, LAGE } = await f.eval("import('./js/ki/kamera.js?v=c91235aba9')");
+const { neueSchrankkamera, LAGE } = await f.eval("import('./js/ki/kamera.js?v=eb0553fb48')");
 const aussen = [...w.geraete.values()].map((g) => g.marke), kam = neueSchrankkamera({ szene: w.szene, renderer: w.renderer, schrank: da(S), ohne: () => [da('GERAET_13_Kamera_Medikamente'), ...aussen] });
 const netz = await ladeNetz();
 const zufall = ((s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; })(Number(wahl.get('saat') ?? 7)), aus = (l) => l[Math.floor(zufall() * l.length)];
