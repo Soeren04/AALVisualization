@@ -38,7 +38,7 @@ export const GERAETE = {
     name: 'Der Herd-Schalter im Sicherungskasten',
     aufgabe: 'Ein Zähler merkt am Strom, dass der Herd läuft. Ist 30 Minuten niemand in der Küche, gehen Kochfeld und Backofen aus.',
     teile: [
-      ['Energiezähler NodOn SEM-4-3-20', '59,42 €', 'https://www.domadoo.fr/de/1046-zigbee-stromzaehler-3-phasen'],
+      ['Energiezähler NodOn SEM-4-3-20', '59,42 €', 'https://www.domadoo.fr/de/smart-home-produkte/10102-nodon-sem-4-3-20-70-a-3ct-energiezaehler-zigbee-kompatibel-home-assistant-und-jeedom.html'],
       ['Schütz Hager, 25 A, 4 Schließer', '28,95 €', 'https://www.galaxus.de/en/s1/product/hager-contactor-25a-relays-20450903'],
       ['Schaltaktor Sonoff ZBMINIR2', '10,20 €', 'https://www.berrybase.de/sonoff-zbminir2-smart-switch-schaltaktor-zigbee'],
     ],
@@ -74,7 +74,7 @@ export const GERAETE = {
   GERAET_17_Orientierungslicht_Schlafzimmer: { name: 'Orientierungslicht Schlafzimmer', aufgabe: LICHT, teile: NACHTLICHT },
   GERAET_17_Orientierungslicht_Flur: { name: 'Orientierungslicht Flur', aufgabe: LICHT, teile: NACHTLICHT },
   GERAET_17_Orientierungslicht_Bad: { name: 'Orientierungslicht Bad', aufgabe: LICHT, teile: NACHTLICHT },
-  GERAET_17_Steckdose_Kueche: { name: 'Schaltbare Steckdose Küche', aufgabe: 'Die Zentrale kann sie an- und ausschalten. Hier steckt kein Nachtlicht drin.', teile: [STECKDOSE] },
+  GERAET_17_Steckdose_Kueche: { name: 'Schaltbare Steckdose Küche', aufgabe: 'Die Zentrale kann sie an- und ausschalten. Im Moment ist sie Reserve.', teile: [STECKDOSE] },
   GERAET_19_Kontakt_Wohnungstuer: {
     name: 'Türkontakt Wohnungstür',
     aufgabe: 'Merkt, wenn nachts die Wohnungstür aufgeht. Dann sagt Claudias Stimme, dass die Tür wieder zu soll, und Claudia wird geweckt. Abgeschlossen wird die Tür nie.',
@@ -96,8 +96,11 @@ export const GERAETE = {
   GERAET_X6_Steckdose_Schrankkamera: { name: 'Steckdose für die Kamera im Schrank', aufgabe: 'Nimmt der Kamera den Strom weg, sobald Margarete tagsüber den Besuchsknopf drückt. Aus ist dann wirklich aus.', teile: [STECKDOSE] },
   GERAET_X7_Hausnotruf_Station: {
     name: 'Hausnotruf',
-    aufgabe: 'Gehört zum Notrufknopf an Margaretes Arm. Melden sich weder Claudia noch Ingrid M., geht der Alarm an die Hausnotrufzentrale.',
-    teile: [],
+    aufgabe: 'Gehört zum Notrufknopf an Margaretes Arm. Melden sich weder Claudia noch Ingrid M., löst ein Relais den Hausnotruf aus, und der Alarm geht an die Hausnotrufzentrale. Die Station hat Margarete schon, neu sind nur Relais und Netzteil.',
+    teile: [
+      ['Relais Shelly 1 Gen4', '19,79 €', 'https://www.berrybase.de/shelly-1-gen4-schaltaktor-16a-wlan-zigbee-matter-bluetooth'],
+      ['Steckernetzteil 12 V für das Relais', '5,90 €', 'https://www.berrybase.de/steckernetzteil-12v-dc-1a-12w-hohlstecker-5-5x2-1mm'],
+    ],
   },
   GERAET_X8_Kochfeld_Sensortasten: {
     name: 'Kochfeld mit Sensortasten',

@@ -1,19 +1,19 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=357d32128a';
-import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=357d32128a';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=357d32128a';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=357d32128a';
-import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=357d32128a';
-import { neuerKnopfgang } from './knopf.js?v=357d32128a';
-import { antworten } from './anzeige.js?v=357d32128a';
-import { neuerRauch } from './rauch.js?v=357d32128a';
-import { neueMargarete, SITZE } from './margarete.js?v=357d32128a';
-import { neueTueren } from './tueren.js?v=357d32128a';
-import { neueGriffe } from './griffe.js?v=357d32128a';
-import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=357d32128a';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=357d32128a';
+import { neueLogik, STD, TAG } from './logik.js?v=f3e2702506';
+import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=f3e2702506';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=f3e2702506';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=f3e2702506';
+import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=f3e2702506';
+import { neuerKnopfgang } from './knopf.js?v=f3e2702506';
+import { antworten } from './anzeige.js?v=f3e2702506';
+import { neuerRauch } from './rauch.js?v=f3e2702506';
+import { neueMargarete, SITZE } from './margarete.js?v=f3e2702506';
+import { neueTueren } from './tueren.js?v=f3e2702506';
+import { neueGriffe } from './griffe.js?v=f3e2702506';
+import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=f3e2702506';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=f3e2702506';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
