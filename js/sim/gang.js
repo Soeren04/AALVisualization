@@ -3,6 +3,7 @@
 export const TEMPO = 0.9, EILIG = 1.15; // Meter je Sekunde
 const KRAFT = 0.85, WENDE = 1.5, SCHRITT = 0.02; // m/s², höchstens rad/s in der Kurve, Abstand der Stützstellen
 export const DREHT = (72 * Math.PI) / 180, DREHKRAFT = 3.2; // auf der Stelle: rad/s und rad/s²
+export const vomBlick = (grad) => Math.PI - (grad * Math.PI) / 180; // Blick im Grundriss, 0 zum Balkon, 90 nach rechts
 export const winkel = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const richtung = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 const weit = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);

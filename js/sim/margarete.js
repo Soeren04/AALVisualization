@@ -2,12 +2,14 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=66ed3dd77a';
-import { neueHanddinge } from './handdinge.js?v=66ed3dd77a';
-import { winkel, TEMPO, EILIG } from './gang.js?v=66ed3dd77a';
+import { neuerKoerper } from './koerper.js?v=2dbea4fb4c';
+import { neueHanddinge } from './handdinge.js?v=2dbea4fb4c';
+import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=2dbea4fb4c';
+import { neuerFilmplan } from './filmplan.js?v=2dbea4fb4c';
+import { STAND, zug } from './handgriff.js?v=2dbea4fb4c';
+import { neueWegsuche } from './wegsuche.js?v=2dbea4fb4c';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
-export const vomBlick = (grad) => Math.PI - (grad * Math.PI) / 180; // 0 zum Balkon, 90 nach rechts
 
 // Wo sie sich hinsetzt und hinlegt: Platz der Füße [x, y] im Grundriss, Blick, Clips.
 export const SITZE = {
@@ -19,14 +21,15 @@ export const SITZE = {
 };
 
 // tore: Türen { name, mitte, normal, breite }, offen(name): 0 bis 1, soll(name), oeffne(name), dauer(name), klinke(name, seite): Ort in der Welt bei geschlossener Tür
-// frei(x, y): der nächste Platz, an dem sie stehen kann
-export function neueMargarete(alt, { tueren, frei }) {
+// frei(x, z): der nächste Platz, an dem sie stehen kann. blaetter(): wo die Türblätter gerade sind. griff(name): Funktion, die sagt, wo der Griff eines Teils gerade ist. bringe(name, a): stellt ein Teil beim Scrollen
+export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
   const bild = new THREE.Group().add(alt.bild), g = alt.gruppe, kasten = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
   kasten.visible = false;
   let k = null, dinge = null, bereit = null, gezeigt = false, sofort = false, posenname = 'stehen';
   // Freie Ansicht: etappen sind Wegstücke und Türen, die sie der Reihe nach abarbeitet.
   let pfad = null, etappen = [], sitz = null, phase = null, uhr = 0, ziel = null, amBoden = false, blendet = 1, film = null, filmT = 0, letzterTon = false, anstehend = null, ablage = null, endblick = null, macheZu = true;
 
+  const suche = neueWegsuche({ frei, blaetter });
   const xz = (p) => [p.x, p.z];
   const L = () => k.laeufer;
   const inRuhe = () => !etappen.length && L().frei && !anstehend;
@@ -62,26 +65,26 @@ export function neueMargarete(alt, { tueren, frei }) {
     const clip = Object.keys(k.info).find((n) => k.info[n].schliesst && k.info[n].angel === angel && k.info[n].oeffnet === oeffnet);
     if (!clip) return null;
     const [x, z] = k.platzFuer(clip, klinke, r), i = k.info[clip];
-    return { art: 'tuer', zu: true, t, seite, r, clip, platz: frei(x, z), tempo: i.blatt_dauer / tueren.dauer(t.name, true), hand: () => tueren.daneben(t.name, seite, i.blatt_von, _d).add(k.huelle.localToWorld(_h.copy(k.ziel(clip)))) };
+    return { art: 'tuer', zu: true, t, seite, r, clip, platz: frei(x, z), tempo: i.blatt_dauer / tueren.dauer(t.name, true), hand: () => tueren.klinkeJetzt(t.name, seite, _d) };
   }
   // Teilt einen Weg an den Türen, die sie erst öffnen muss.
   function teile(punkte, blick) {
     const aus = [];
-    let von = [L().x, L().z], stueck = [];
+    let von = [L().x, L().z], stueck = [], tuerweg = 0; // tuerweg: So viele Punkte am Anfang führen gerade durch die Tür
     for (let i = 0; i < punkte.length; i++) {
       const tor = torAuf(von, punkte[i]), griff = tor && tuergriff(tor.t, tor.seite);
       if (!griff) { stueck.push(punkte[i]); von = punkte[i]; continue; }
       // Was näher an der Tür liegt als ihr Platz davor, lässt sie aus.
       while (stueck.length && Math.abs((stueck.at(-1)[0] - tor.t.x) * tor.t.nx + (stueck.at(-1)[1] - tor.t.z) * tor.t.nz) < 0.75) stueck.pop();
-      aus.push({ art: 'weg', punkte: [...stueck, griff.platz], blick: griff.r }, griff);
+      aus.push({ art: 'weg', punkte: [...stueck, griff.platz], blick: griff.r, fest: tuerweg }, griff);
       const { t, seite } = tor, durch = (d) => [t.x + t.nx * seite * d, t.z + t.nz * seite * d];
-      stueck = [durch(0.28), durch(-0.35)]; von = durch(-0.35);
+      stueck = [durch(0.28), durch(-0.35)]; von = durch(-0.35); tuerweg = 2;
       const drueben = Math.sign((punkte[i][0] - t.x) * t.nx + (punkte[i][1] - t.z) * t.nz) !== seite, zu = drueben && macheZu && schliessgriff(t, -seite);
-      if (zu) { aus.push({ art: 'weg', punkte: [...stueck, zu.platz], blick: zu.r }, zu); stueck = []; von = zu.platz; }
+      if (zu) { aus.push({ art: 'weg', punkte: [...stueck, zu.platz], blick: zu.r, fest: tuerweg }, zu); stueck = []; tuerweg = 0; von = zu.platz; }
       if (!drueben) continue;
       if (Math.hypot(punkte[i][0] - von[0], punkte[i][1] - von[1]) > 0.1) { i--; continue; }
     }
-    aus.push({ art: 'weg', punkte: stueck, blick });
+    aus.push({ art: 'weg', punkte: stueck, blick, fest: tuerweg });
     return aus;
   }
 
@@ -113,31 +116,39 @@ export function neueMargarete(alt, { tueren, frei }) {
   // lage: { pfad, eilig, haelt: stehen bleiben, hoert: Durchsage läuft, ort: 'bett', 'boden' oder null }
   function fuehre(dt, lage) {
     const l = L();
-    film = null; macheZu = lage.schliesst;
+    film = null; l.eile = 1; macheZu = lage.schliesst;
     ziel = lage.ort === 'bett' ? 'bett' : ziel === 'bett' ? null : ziel;
-    if (lage.ort === 'boden' !== amBoden) { // Ein Sturz wird nicht gezeigt: Sie blendet aus und liegend wieder ein.
-      blendet = Math.max(0, blendet - dt * 2.8);
-      if (!blendet || sofort) {
-        amBoden = lage.ort === 'boden'; k.liegt = amBoden; etappen = []; k.loese(); k.sitzhoehe = 0; sitz = null;
-        l.stelle(g.position.x, g.position.z, amBoden ? lage.richtung - Math.PI / 2 : l.r);
-        k.spiele(amBoden ? 'boden_liegen' : 'gang', { ueber: 0 });
-      }
-    } else if (!sitz) blendet = Math.min(1, blendet + dt * 2.4);
+    blendet = Math.min(1, blendet + dt * 2.4);
+    if (lage.ort === 'boden' !== amBoden && !sitz) stuerze(lage);
     if (lage.pfad !== pfad) {
       pfad = lage.pfad;
       if (pfad.length) { etappen = [{ art: 'plan' }]; anstehend = null; } else if (!sitz) { etappen = []; l.halt(); }
     }
-    if (amBoden) { l.liste = []; } else if (sitz) schrittSitz(dt); else gehe(dt, lage);
+    if (amBoden) { l.liste = []; k.liegt = k.oben().name === 'boden_liegen' || (k.oben().name === 'stuerzen' && k.oben().t > k.info.stuerzen.liegt_ab); g.position.set(l.x, 0.03, l.z); } else if (sitz) schrittSitz(dt); else gehe(dt, lage);
     if (sitz && phase !== 'erhebt') { /* bleibt */ } else if (!amBoden) g.position.set(l.x, 0.03, l.z);
     if (pfad?.length && !etappen.length && l.frei && !sitz && !amBoden) pfad.length = 0;
     return !inRuhe() || !!sitz || k.oben().name !== 'gang';
+  }
+  // Sie stürzt dort, wo Platz ist: erst ein paar Schritte, dann wird ihr schwindlig. Hoch kommt sie denselben Weg langsam zurück.
+  let faellt = false;
+  function stuerze(lage) {
+    const l = L(), o = k.oben();
+    if (lage.ort === 'boden') {
+      if (etappen.length || !l.frei) return;
+      if (o.name !== 'gang') { lass(); return; }
+      if (!faellt) { faellt = true; etappen = [{ art: 'weg', punkte: [[lage.platz[0], -lage.platz[1]]], blick: vomBlick(lage.platz[2]) }]; return; }
+      faellt = false; amBoden = true; k.spiele('stuerzen', { ueber: 0.35, folgt: ['boden_liegen'] });
+    } else if (o.name === 'boden_liegen') k.spiele('stuerzen', { ab: k.dauer('stuerzen'), tempo: -0.6, ueber: 0.3, folgt: 'halten' });
+    else if (o.name !== 'stuerzen') amBoden = false;
+    else if (o.tempo > 0) o.tempo = -0.6; // noch im Fallen: Sie fängt sich
+    else if (o.t < 0.05) { amBoden = false; k.liegt = false; k.spiele('gang', { ueber: 0.4 }); }
   }
   function gehe(dt, lage) {
     const l = L(), e = etappen[0], o = k.oben();
     // Eine Tätigkeit klingt erst aus, dann geht sie los.
     if (e && o.name !== 'gang' && !/^(tuer|legt)$/.test(e.art) && l.frei) { lass(); return; }
     if (e?.art === 'plan') { if (k.stapel().length > 1 && k.oben().u < 0.6) return; if (k.traegt && ablage && lage.schliesst && ablage.nah()) { etappen = zurueckbringen(); return; } etappen = teile(pfad.map(xz), endblick); endblick = null; return; }
-    if (e?.art === 'weg') { if (!e.los) { e.los = true; l.geh(e.punkte, e.blick ?? null); } else if (l.frei) etappen.shift(); }
+    if (e?.art === 'weg') { if (!e.los) { e.los = true; l.geh(umhin(e), e.blick ?? null); } else if (l.frei) etappen.shift(); }
     if (e?.art === 'tuer') tuer(e);
     if (e?.art === 'legt') { if (!e.los) e.los = k.spiele(ablage.clip, { ueber: 0.4 }); else if (o.name === 'gang') etappen.shift(); }
     const halt = lage.haelt && !(e?.art === 'tuer');
@@ -147,6 +158,11 @@ export function neueMargarete(alt, { tueren, frei }) {
     letzterTon = !!lage.hoert;
     if (!etappen.length && l.frei && !pfad?.length && anstehend) { const a = anstehend; anstehend = null; a(); }
   }
+  // Der Weg um alles herum, was im Weg steht. Er wird erst gesucht, wenn sie losgeht, dann stehen die Türen richtig.
+  function umhin({ punkte, fest = 0 }) {
+    const l = L(), b = l.v > 0.05 ? (l.v * l.v) / 1.7 : 0, da = [l.x + Math.sin(l.gang ?? l.r) * b, l.z + Math.cos(l.gang ?? l.r) * b], anfang = punkte.slice(0, fest);
+    return [...anfang, ...suche([anfang.at(-1) ?? da, ...punkte.slice(fest)])];
+  }
   // Hat sie noch etwas in der Hand, legt sie es erst zurück und geht dann, wohin sie soll.
   function zurueckbringen() {
     const punkte = [...ablage.weg].reverse().map(([x, y]) => [x, -y]), weit = ([x, z]) => Math.hypot(x - L().x, z - L().z), i = punkte.reduce((a, p, j) => (weit(p) < weit(punkte[a]) ? j : a), 0), [x, y] = ablage.platz;
@@ -155,14 +171,14 @@ export function neueMargarete(alt, { tueren, frei }) {
   function tuer(e) {
     const i = k.info[e.clip];
     if (e.zu) {
-      if (!e.los) { if (!tueren.vonIhr(e.t.name)) { etappen.shift(); e.tun?.(); return; } e.los = k.spiele(e.clip, { tempo: e.tempo, ueber: 0.35, hand: e.hand, teil: tueren.teil(e.t.name, e.seite) }); }
+      if (!e.los) { if (!tueren.vonIhr(e.t.name)) { etappen.shift(); e.tun?.(); return; } e.los = k.spiele(e.clip, { tempo: e.tempo, ueber: 0.35, hand: e.hand }); }
       if (!e.auf && e.los.t >= i.klinke_ab) { e.auf = true; (e.tun ?? tueren.schliesse)(e.t.name); }
       if (e.los.t >= i.hand_los + 0.5 && !tueren.offen(e.t.name)) { etappen.shift(); k.spiele('gang', { ueber: 0.55 }); }
       return;
     }
     if (!e.los) {
       if (tueren.offen(e.t.name) > 0.8 || (tueren.soll(e.t.name) > 0.5 && !e.auf)) { if (tueren.offen(e.t.name) > 0.8) etappen.shift(); return; } // jemand anders war schneller
-      e.los = k.spiele(e.clip, { tempo: e.tempo, ueber: 0.3, hand: () => e.klinke, teil: tueren.teil(e.t.name, e.seite) });
+      e.los = k.spiele(e.clip, { tempo: e.tempo, ueber: 0.3, hand: () => tueren.klinkeJetzt(e.t.name, e.seite, _d) });
       return;
     }
     if (!e.auf && e.los.t >= i.klinke_ab) { e.auf = true; (e.tun ?? tueren.oeffne)(e.t.name); }
@@ -178,61 +194,45 @@ export function neueMargarete(alt, { tueren, frei }) {
 
   // ---------- Film ----------
   // Beim Hinunterscrollen ist jede Stelle eine Sekunde der Szene. Weg und Blick stehen vorher fest, so ist sie vor und zurück gleich.
-  const DT = 0.05, plaene = new Map();
+  // Was sie tut und wie lange es dauert, steht in filmplan.js. Scrollt jemand schneller, geht sie zügiger und kommt nach. Sie gleitet nie und springt nie.
+  const plaene = new Map(), HOECHSTENS = 2.2, IMBETT = 3.5; // Decke, Hinlegen und Aufrichten dauern lange, dort darf es schneller gehen
+  const greift = ({ teil: name, hand }) => (!name && !hand ? null : () => ({ ziel: name ? griffort(name) : () => _h.set(hand[0], hand[2], -hand[1]) }));
+  const griffort = (name) => (/^TUER_/.test(name) ? () => tueren.klinkeJetzt(name, 1, _d) : griff(name));
   function filmplan(szene) {
+    if (szene.davor) return filmplan(szene.davor);
     if (plaene.has(szene)) return plaene.get(szene);
-    const { weg, tut = [] } = szene, n = Math.ceil(weg.at(-1)[0] / DT) + 1, zeit = (i) => i * DT;
-    const roh = (t) => { const i = weg.findIndex(([a]) => a > t); if (i <= 0) return weg.at(i); const a = weg[i - 1], b = weg[i], f = (t - a[0]) / (b[0] - a[0]); return [t, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, f < 0.5 ? a[3] ?? 0 : b[3] ?? 0]; };
-    const punkte = Array.from({ length: n }, (_, i) => roh(zeit(i))), flach = punkte.map((p) => (p[3] > 0.5 ? 1 : 0)), breit = Math.round(0.45 / DT);
-    const glatt = (w, weite) => w.map((_, i) => { let s = 0, m = 0; for (let j = -weite; j <= weite; j++) { const k = i + j; if (flach[eng(k, 0, n - 1)] !== flach[i]) continue; const g = 1 + Math.cos((Math.PI * j) / (weite + 1)); s += w[eng(k, 0, n - 1)] * g; m += g; } return s / m; });
-    const x = glatt(punkte.map((p) => p[1]), breit), z = glatt(punkte.map((p) => -p[2]), breit), v = x.map((_, i) => (i && flach[i] === flach[i - 1] ? Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]) / DT : 0));
-    const s = []; v.reduce((a, b, i) => (s[i] = a + b * DT), 0);
-    // Blick: beim Gehen nach vorn, bei einer Tätigkeit dorthin, wo sie etwas tut, sonst wie zuletzt
-    const r = Array(n).fill(null);
-    for (let i = 1; i < n; i++) if (v[i] > 0.12) r[i] = Math.atan2(x[i] - x[i - 1], z[i] - z[i - 1]);
-    for (const [von, bis, , w = {}] of tut) if (w.blick !== undefined) for (let i = Math.max(0, Math.round((von - 0.5) / DT)); i < Math.min(n, (bis + 0.2) / DT); i++) r[i] = vomBlick(w.blick);
-    let letzt = r.find((a) => a !== null) ?? vomBlick(180);
-    for (let i = 0; i < n; i++) { const a = r[i] ?? letzt; letzt = r[i] = letzt + winkel(a - letzt); }
-    const blick = glatt(r, Math.round(0.6 / DT));
-    // Im Bett führen die Bewegungen sie allein, der Platz bleibt.
-    for (const [von, bis, pose] of tut) if (/^bett/.test(pose)) for (let i = Math.max(0, Math.round(von / DT)); i < Math.min(n, bis / DT); i++) { flach[i] = 0; x[i] = SITZE.bett.platz[0]; z[i] = -SITZE.bett.platz[1]; v[i] = 0; r[i] = blick[i] = vomBlick(SITZE.bett.blick); }
-    const plan = { n, x, z, v, s, r: blick, flach, tut };
-    plaene.set(szene, plan);
-    return plan;
-  }
-  let filmZuletzt = null, wach = 0, flachWar = false;
-  // sek: Stelle in der Szene. ort: 'bett' oder 'boden', wenn sie liegt. richtung: wohin der Kopf zeigt. neu: die Szene beginnt gerade
-  function filme(dt, { szene, sek, ort, richtung, neu }) {
-    const p = filmplan(szene), l = L(), erst = neu || film !== szene;
-    film = szene; etappen = []; anstehend = null; pfad = null; sitz = null; phase = null; k.sitzhoehe = 0; k.arm = null;
-    const war = erst || Math.abs(sek - filmT) > 9 ? null : filmT;
-    filmT = war === null ? sek : filmT + (sek - filmT) * (1 - Math.exp(-dt * 11));
-    if (Math.abs(filmT - sek) < 0.003) filmT = sek;
-    const wo = (t) => { const f = eng(t / DT, 0, p.n - 1), i = Math.floor(f), j = Math.min(p.n - 1, i + 1), a = p.flach[i] === p.flach[j] ? f - i : 0, m = (w) => w[i] + (w[j] - w[i]) * a; return { x: m(p.x), z: m(p.z), v: m(p.v), s: m(p.s), r: m(p.r), flach: p.flach[i] === 1 }; };
-    const q = wo(filmT), a = war === null ? q : wo(war), geht = Math.abs(q.s - a.s) > 1e-5 || Math.abs(q.r - a.r) > 1e-5;
-    wach = geht ? 1 : Math.max(0, wach - dt * 3); // Hält das Scrollen mitten im Schritt an, stellt sie sich hin.
-    if (q.flach !== flachWar) { blendet = erst ? 0 : Math.max(0, blendet - dt * 3.4); if (!blendet) { flachWar = q.flach; k.liegt = q.flach; k.loese(); filmZuletzt = 'neu'; } } else blendet = Math.min(1, blendet + dt * 2.8);
-    if (erst) { blendet = 1; flachWar = q.flach; k.liegt = q.flach; k.loese(); k.traegt = null; filmZuletzt = 'neu'; }
-    if (flachWar) {
-      const [bx, by] = SITZE.bett.platz;
-      if (q.flach) { if (ort === 'bett') l.stelle(bx, -by, vomBlick(180)); else l.stelle(q.x, q.z, richtung - Math.PI / 2); }
-      
-      if (filmZuletzt !== 'liegt') { k.spiele(ort === 'bett' ? 'bett_ruecken_schlaeft' : 'boden_liegen', { ueber: 0 }); filmZuletzt = 'liegt'; }
-    } else if (!q.flach) {
-      Object.assign(l, { x: q.x, z: q.z, r: q.r, v: q.v * wach, w: q.v < 0.05 && dt ? winkel(q.r - a.r) / dt : 0, weg: q.s - a.s, dreh: winkel(q.r - a.r), liste: [] });
-      const t = p.tut.find(([von, bis]) => filmT >= von && filmT < bis) ?? null;
-      if (t !== filmZuletzt) {
-        const [, , pose, w = {}] = t ?? [], imBett = /^bett/.test(pose ?? '') && /^bett/.test(filmZuletzt?.[2] ?? ''), gleich = imBett || filmZuletzt === 'neu' ? { ueber: 0 } : {};
-        if (filmZuletzt === 'neu') k.spiele('gang', { ueber: 0 });
-        filmZuletzt = t;
-        if (t) t.lauf = m.tue(pose, w.tuer ? { ...w, ...gleich, hand: () => tueren.klinke(w.tuer, 1), teil: tueren.teil(w.tuer, 1) } : { ...w, ...gleich }); else { const o = k.oben(), aus = `${o.name}_aus`; if (o.schleife && k.hat(aus) && war !== null && filmT > war) k.reihe([aus], { ...o.wahl, ueber: 0.3 }); else k.spiele('gang', { ueber: erst ? 0 : 0.4 }); }
-      }
-      if (t?.lauf && !k.info[t[2]]?.schleife && t.lauf === k.oben()) { t.lauf.fest = true; if (t.lauf.naht) t.lauf.folgt = 'halten'; t.lauf.t = Math.min(k.dauer(t[2]) - (t.lauf.naht ? 0 : 0.3), (t[3]?.ab ?? 0) + (filmT - t[0]) * (t[3]?.tempo ?? 1)); }
-      k.liegt = k.imBett;
+    const p = neuerFilmplan(szene, { k, bett: SITZE.bett });
+    p.teile = new Map();
+    for (const c of p.clips) {
+      const w = c.w; if (!w) continue;
+      const g = greift(w); if (g) c.griff = () => ({ ...g(), beide: /^(waschen|vorbeugen)/.test(c.name) });
+      if (w.teil && !/_(an|aus)$/.test(c.name)) { if (!p.teile.has(w.teil)) p.teile.set(w.teil, []); p.teile.get(w.teil).push({ ab: c.von + k.fasst(c.name) + 0.04, dauer: STAND[w.teil]?.dauer ?? tueren.dauer(w.teil), bis: STAND[w.teil]?.weit ?? 1, zug: STAND[w.teil] ? zug : (x) => x }); }
     }
-    g.position.set(k.liegt ? l.x : q.x, 0.03, k.liegt ? l.z : q.z);
-    if ((ort === 'bett' || k.imBett) && k.liegt) g.position.set(SITZE.bett.platz[0] - 0.05, 0.65, -(SITZE.bett.platz[1] + 0.75));
-    return geht || Math.abs(filmT - sek) > 0.002 || k.oben().name !== 'gang';
+    plaene.set(szene, p);
+    return p;
+  }
+  let gestellt = new Map(), eifer = 0; // eifer: wie schnell ihre Zeit gerade läuft, 1 wie in Wirklichkeit
+  // sek: Stelle in der Szene. neu: die Szene beginnt gerade. Ergebnis: bewegt sich etwas?
+  function filme(dt, { szene, sek, neu }) {
+    const p = filmplan(szene), l = L(), erst = neu || film !== p, soll = szene.davor ? p.lang : p.ruhestelle(p.zeit(sek)), war = filmT;
+    film = p; etappen = []; anstehend = null; pfad = null; sitz = null; phase = null; amBoden = false; k.sitzhoehe = 0; k.arm = null;
+    if (erst) { filmT = soll; eifer = 0; blendet = 1; k.stelleHaltung(null); k.loese(); k.traegt = null; gestellt.clear(); } else {
+      const rest = soll - filmT, faellt = k.oben().name === 'stuerzen' && rest > 0, will = Math.abs(rest) < 1e-5 ? 0 : Math.sign(rest) * eng(1 + (Math.abs(rest) - 1.2) * 0.3, 1, faellt ? 1.15 : k.imBett ? IMBETT : HOECHSTENS);
+      eifer += (will - eifer) * (1 - Math.exp(-dt * 7));
+      if (!will) eifer = 0;
+      filmT = Math.abs(rest) <= Math.abs(eifer * dt) || !will ? soll : filmT + eifer * dt;
+    }
+    const q = p.bei(filmT), schnell = dt ? Math.min(3, Math.abs(filmT - war) / dt) : 0, vorn = p.bei(filmT + 0.4), geht = filmT !== war || erst;
+    for (const [name, stufen] of p.teile) {
+      let a = 0; for (const { ab, dauer, bis, zug: f } of stufen) if (filmT > ab) a = f(Math.min(1, (filmT - ab) / dauer)) * bis;
+      if (gestellt.get(name) !== a) { gestellt.set(name, a); bringe(name, a); }
+    }
+    k.stelleHaltung(p.haltung(filmT), q.gang);
+    Object.assign(l, { eile: schnell, x: q.x, z: q.z, r: q.r, v: q.v * schnell, w: q.v < 0.05 ? q.w * schnell : 0, weg: 0, dreh: 0, liste: q.v > 0.05 || Math.abs(q.w) > 0.05 ? [{ blick: vorn.r }] : [] });
+    const o = k.oben();
+    k.liegt = k.imBett || o.name === 'boden_liegen' || (o.name === 'stuerzen' && o.t > k.info.stuerzen.liegt_ab);
+    if (k.imBett) g.position.set(SITZE.bett.platz[0] - 0.05, 0.65, -(SITZE.bett.platz[1] + 0.75)); else g.position.set(q.x, 0.03, q.z);
+    return geht || filmT !== soll;
   }
 
   function zeichne(dt) {
@@ -246,6 +246,7 @@ export function neueMargarete(alt, { tueren, frei }) {
   const m = {
     gruppe: g, bild,
     get echt() { return !!k; }, get koerper() { return k; },
+    get filmzeit() { return film ? { t: filmT, sek: film.sekunde(filmT), plan: film } : null; }, // wie weit sie beim Scrollen wirklich ist
     // Das Modell ist da, aber noch nicht zu sehen. Ergebnis: was die Grafikkarte übersetzen soll
     bereite(gltf) { bereit = neuerKoerper(gltf); bereit.deckkraft = 0; bild.add(bereit.huelle, bereit.fleck, kasten); return bereit.huelle; },
     // Zeitung, Kochlöffel und Bettdecke. Ergebnis: was die Grafikkarte übersetzen soll
@@ -261,9 +262,11 @@ export function neueMargarete(alt, { tueren, frei }) {
     // Setzt sie ohne Übergang hin. ort: [x, y] im Grundriss, blick in Grad oder null, sitzname aus SITZE
     setze([x, y], blick = null, sitzname = null, schlaeft = false) {
       if (!k) return;
-      etappen = []; anstehend = null; pfad = null; sitz = null; phase = null; amBoden = false; blendet = 1; posenname = 'stehen'; k.arm = null; k.liegt = false; k.sitzhoehe = 0; k.traegt = null;
+      k.stelleHaltung(null); film = null;
+      etappen = []; anstehend = null; pfad = null; sitz = null; phase = null; amBoden = faellt = false; blendet = 1; posenname = 'stehen'; k.arm = null; k.liegt = false; k.sitzhoehe = 0; k.traegt = null;
       if (sitzname) stelle(sitzname, schlaeft); else { L().stelle(x, -y, blick === null ? L().r : vomBlick(blick)); k.loese(); k.spiele('gang', { ueber: 0 }); }
       ziel = sitzname === 'bett' ? 'bett' : null;
+      if (ziel) g.position.set(L().x, 0.03, L().z); // wie wenn sie sich selbst hinlegt, sonst springt der Ort beim Aufstehen
     },
     // Weg und Blick am Ziel für etwas, das sie dort tut. Die Hand soll treffen, deshalb rückt der Platz nach.
     platzFuer({ pose, hand, blick, platz }) {
@@ -281,12 +284,12 @@ export function neueMargarete(alt, { tueren, frei }) {
     // Dreht sie zum Ziel, danach ruft es tun() auf.
     dann(blick, tun) { anstehend = tun; if (blick !== null) { if (etappen.length) etappen.at(-1).blick ??= vomBlick(blick); if (!etappen.length) etappen = [{ art: 'weg', punkte: [], blick: vomBlick(blick) }]; } },
     // pose: Name eines Clips oder einer Kette mit _an und _aus. hand: Ort im Grundriss oder Funktion, die einen Ort der Welt liefert
-    tue(pose, { hand = null, ab = 0, beide, folgt, tempo = 1, teil = null, ueber = 0.4 } = {}) {
+    tue(pose, { hand = null, ab = 0, beide, folgt, tempo = 1, ueber = 0.4 } = {}) {
       if (!k) return null;
       posenname = pose;
       const h = !hand ? null : typeof hand === 'function' ? hand : () => _h.set(hand[0], hand[2], -hand[1]), name = k.hat(`${pose}_an`) ? [`${pose}_an`, pose] : [pose, ...(folgt ?? [])];
       if (!k.hat(name[0])) return null;
-      return k.reihe(name, { hand: h, ab, beide: beide ?? /^(waschen|vorbeugen)/.test(pose), tempo, teil, ueber });
+      return k.reihe(name, { hand: h, ab, beide: beide ?? /^(waschen|vorbeugen)/.test(pose), tempo, ueber });
     },
     setzeSich(sitzname) {
       const s = SITZE[sitzname], [x, y] = s.platz, l = L();
@@ -313,6 +316,7 @@ export function neueMargarete(alt, { tueren, frei }) {
       etappen = [{ art: 'weg', punkte: [griff.platz], blick: griff.r }, { ...griff, tun }];
       return true;
     },
+    ruecke([x, y]) { const l = L(); l.x = x; l.z = -y; }, // ein kleiner Schritt, während die Hand etwas führt. Die Füße setzen von selbst nach
     tuergriff: (name, seite = 1) => tuergriff(tueren.liste.find((x) => x.name === name), seite),
 
     // ---------- wie der Platzhalter ----------

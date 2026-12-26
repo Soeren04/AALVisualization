@@ -55,5 +55,37 @@ export function neueSchattenkarte(renderer, figur, ort) {
     }
     karte.needsUpdate = false;
   };
-  return { ganz() { fassung++; karte.needsUpdate = true; }, figur() { karte.needsUpdate = true; } };
+  // Jede Art von Netz braucht für die Schatten eine eigene Fassung auf der Grafikkarte, für die Sonne und für Lampen. renderer.compile() kennt sie nicht,
+  // sie entstünden erst beim ersten Schatten und hielten das Bild an. waerme() zeichnet deshalb je Aufruf höchstens eine neue Art in eine winzige Karte ohne Verwendung.
+  const blind = Object.assign(new THREE.Object3D(), { visible: true }), auge = new THREE.PerspectiveCamera(), probelichter = [new THREE.DirectionalLight(), new THREE.PointLight()];
+  blind.layers.mask = 0; auge.layers.enableAll();
+  for (const l of probelichter) l.shadow.mapSize.setScalar(16);
+  let warte = [];
+  const wort = (o, m) => [o.type, !!o.isBatchedMesh, !!o.isInstancedMesh, !!o.isSkinnedMesh, !!o._colorsTexture, !!o.instanceColor, Object.keys(o.geometry.attributes), Object.keys(o.geometry.morphAttributes), o.geometry.morphAttributes.position?.length, m.side, m.shadowSide, m.alphaTest > 0, m.alphaTest > 0 && !!m.map, !!m.alphaMap, m.clipShadows, m.clippingPlanes?.length, m.vertexColors, m.wireframe, !!m.displacementMap, m.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey].join('|');
+  function sammle(wurzel) {
+    const schon = new Set(); warte = [];
+    wurzel.traverse((o) => {
+      if (!o.isMesh || !o.castShadow || o.layers.mask === 2) return; // Einzelteile im Bündel werden nicht selbst gezeichnet
+      const w = [o.material].flat().map((m) => wort(o, m)).join('+');
+      if (!schon.has(w)) { schon.add(w); for (const l of probelichter) warte.push([o, l]); }
+      else if (!renderer.properties.get(o.geometry).da) warte.push([o, probelichter[0]]); // nur die Form hochladen, sonst stockt es, wenn das Teil zum ersten Mal erscheint
+      renderer.properties.get(o.geometry).da = true;
+    });
+    return warte.length;
+  }
+  function waerme() {
+    const ab = performance.now(), vorher = karte.needsUpdate, zahl = renderer.info.programs.length;
+    while (warte.length && renderer.info.programs.length === zahl && performance.now() - ab < 6) {
+      const [o, l] = warte.pop(), { visible, frustumCulled, children } = o;
+      Object.assign(o, { visible: true, frustumCulled: false, children: [] });
+      blind.children = [o]; karte.needsUpdate = l.shadow.needsUpdate = true;
+      try { zeichne.call(karte, [l], blind, auge); } finally { Object.assign(o, { visible, frustumCulled, children }); blind.children = []; }
+    }
+    karte.needsUpdate = vorher;
+  }
+  // Zeichnen geht nur mitten in einem Bild, erst dann stehen die Lampen fest. bitte() merkt es für das nächste Bild vor.
+  let bitte = false;
+  const render = karte.render;
+  karte.render = (lichter, szene, kamera) => { if (bitte) { bitte = false; waerme(); } render(lichter, szene, kamera); };
+  return { ganz() { fassung++; karte.needsUpdate = true; }, figur() { karte.needsUpdate = true; }, sammle, bitte() { bitte = true; return warte.length; } };
 }

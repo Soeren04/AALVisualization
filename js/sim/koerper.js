@@ -3,8 +3,8 @@
 // Wo eine Hand hinfasst, wann die Tür aufgeht und wie lang etwas dauert, kommt von dort. Eine neue Fassung der Datei wirkt ohne Änderung hier.
 // Drei Schichten je Bild: Bewegungen mischen, Füße am Boden festhalten, Hand und Kopf zum Ziel führen.
 import * as THREE from 'three';
-import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=66ed3dd77a';
-import { ungeschnitten } from './effekte.js?v=66ed3dd77a';
+import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=2dbea4fb4c';
+import { ungeschnitten } from './effekte.js?v=2dbea4fb4c';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, HOCH = new V(0, 1, 0);
 const weich = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10));
@@ -71,12 +71,12 @@ export function neuerKoerper(gltf) {
   let stapel = [{ name: 'gang', u: 1, lang: 0.4 }];
   const oben = () => stapel.at(-1);
   // ab: Sekunde im Clip, ueber: Dauer des Wechsels, folgt: was nach dem Ende kommt, tempo: Faktor
-  // hand: () => Ort in der Welt, an den die Hand soll. seite 'l' oder 'r', beide: die andere Hand geht mit. teil: hat sie es gefasst, folgt die Hand diesem Teil
-  function spiele(name, { ab = 0, ueber = 0.4, folgt = null, tempo = 1, hand = null, seite, beide = false, teil = null } = {}) {
+  // hand: () => Ort in der Welt, an den die Hand soll, bei einem Griff immer dort, wo er gerade ist. seite 'l' oder 'r', beide: die andere Hand geht mit
+  function spiele(name, { ab = 0, ueber = 0.4, folgt = null, tempo = 1, hand = null, seite, beide = false } = {}) {
     if (name !== 'gang' && !hat(name)) name = 'gang';
     const o = oben();
     if (o.name === name && (name === 'gang' || info[name]?.schleife)) { o.folgt = folgt; o.tempo = tempo; return o; }
-    const s = { name, naht: NAHT.test(name), t: ab, u: ueber ? 0 : 1, lang: ueber || 1, folgt, tempo, schleife: !!info[name]?.schleife, a: name === 'gang' ? null : aktion(name), griff: hand && greift(name, { ziel: hand, seite, beide, teil }) };
+    const s = { name, naht: NAHT.test(name), t: ab, u: ueber ? 0 : 1, lang: ueber || 1, folgt, tempo, schleife: !!info[name]?.schleife, a: name === 'gang' ? null : aktion(name), griff: hand && greift(name, { ziel: hand, seite, beide }) };
     stapel.push(s);
     return s;
   }
@@ -86,14 +86,32 @@ export function neuerKoerper(gltf) {
     if (!soll) return null;
     const gewicht = i.schleife ? () => 1 : /_an$/.test(name) ? (t) => weich((t - 0.25 * d) / (0.7 * d)) : /_aus$/.test(name) ? (t) => 1 - weich(t / (0.6 * d))
       : (t) => weich((t - von + 0.75) / 0.7) * (1 - weich((t - bis) / (i.klinke ? 0.3 : 0.55)));
-    return { ...g, seite: g.seite ?? (/_l$/.test(name) ? 'l' : 'r'), soll, gewicht, von, bis };
+    return { ...g, seite: g.seite ?? (/_l$/.test(name) ? 'l' : 'r'), soll, gewicht, von, bis, flaeche: g.beide ? null : flaechen.get(name) ?? null };
   }
   // Mehrere hintereinander. Der letzte bleibt, wenn er eine Schleife ist, sonst folgt wieder der Gang.
   function reihe([erster, ...rest], wahl = {}) { const s = spiele(erster, { ...wahl, folgt: rest.length ? rest : null }); s.wahl = wahl; return s; }
-  const vorbei = (s) => !s.schleife && s.name !== 'gang' && s.t >= dauer(s.name) - (s.naht ? 1e-4 : 0.28);
+  const vorbei = (s) => !s.schleife && s.name !== 'gang' && (s.tempo < 0 ? s.t <= 1e-3 : s.t >= dauer(s.name) - (s.naht ? 1e-4 : 0.28));
 
+  // Beim Scrollen steht jede Haltung fest. liste: [{ clip, name, t, g }], unten zuerst, oder null: Der Stapel läuft wieder von selbst.
+  let gestellt = null;
+  function stelleHaltung(liste, gang) {
+    if (!liste) { if (gestellt) { gestellt = null; for (const s of stapel) if (s.a) lasse(s.a); stapel = [{ name: 'gang', u: 1, lang: 0.4 }]; } return; }
+    const neu = liste.map((x) => {
+      let s = gestellt && stapel.find((y) => y.clip === x.clip);
+      if (!s) { const w = x.clip.w ?? {}, schleife = !!info[x.name]?.schleife; s = { name: x.name, clip: x.clip, u: 1, lang: 1, t: x.t, tempo: 1, naht: false, schleife, a: x.name === 'gang' ? null : aktion(x.name), griff: x.clip.griff ? greift(x.name, x.clip.griff()) : null }; }
+      if (!s.schleife) s.t = x.t; // Schleifen laufen in Echtzeit weiter, sie atmet auch, wenn niemand scrollt.
+      s.g = x.g;
+      return s;
+    });
+    for (const s of stapel) if (s.a && !neu.includes(s)) lasse(s.a);
+    stapel = neu; gestellt = { gang };
+  }
   function mische(dt) {
     const o = oben();
+    if (gestellt) {
+      for (const s of stapel) if (s.schleife) s.t = (s.t + dt) % dauer(s.name);
+      return gewichte();
+    }
     if (vorbei(o)) { if (o.folgt?.length) reihe(o.folgt, { ...o.wahl, ab: 0, ueber: o.naht ? 0.12 : 0.28 }); else if (o.folgt !== 'halten') spiele('gang', { ueber: 0.28 }); }
     let rest = 1;
     for (let i = stapel.length - 1; i >= 0; i--) {
@@ -108,6 +126,9 @@ export function neuerKoerper(gltf) {
       }
       if (rest <= 1e-4 && i) { for (const alt of stapel.splice(0, i)) if (alt.a) lasse(alt.a); break; }
     }
+    return gewichte();
+  }
+  function gewichte() {
     const boden = stapel.filter((s) => s.name === 'gang').reduce((a, s) => a + s.g, 0);
     for (const g of GANG) { g.handlung.time = g.t; g.handlung.setEffectiveWeight(g.g * boden); }
     for (const s of stapel) if (s.a) { s.a.handlung.time = s.t; s.a.handlung.setEffectiveWeight(s.g); }
@@ -117,6 +138,20 @@ export function neuerKoerper(gltf) {
   // ---------- Gang ----------
   const l = neuerLaeufer(), takt = dauer('gehen') || 1, gehtempo = info.gehen?.tempo ?? TEMPO;
   function stelleGang(dt) {
+    if (gestellt) { // Die Spur kennt Takt und Anteil schon.
+      const [a, b, f] = gestellt.gang;
+      for (const g of GANG) { if (g === gangart.stehen) { g.t = (g.t + dt) % dauer('stehen'); continue; } const [ta, ga] = a[g.name], [tb, gb] = b[g.name], lang = dauer(g.name); g.t = (ta + (((tb - ta + lang * 1.5) % lang) - lang / 2) * f + lang) % lang; g.g = ga + (gb - ga) * f; }
+      if (gangart.stehen) gangart.stehen.g = Math.max(0, 1 - GANG.reduce((x, g) => x + (g === gangart.stehen ? 0 : g.g), 0));
+      return;
+    }
+    schreite(dt, l, GANG, gangart);
+  }
+  // spur: [{ v, w, weg, dreh }, ...] im Abstand dt. Jede Stelle bekommt { Name: [Sekunde im Clip, Anteil] }.
+  function gangspur(spur, dt) {
+    const liste = GANG.map((g) => ({ name: g.name, anfang: g.anfang, t: g === gangart.gehen ? anfang : 0, g: g === gangart.stehen ? 1 : 0 })), art = Object.fromEntries(liste.map((g) => [g.name, g]));
+    for (const s of spur) { schreite(dt, s, liste, art); s.gang = Object.fromEntries(liste.map((g) => [g.name, [g.t, g.g]])); }
+  }
+  function schreite(dt, l, GANG, gangart) {
     // Schrittlänge und Takt wachsen beide mit der Wurzel des Tempos, so passt beides zum Weg und kein Fuß rutscht.
     const geht = Math.min(1, Math.sqrt(l.v / gehtempo)), links = l.w > 0, w = Math.abs(l.w) * 180 / Math.PI;
     const d = links ? gangart.drehen_links : gangart.drehen_rechts, grad = info[d?.name]?.grad_je_sekunde ?? 64, dreht = l.v < 0.02 ? Math.min(1, Math.sqrt(w / grad)) : 0;
@@ -148,7 +183,7 @@ export function neuerKoerper(gltf) {
       const b = ortVon(f.ballen, new V()), r = gier(f.ballen), eilt = f.b && dt ? Math.hypot(b.x - f.b.x, b.z - f.b.z) / dt : 0;
       const unten = b.y - tief < ballenhoehe + 0.012 && (f.fest || l.v < 0.02 || eilt < 0.3 + 0.45 * l.v); // streicht er noch dicht über den Boden, steht er nicht
       if (f.hebt > 0) { // kleiner Schritt im Stand
-        f.hebt = Math.max(0, f.hebt - dt / 0.42);
+        f.hebt = Math.max(0, f.hebt - (dt * Math.max(1, l.eile ?? 1)) / 0.42);
         const n = weich(1 - f.hebt); f.dx = f.vx * (1 - n); f.dz = f.vz * (1 - n); f.dr = f.vr * (1 - n);
         f.hub = f.hoch * Math.sqrt(Math.max(0, Math.sin(Math.PI * n)));
         if (!f.hebt) { f.fest = false; f.hub = 0; }
@@ -200,30 +235,43 @@ export function neuerKoerper(gltf) {
     beuge(K[`upperarm_${s}`], K[`lowerarm_${s}`], hand, ziel);
     richte(hand, lage);
   }
+  // Die Mitte der Handfläche, vom Handgelenk aus: Der Clip selbst sagt, wo sie beim Zufassen ist.
+  const flaechen = new Map();
+  function missFlaechen() {
+    for (const [name, i] of Object.entries(info)) {
+      const m = ziel(name), von = (i.haelt ?? i.gedrueckt)?.[0] ?? i.klinke_ab;
+      if (!m || i.schleife || von === undefined) continue;
+      const a = aktion(name), s = /_l$/.test(name) ? 'l' : 'r';
+      for (const g of GANG) g.handlung.setEffectiveWeight(0);
+      a.handlung.time = von + 0.02; a.handlung.setEffectiveWeight(1); mischer.update(0); huelle.updateMatrixWorld(true);
+      flaechen.set(name, K[`hand_${s}`].worldToLocal(nachWelt(m, new V()))); lasse(a);
+    }
+  }
+  const handflaeche = (g, aus) => K[`hand_${g.seite}`].localToWorld(aus.copy(g.flaeche));
+  // Wie weit ist der Griff gerade außer Reichweite?
+  const fehltArm = (s, v) => ortVon(K[`upperarm_${s}`], _c).distanceTo(ortVon(K[`hand_${s}`], _d).add(v)) - LANG[s];
   function fuehreHaende() {
     for (const s of stapel) {
       const g = s.griff;
       if (!g) continue;
-      const w = g.gewicht(s.t) * s.g, ziel = w > 0 && g.ziel();
-      if (!ziel) continue;
-      if (g.teil && s.t >= g.von) { // Sie hat die Klinke gefasst, jetzt geht die Hand mit dem Blatt mit.
-        const hand = K[`hand_${g.seite}`], ort = ortVon(hand, new V());
-        g.teil.updateWorldMatrix(true, false);
-        const fehlt = (z) => ortVon(K[`upperarm_${g.seite}`], _c).distanceTo(z) - LANG[g.seite];
-        if (!g.fest) { g.weit = Math.max(0, fehlt(new V().copy(ziel).sub(nachWelt(g.soll, _c)).add(ort))) + 0.03; fuehreHand(g.seite, _z.copy(ziel).sub(nachWelt(g.soll, _c)).clone(), w); g.fest = g.teil.worldToLocal(ortVon(hand, new V())); continue; }
-        const v = _z.copy(g.fest).applyMatrix4(g.teil.matrixWorld).sub(ort);
-        if (g.los === undefined && (s.t > g.bis || fehlt(_s.copy(ort).add(v)) > g.weit || fehlt(_s) < -0.27 || (!info[s.name].klinke && v.length() > 0.28))) { // eine Schranktür schiebt sie nur an, sie schwingt weiter
-          g.los = s.t; g.bleibt ??= v.clone();
-          if (s.t < g.bis && s === oben() && !info[s.name].klinke) { g.sinkt = true; spiele('gang', { ueber: 0.9 }); } // vor dem Ende des Griffs: Der Arm sinkt gleich, sonst höbe ihn der Clip noch einmal
-        }
-        if (g.los === undefined) { fuehreHand(g.seite, v.clone(), s.g); g.bleibt = v.clone(); } else fuehreHand(g.seite, g.bleibt.clone(), s.g * (g.sinkt ? 1 : 1 - weich((s.t - g.los) / 0.4))); // Reicht der Arm nicht weiter, lässt sie los.
+      let w = g.gewicht(s.t) * s.g;
+      const ziel = g.ziel();
+      g.fasst = false; g.abstand = g.flaeche && ziel ? handflaeche(g, _s).distanceTo(ziel) : null;
+      if (w <= 0 || !ziel) continue;
+      const frei = _z.copy(ziel).sub(nachWelt(g.soll, _s)).clone();
+      if (g.flaeche) { // Auf den letzten Zentimetern zählt die Handfläche. Danach geht sie mit dem Griff mit, so weit der Arm reicht, dann öffnet sie sich.
+        const nah = weich((s.t - g.von + 0.3) / 0.26); frei.lerp(handflaeche(g, _s).sub(ziel).negate(), nah);
+        const weit = fehltArm(g.seite, frei);
+        g.fehlt = weit;
+        if (s.t >= g.von && weit > BEUGT) g.weg = Math.max(g.weg ?? 0, weich((weit - BEUGT) / 0.07));
+        w *= 1 - (gestellt ? weich((weit - BEUGT) / 0.07) : g.weg ?? 0);
+        fuehreHand(g.seite, frei, w);
+        g.abstand = handflaeche(g, _s).distanceTo(ziel); g.fasst = w > 0.97 && s.t >= g.von - 0.02 && g.abstand < 0.02;
         continue;
       }
-      const v = _z.copy(ziel).sub(nachWelt(g.soll, _s));
-      if (v.length() > 0.75) continue; // das wäre keine Bewegung mehr, sondern ein Zerren
-      const auch = v.clone();
-      fuehreHand(g.seite, auch, w);
-      if (g.beide) fuehreHand(g.seite === 'l' ? 'r' : 'l', auch, w);
+      if (frei.length() > 0.75) continue; // das wäre keine Bewegung mehr, sondern ein Zerren
+      fuehreHand(g.seite, frei, w);
+      if (g.beide) fuehreHand(g.seite === 'l' ? 'r' : 'l', frei, w);
     }
     if (arm && arm.w > 0) { // im Sitzen zur Seite greifen
       const spitze = ortVon(K[`index_03_${arm.s}`] ?? K[`hand_${arm.s}`], _s), v = _z.copy(arm.ziel).sub(spitze);
@@ -334,6 +382,7 @@ export function neuerKoerper(gltf) {
       }
       g.g = 0; g.t = g.anfang; gangart.stehen.g = 1; mische(0); mischer.update(0);
     }
+    missFlaechen(); mische(0); mischer.update(0);
     for (const n of nachgefuehrt) n.q.copy(n.k.quaternion);
   }
   // Liegt sie im Bett? Auf der Kante, mit der Decke in der Hand, noch nicht.
@@ -349,7 +398,7 @@ export function neuerKoerper(gltf) {
   function ziel(name) { const i = info[name] ?? {}, p = i.ziel ?? i.hahn ?? i.knopf ?? i.klinke ?? i.zeitung_liegt ?? info[`${name}_an`]?.hahn; return p ? punkt(p) : null; }
 
   return {
-    huelle, fleck, stoffe, netze, laeufer: l, ballenhoehe, gangart, knochen: K, info, hat, dauer, ziel, platzFuer, spiele, reihe, stapel: () => stapel, fuss, rechne, loese,
+    huelle, fleck, stoffe, netze, laeufer: l, ballenhoehe, gangart, knochen: K, info, hat, dauer, ziel, platzFuer, gangspur, stelleHaltung, get gestellt() { return !!gestellt; }, fasst: (name) => (info[name]?.haelt ?? info[name]?.gedrueckt)?.[0] ?? info[name]?.klinke_ab ?? 0, handort: (s, aus = new V()) => ortVon(K[`hand_${s}`], aus), spiele, reihe, stapel: () => stapel, fuss, rechne, loese,
     oben, vorbei,
     get imBett() { return imBett(); }, get traegt() { return traegt; }, set traegt(name) { traegt = name; },
     get liegt() { return liegt; }, set liegt(an) { liegt = an; },
@@ -360,8 +409,9 @@ export function neuerKoerper(gltf) {
     set deckkraft(a) { da = a; huelle.visible = a > 0; for (const m of stoffe) m.opacity = a; fleck.visible = a > 0; fleck.material.opacity = a * (liegt ? 0.3 : 0.42); }, get deckkraft() { return da; },
   };
 }
+const BEUGT = 0.12; // so viel holt sie heraus, indem sie sich vorbeugt
 const FREI = 0.024; // so hoch geht ein Fuß im Schritt mindestens
-const LIEGEND = /^(bett_|boden_)/, NAHT = /^(bett|zeitung_(hinsetzen|lesen|aufstehen)$)/; // NAHT: Anfang und Ende passen genau aneinander, dazwischen braucht es keinen Übergang
+const LIEGEND = /^(bett_|boden_|stuerzen)/, NAHT = /^(bett|stuerzen|boden|zeitung_(hinsetzen|lesen|aufstehen)$)/; // NAHT: Anfang und Ende passen genau aneinander, dazwischen braucht es keinen Übergang
 function fleckbild() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), v = g.createRadialGradient(32, 32, 2, 32, 32, 32);

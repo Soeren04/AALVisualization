@@ -2,27 +2,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=66ed3dd77a';
-import { GERAETE } from './geraete.js?v=66ed3dd77a';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=66ed3dd77a';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=66ed3dd77a';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=66ed3dd77a';
-import { neueFigur } from './figur.js?v=66ed3dd77a';
-import { FILM, WEITERE } from './sim/film.js?v=66ed3dd77a';
-import { standflaechen, nachWand } from './zerlegen.js?v=66ed3dd77a';
-import { neueBewegung } from './bewegung.js?v=66ed3dd77a';
-import { neueLeuchten } from './leuchten.js?v=66ed3dd77a';
-import { neueDinge } from './dinge.js?v=66ed3dd77a';
-import { klang } from './klang.js?v=66ed3dd77a';
-import { neuesAnfassen } from './anfassen.js?v=66ed3dd77a';
-import { neueBuendel } from './buendeln.js?v=66ed3dd77a';
-import { neuerSchrank } from './ki/schrank.js?v=66ed3dd77a';
-import { neueSimulation } from './sim/simulation.js?v=66ed3dd77a';
-import { neueSchattenkarte } from './schattenkarte.js?v=66ed3dd77a';
-import { neuesWasser } from './wasser/wasser.js?v=66ed3dd77a';
-import { neuerAnschluss } from './brand/anschluss.js?v=66ed3dd77a';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=66ed3dd77a';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=66ed3dd77a';
+import { platzhalter } from './platzhalter.js?v=2dbea4fb4c';
+import { GERAETE } from './geraete.js?v=2dbea4fb4c';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=2dbea4fb4c';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=2dbea4fb4c';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=2dbea4fb4c';
+import { neueFigur } from './figur.js?v=2dbea4fb4c';
+import { FILM, WEITERE } from './sim/film.js?v=2dbea4fb4c';
+import { standflaechen, nachWand } from './zerlegen.js?v=2dbea4fb4c';
+import { neueBewegung } from './bewegung.js?v=2dbea4fb4c';
+import { neueLeuchten } from './leuchten.js?v=2dbea4fb4c';
+import { neueDinge } from './dinge.js?v=2dbea4fb4c';
+import { klang } from './klang.js?v=2dbea4fb4c';
+import { neuesAnfassen } from './anfassen.js?v=2dbea4fb4c';
+import { neueBuendel } from './buendeln.js?v=2dbea4fb4c';
+import { neuerSchrank } from './ki/schrank.js?v=2dbea4fb4c';
+import { neueSimulation } from './sim/simulation.js?v=2dbea4fb4c';
+import { neueSchattenkarte } from './schattenkarte.js?v=2dbea4fb4c';
+import { neuesWasser } from './wasser/wasser.js?v=2dbea4fb4c';
+import { neuerAnschluss } from './brand/anschluss.js?v=2dbea4fb4c';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=2dbea4fb4c';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=2dbea4fb4c';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -542,7 +542,7 @@ gezeichnetes.traverse = (tu) => szene.traverse((o) => { if (o.layers.mask !== 2)
 const LICHTER = { hoch: [2, 6], mittel: [2, 5], niedrig: [0, 5] }; // Lampen mit Schatten, Lampen ohne. Mehr Schatten passen nicht in die 16 Bilder je Material
 const allePunktlichter = () => [...punktlichter, ...leuchten.lichter()];
 const mitSchatten = (l, q) => (nachtlichter.includes(l) ? q !== 'niedrig' : q === 'hoch');
-let lichtstufe = null, lichtauftrag = 0, aufwaermen = false, lichtlauf = Promise.resolve();
+let lichtstufe = null, lichtauftrag = 0, aufwaermen = false, lampenProbe = false, lichtlauf = Promise.resolve();
 function stelleLichterEin(q) { return (lichtlauf = baueLichter(q)); }
 async function baueLichter(q) {
   const nr = ++lichtauftrag, probe = new THREE.Group(), echte = allePunktlichter();
@@ -565,7 +565,7 @@ async function baueLichter(q) {
 }
 // Vor jedem Bild: Punktlichter nur, wenn eins brennt, und Schatten nur für die, die brennen.
 function pruefePunktlichter() {
-  const alle = allePunktlichter(), an = !!lichtstufe && (aufwaermen || alle.some((l) => l.intensity > 0));
+  const alle = allePunktlichter(), an = !!lichtstufe && (aufwaermen || lampenProbe || alle.some((l) => l.intensity > 0));
   for (const l of alle) {
     l.visible = an;
     if (!an || !l.castShadow) continue;
@@ -1483,7 +1483,7 @@ async function ladeBilder(wurzel) {
 // Margarete kommt erst, wenn die Wohnung schon steht, und zeigt sich, sobald die Grafikkarte sie kennt. Lädt sie nicht, bleibt der Platzhalter.
 const figurDa = (async () => {
   try {
-    const gltf = await new GLTFLoader().loadAsync('modell/margarete.glb?v=9de38b84a6');
+    const gltf = await new GLTFLoader().loadAsync('modell/margarete.glb?v=f8dfbf01ee');
     if (amHandy.matches) await macheKleiner(gltf.scene);
     await new Promise((r) => { setTimeout(r, 450); }); await lichtlauf;
     const stoffe = simulation.figur.bereite(gltf), uebersetze = () => renderer.compile(stoffe, kamera, szene);
@@ -1508,7 +1508,34 @@ const figurDa = (async () => {
   } catch (fehler) { console.warn('Margaretes Figur lässt sich nicht laden, der Platzhalter bleibt.', fehler); return false; }
 })();
 
-figurDa.then(() => brand.bereiteVor()); // damit der erste Brand nicht warten muss
+// Die Schattenfassungen, eine nach der anderen und nur, solange niemand scrollt: einmal ohne, einmal mit Lampen.
+async function waermeSchatten() {
+  let gescrollt = 0;
+  const zeichen = new THREE.Sprite(new THREE.SpriteMaterial({ map: markenMaterial.map, transparent: true, depthTest: false, toneMapped: false })); // wie die Zeichen in effekte.js
+  const brocken = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshStandardMaterial(), 1); // wie die Trümmer in truemmer.js
+  brocken.visible = false; brocken.castShadow = true; szene.add(brocken);
+  const merke = () => { gescrollt = performance.now(); }, warte = (ms) => new Promise((r) => { setTimeout(r, ms); });
+  addEventListener('scroll', merke, { passive: true });
+  for (const mit of [false, true]) {
+    if (mit && !allePunktlichter().length) break;
+    lampenProbe = mit;
+    schattenkarte.sammle(szene);
+    const alle = allePunktlichter(), vorher = alle.map((l) => l.visible), uebersetze = () => renderer.compile(zeichen, kamera, szene);
+    for (const l of alle) l.visible = mit;
+    if (stil) stil.fuerZiel(uebersetze); else uebersetze();
+    alle.forEach((l, i) => { l.visible = vorher[i]; });
+    for (let bilder = 0, offen = 1; offen; bilder++) {
+      while (performance.now() - gescrollt < 500 || document.hidden) await warte(100);
+      if (!mit || bilder) offen = schattenkarte.bitte(); // die Schatten rechnen mit den Lampen des Bildes davor
+      zeichne();
+      await warte(60);
+    }
+  }
+  lampenProbe = false;
+  szene.remove(brocken);
+  removeEventListener('scroll', merke);
+}
+figurDa.then(waermeSchatten).then(() => brand.bereiteVor()); // damit der erste Brand nicht warten muss
 
 // Nur zum Prüfen in der Konsole.
 window.wohnung = { figurDa, ganz: schattenNeu, get schrank() { return schrank; }, bewegung, wasser, brand, stil, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation, blaettern, betritt, zurueck, spiele, auge, lage: () => jetzt };

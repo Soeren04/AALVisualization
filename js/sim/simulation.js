@@ -1,17 +1,19 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=66ed3dd77a';
-import { SPIEL } from './film.js?v=66ed3dd77a';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=66ed3dd77a';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=66ed3dd77a';
-import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=66ed3dd77a';
-import { neuerKnopfgang } from './knopf.js?v=66ed3dd77a';
-import { antworten } from './anzeige.js?v=66ed3dd77a';
-import { neuerRauch } from './rauch.js?v=66ed3dd77a';
-import { neueMargarete, SITZE } from './margarete.js?v=66ed3dd77a';
-import { neueTueren } from './tueren.js?v=66ed3dd77a';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=66ed3dd77a';
+import { neueLogik, STD, TAG } from './logik.js?v=2dbea4fb4c';
+import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=2dbea4fb4c';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=2dbea4fb4c';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=2dbea4fb4c';
+import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=2dbea4fb4c';
+import { neuerKnopfgang } from './knopf.js?v=2dbea4fb4c';
+import { antworten } from './anzeige.js?v=2dbea4fb4c';
+import { neuerRauch } from './rauch.js?v=2dbea4fb4c';
+import { neueMargarete, SITZE } from './margarete.js?v=2dbea4fb4c';
+import { neueTueren } from './tueren.js?v=2dbea4fb4c';
+import { neueGriffe } from './griffe.js?v=2dbea4fb4c';
+import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=2dbea4fb4c';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=2dbea4fb4c';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -25,19 +27,21 @@ const LAUTSPRECHER = { flur: 'GERAET_20_Lautsprecher_Flur', schlafzimmer: 'GERAE
 // Brandherd: Möbelstück und Höhe
 const HERD = { Kueche: ['MOEBEL_Kueche_Topf', 1.0], Wohnzimmer: ['MOEBEL_Wohnzimmer_Ohrensessel', 0.5], Schlafzimmer: ['MOEBEL_Nachttisch', 0.56], Gaestezimmer: ['MOEBEL_Gaestezimmer_Schreibtisch', 0.76], Flur: ['MOEBEL_Kommode', 0.82], Bad: ['MOEBEL_Bad_Waeschekorb', 0.45] };
 const PLATZ = { bett: [7.55, 7.3, 0.62], bettkante: [7.76, 6.5], schlafzimmer: [6.9, 5.7], flur: [2.5, 3.9], kueche: [1.1, 1.9], bad: [7.55, 1.55], wohnzimmer: [3.2, 6.9], gaestezimmer: [5.2, 2.2], balkon: [3.41, 9.68], draussen: [-0.75, 3.95] };
-const STURZ = [7.25, 1.95];
-const LIEGT = { bett: 0, bad: 1.2 }; // wohin der Kopf zeigt, Winkel im Grundriss
+const TUERSCHNITT = FILM.find((s) => s.id === 'tuer').schnitt;
+const LIEGT = { bett: 0, bad: Math.PI / 2 }; // wohin der Kopf zeigt, Winkel im Grundriss
+const STURZ = [7.5, 1.95, 90]; // wo im Bad Platz zum Hinfallen ist, und wohin sie dabei schaut
 const RAUM = { bett: 'Schlafzimmer', bettkante: 'Schlafzimmer', schlafzimmer: 'Schlafzimmer', flur: 'Flur', kueche: 'Kueche', bad: 'Bad', wohnzimmer: 'Wohnzimmer', gaestezimmer: 'Gaestezimmer', balkon: 'Balkon' };
 const RAUMORT = { Schlafzimmer: 'schlafzimmer', Flur: 'flur', Kueche: 'kueche', Bad: 'bad', Wohnzimmer: 'wohnzimmer', Gaestezimmer: 'gaestezimmer', Balkon: 'balkon' };
 const EILIG = /^(bad|herdAnsage|herdAus|notfall|tuer|wasser|ausfall-.+)$/; // Fristen, auf die man beim Zusehen wartet. Der Balkon läuft in Echtzeit
 const el = (tag, mehr = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), mehr); e.append(...kinder.filter((k) => k !== null && k !== undefined)); return e; };
 const knopf = (text, tun, klasse = '') => { const b = el('button', { type: 'button', textContent: text, className: klasse }); b.addEventListener('click', tun); return b; };
 
+const SCHRANK = 'MOEBEL_Medikamentenschrank_Tuer';
 // Was im Ablauf von Hand geschieht: wo sie dafür steht, wohin sie schaut und wo die Hand hinfasst. Die Wirkung kommt erst mit dem Griff.
 const GRIFFE = {
-  schrankAuf: { ort: 'wohnzimmer', platz: [3.98, 6.05], blick: 90, pose: 'greifen_hoch', hand: [4.53, 6.03, 1.6], an: 'MOEBEL_Medikamentenschrank_Tuer' },
-  nimmTabletten: { ort: 'wohnzimmer', platz: [4.36, 6.22], blick: 90, pose: 'greifen_hoch', hand: [4.8, 6.27, 1.43] },
-  schrankZu: { ort: 'wohnzimmer', platz: [3.95, 6.25], blick: 20, pose: 'greifen_hoch', hand: [4.53, 6.03, 1.6], an: 'MOEBEL_Medikamentenschrank_Tuer' },
+  schrankAuf: { ort: 'wohnzimmer', an: SCHRANK, blick: STAND[SCHRANK].blick, auf: true },
+  nimmTabletten: { ort: 'wohnzimmer', platz: TABLETTEN.platz, blick: TABLETTEN.blick, pose: TABLETTEN.pose, hand: TABLETTEN.hand },
+  schrankZu: { ort: 'wohnzimmer', an: SCHRANK, blick: STAND[SCHRANK].blick },
   herdEin: { ort: 'kueche', platz: [0.95, 1.55], blick: 270, pose: 'greifen', hand: [0.525, 1.48, 0.93], danach: { ort: 'kueche', platz: [0.86, 1.36], blick: 270, pose: 'ruehren' } },
   herdAus: { ort: 'kueche', platz: [0.95, 1.55], blick: 270, pose: 'greifen', hand: [0.525, 1.48, 0.93] },
   besuchsknopf: { ort: 'flur', platz: [0.5, 3.68], blick: 180, pose: 'knopf_druecken', hand: [0.5, 3.25, 1.05] },
@@ -55,7 +59,10 @@ export function neueSimulation(api) {
   const sichtbar = {}; // Handy -> Restzeit in Sekunden
 
   // ---------- 3D ----------
-  const tueren = neueTueren(daten, bewegung), signale = neueSignale(szene), markierung = neueMargarete(neueMarkierung(api.figur), { tueren: { ...tueren, oeffne(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = true; tueren.oeffne(n); }, schliesse(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = false; tueren.schliesse(n); } }, frei: api.frei }), spur = neueSpur(), flammen = neueFlammen();
+  const tueren = neueTueren(daten, bewegung), griffAn = neueGriffe(bewegung), signale = neueSignale(szene), markierung = neueMargarete(neueMarkierung(api.figur), { tueren: { ...tueren, oeffne(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = true; tueren.oeffne(n); }, schliesse(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = false; tueren.schliesse(n); } }, frei: api.frei, blaetter: () => bewegung.sperren({ x: 99, y: 99 }), griff: griffAn, bringe: fuehreTeil }), spur = neueSpur(), flammen = neueFlammen();
+  // Ein Teil, das ihre Hand führt. Der Schatten der Wohnung wird erst neu gerechnet, wenn es steht.
+  let gefuehrt = 0;
+  function fuehreTeil(n, a) { bewegung.stelle(n, STAND[n] ? sollFuer(a) : a, true); gefuehrt = 2; api.zeichne(); }
   const rauchkoerper = neuerRauchkoerper(daten, 8);
   const feuerlicht = new THREE.PointLight(0xffa95e, 0, 7, 1.7);
   feuerlicht.shadow.mapSize.setScalar(512); feuerlicht.shadow.bias = -0.004; feuerlicht.shadow.normalBias = 0.03; feuerlicht.shadow.camera.near = 0.05;
@@ -81,11 +88,12 @@ export function neueSimulation(api) {
   const tuer = (raum, offen, sofort) => bewegung.stelle(`TUER_${raum}_Blatt`, offen ? 1 : 0, sofort);
   // Fächer vor heute sind schon geleert, ihre Klappen stehen offen.
   let schrankInHand = false; // Dann stellt jemand den Schrank selbst.
-  function zeigeFaecher(sofort = false) {
+  let hand = null, schrankweit = 1; // hand: der Griff aus einem Ablauf, den sie gerade tut. schrankweit: So weit steht der Medikamentenschrank offen, wenn er offen ist
+  function zeigeFaecher(sofort = false, s = l.s) {
     if (schrankInHand) return;
-    const heute = (l.s.wochentag + Math.floor(l.s.zeit / TAG)) % 7;
+    const heute = (s.wochentag + Math.floor(s.zeit / TAG)) % 7;
     faecher.forEach((n, i) => {
-      const leer = i < heute || (i === heute && l.s.fach === 'leer');
+      const leer = i < heute || (i === heute && s.fach === 'leer');
       bewegung.stelle(n, leer ? 1 : 0, sofort);
       if (tabletten[i]) tabletten[i].visible = !leer;
     });
@@ -186,7 +194,7 @@ export function neueSimulation(api) {
   function fuehreFigur(dt) {
     const gemuetlich = vonSelbst() || pfad === zimmerweg || knopfgang.phase || (taetig && !pfad.length), reglos = szenario.id === 'bad' && !l.s.aktiv && !pfad.length;
     const hoert = !!spricht && !knopfgang.phase && l.s.aktiv && l.s.ort !== 'bett';
-    const geht = markierung.fuehre(dt, { pfad, eilig: !gemuetlich, hoert, haelt: hoert && gehoert < 3.5, schliesst: !l.s.notfall && !l.s.rauchAlarm && !simApi.brennt(), ort: l.s.ort === 'bett' && !pfad.length ? 'bett' : reglos ? 'boden' : null, richtung: LIEGT.bad });
+    const geht = markierung.fuehre(dt, { pfad, eilig: !gemuetlich, hoert, haelt: hoert && gehoert < 3.5, schliesst: !l.s.notfall && !l.s.rauchAlarm && !simApi.brennt(), ort: l.s.ort === 'bett' && !pfad.length ? 'bett' : reglos ? 'boden' : null, platz: STURZ });
     gehoert = hoert ? gehoert + dt : 0;
     if (l.s.ort === 'bett' && !pfad.length && markierung.frei) markierung.setzeSich('bett');
     if (!pfad.length && markierung.frei && markierung.koerper.oben().name === 'gang' && l.s.aktiv) {
@@ -221,56 +229,59 @@ export function neueSimulation(api) {
   }
 
   // ---------- Leerlauf ----------
-  const teilOffen = (n) => { const t = bewegung.teile.get(n); return t ? t.soll > 0.5 : undefined; };
-  // Eine Tätigkeit aus leerlauf.js: Die Hand fasst zu, wenn etwas auf- oder zugeht, und bleibt so lange am Griff, wie der Arm reicht.
+  const teilOffen = (n) => { const t = bewegung.teile.get(n); return t ? t.soll > 0.02 : undefined; };
+  // Eine Tätigkeit aus leerlauf.js. Schritt für Schritt: [anfangen, ist es zu Ende?]
   let taetig = null;
-  function neueHandgriffe({ pose, hand, teile = [], dauer }) {
-    const o = teile.length ? bewegung.teile.get(teile[0][0])?.o : null, info = markierung.koerper.info[pose], fasst = info?.haelt?.[0] ?? 0;
-    const punkt = o && o.worldToLocal(welt(...hand)), ziel = o ? () => { o.updateWorldMatrix(true, false); return o.localToWorld(griffort.copy(punkt)); } : hand;
-    const wann = !info || info.schleife || !fasst ? [0] : o ? [teile[0][1] - fasst, Math.min(dauer - markierung.koerper.dauer(pose) + 0.6, teile[0][2] - fasst)] : [0, Math.max(3.6, dauer - markierung.koerper.dauer(pose))];
-    // Ist es lange genug offen, greift sie dazwischen hinein.
-    const lang = o && fasst ? markierung.koerper.dauer(pose) : 0, mitte = lang && !/^FENSTER/.test(o.name) && (wann[0] + wann[1] + fasst) / 2 + 0.2, hinein = mitte && wann[1] - mitte > lang - 0.4 ? mitte : null;
-    if (hinein) wann.splice(1, 0, hinein);
-    let t = 0;
-    return (dt) => {
-      while (wann.length && t >= wann[0]) { const von = wann.shift(), innen = von === hinein; if (pose !== 'stehen') markierung.tue(pose, { hand: innen ? hand : ziel, teil: innen ? null : o, ab: Math.max(0, t - von) }); }
+  const steht = () => markierung.frei && markierung.koerper.oben().name === 'gang';
+  function neueReihe(schritte) {
+    let t = 0, los = false, griff = null;
+    const weiter = (dt) => {
+      if (!schritte.length) return;
+      if (!los) { los = true; t = 0; griff = schritte[0][0]() ?? null; if (!griff?.schritt) griff = null; return; }
       t += dt;
+      if (griff ? !griff.schritt(dt) && steht() : t > 0.1 && schritte[0][1](t)) { schritte.shift(); los = false; griff = null; }
     };
+    weiter.laeuft = () => schritte.length > 0;
+    weiter.spring = () => { schritte.length = 0; };
+    return weiter;
   }
+  const fasse = (name, nach, mehr) => neuerHandgriff({ figur: markierung, griff: griffAn, bewegung, stelle: fuehreTeil }, name, nach, mehr);
+  // Öffnen, hineinsehen, wieder schließen. Kommt sie nicht an den Griff, bleibt es zu.
+  function neueOeffnung({ teil, dauer, nurZu }) {
+    const zu = [() => (teilOffen(teil) ? fasse(teil, 0) : null), steht];
+    return neueReihe(nurZu ? [zu] : [[() => fasse(teil, STAND[teil].weit), steht], [() => {}, (t) => t > dauer || !teilOffen(teil)], zu]);
+  }
+  // Hahn auf, Hände waschen, Hahn zu. Das Wasser läuft erst, wenn ihre Hand den Hebel umlegt.
+  function neueWaesche({ hahn, pose, hand }, dreh) {
+    const klick = (an) => () => fasse(hahn, an ? 1 : 0, { klick: () => dreh(an) });
+    return neueReihe([[klick(true), steht], [() => { markierung.tue(pose, { hand }); }, (t) => t > 5.5], [() => markierung.lass(), steht], [klick(false), steht]]);
+  }
+  const neuerGriff = ({ pose, hand, dauer }) => neueReihe(pose === 'stehen' ? [] : [[() => { markierung.tue(pose, { hand }); }, (t) => t > dauer]]);
   // Etwas holen, sich damit hinsetzen und es zurückbringen. Jeder Schritt beginnt, wenn der davor zu Ende ist.
   function neueFolge({ pose, platz, blick, folge: { weg, sitz, dort, zurueck } }) {
-    const sitzt = () => markierung.sitzt === 'sitzt', steht = () => markierung.frei && markierung.koerper.oben().name === 'gang';
-    const schritte = [[() => markierung.tue(pose), steht], [() => markierung.geheHin(weg), steht], [() => markierung.setzeSich(sitz), sitzt], [() => {}, () => t > dort], [() => markierung.steheAuf(), steht],
+    const sitzt = () => markierung.sitzt === 'sitzt';
+    const schritte = [[() => markierung.tue(pose), steht], [() => markierung.geheHin(weg), steht], [() => markierung.setzeSich(sitz), sitzt], [() => {}, (t) => t > dort], [() => markierung.steheAuf(), steht],
       [() => markierung.geheHin([...weg].reverse().concat([ort]), blick), steht], [() => markierung.tue(zurueck), steht]];
     const p = markierung.gruppe.position, ort = [p.x, -p.z];
     markierung.ablage = { weg, platz: ort, blick, clip: zurueck, nah: () => api.raumBei(p.x, -p.z, daten) === 'Wohnzimmer' };
-    let t = 0, los = false;
-    const weiter = (dt) => {
-      if (!schritte.length) return;
-      if (!los) { los = true; t = 0; schritte[0][0](); return; }
-      t += dt;
-      if (t > 0.1 && schritte[0][1]()) { schritte.shift(); los = false; }
-    };
-    weiter.laeuft = () => schritte.length > 0;
-    return weiter;
+    return neueReihe(schritte);
   }
-  const griffort = new THREE.Vector3();
   let eigenerPfad = null; // so bleibt ein Weg, den ein Klick vorgibt, unberührt
   let zimmerweg = null; // von selbst in ein anderes Zimmer: gemächlich, die Türen gehen dabei auf
   const vonSelbst = () => pfad === eigenerPfad && pfad.length > 0;
   const leerlauf = neuerLeerlauf({
     geh(punkte, tat) {
-      const platz = tat.hand ? markierung.platzFuer(tat) : tat.platz;
-      pfad = eigenerPfad = [...punkte.slice(0, -1), platz].map(([x, y]) => welt(x, y, 0.03));
+      const platz = tat.hand && !tat.hahn ? markierung.platzFuer(tat) : tat.platz;
+      pfad = eigenerPfad = [...(markierung.echt ? [] : punkte.slice(0, -1)), platz].map(([x, y]) => welt(x, y, 0.03));
       if (markierung.echt) markierung.schautDannNach(tat.blick ?? null);
     },
-    tue(tat) { taetig = !markierung.echt || tat.sitz ? null : tat.folge ? neueFolge(tat) : neueHandgriffe(tat); if (tat.sitz && markierung.echt) markierung.setzeSich(tat.sitz); },
+    tue(tat, dreh) { taetig = !markierung.echt || tat.sitz ? null : tat.folge ? neueFolge(tat) : tat.teil ? neueOeffnung(tat) : tat.hahn ? neueWaesche(tat, dreh) : neuerGriff(tat); if (tat.sitz && markierung.echt) markierung.setzeSich(tat.sitz); },
     lass() { taetig = null; if (markierung.echt) { markierung.lass(); markierung.steheAuf(); } },
     wechsle(ort) { l.geh(ort); nachTat(); zimmerweg = pfad; },
     nochDabei: () => !!taetig?.laeuft?.(),
     da: () => !pfad.length, halt() { if (vonSelbst()) pfad = []; },
     zeige(ort) { if (GERAET[ort] && l.lebt(ort)) pulsiere(ort); }, // nur der Ring, die Logik erfährt davon nichts
-    offen: teilOffen, stelle: (n, an) => bewegung.stelle(n, an ? 1 : 0),
+    offen: teilOffen,
     hahnFrei: (n) => !!wasser && !wasser.offen && teilOffen(n) === false && !wasser.stand.becken[/Kueche/.test(n) ? 'Spuele' : 'Waschbecken'].stoepsel,
     hahnAn: teilOffen, hahn(n, an) { if (teilOffen(n) !== an) wasser.klick(n); },
   });
@@ -282,15 +293,18 @@ export function neueSimulation(api) {
     }), l.nachts(), darfWandern(l.s, { frei: szenario === FREI && !schrankInHand && !api.schnittTeil(), nachts: l.nachts(), hahnAuf: simApi.hahnAuf() }));
   }
 
-  function gleicheAb() { // Aktoren in 3D nachziehen
-    const s = l.s;
-    api.setzeNachtlichter({ Schlafzimmer: l.lichtAn('schlafzimmer'), Flur: l.lichtAn('flur'), Bad: l.lichtAn('bad') });
+  // Aktoren in 3D nachziehen. Beim Scrollen gilt, wie weit Margarete ist, und was sie anfasst, bewegt ihre Hand.
+  function gleicheAb(im = null) {
+    const s = im ?? l.s, licht = im ? (r) => im.licht[r] : l.lichtAn;
+    api.setzeNachtlichter({ Schlafzimmer: licht('schlafzimmer'), Flur: licht('flur'), Bad: licht('bad') });
     for (const n of [1, 2, 3, 4]) api.leuchte(`Kochfeld_Sensortasten_Zone_${n}`, s.herdTeile.has(`Zone_${n}`) ? 0xff3a10 : null);
     gluten.forEach((m, i) => { if (m) m.visible = s.herdTeile.has(`Zone_${i + 1}`); });
     api.leuchte('Backofen_Sensortasten_Innenlicht', s.herdTeile.has('ofen') ? 0xffb050 : null);
-    tuer('Wohnungstuer', s.tuerOffen);
-    if (!schrankInHand) schranktuer.forEach((n) => bewegung.stelle(n, s.schrankOffen ? 1 : 0));
-    zeigeFaecher();
+    if (!im || !markierung.echt) {
+      tuer('Wohnungstuer', s.tuerOffen);
+      if (!schrankInHand && !(hand && hand.name === SCHRANK)) schranktuer.forEach((n) => bewegung.stelle(n, s.schrankOffen ? sollFuer(schrankweit) : 0));
+    }
+    zeigeFaecher(false, s);
     api.zeichne();
   }
 
@@ -345,8 +359,6 @@ export function neueSimulation(api) {
   }
   // ---------- Handgriffe im Ablauf ----------
   let griffe = [], nachGriff = [];
-  const griffpunkte = {}; // auf dem beweglichen Teil, gemessen solange alles zu ist
-  for (const { an, hand } of Object.values(GRIFFE)) { const o = an && bewegung.teile.get(an)?.o; if (o) { o.updateWorldMatrix(true, false); griffpunkte[an] = o.worldToLocal(welt(...hand)); } }
   // Dieselbe Logik, nur dass Margarete vorher hingeht und zufasst.
   function vonHand(x) {
     if (!markierung.echt) return x;
@@ -357,24 +369,29 @@ export function neueSimulation(api) {
       return (...a) => { nachTat(); griffe.push({ ...g, t: 0, tun: () => f.apply(o, a) }); };
     } });
   }
-  function fertigGegriffen() { griffe = []; for (const ok of nachGriff.splice(0)) ok(); }
+  function fertigGegriffen() { griffe = []; hand = null; for (const ok of nachGriff.splice(0)) ok(); }
   function greifWeiter(dt) {
     const g = griffe[0];
     if (!g) return;
     const wirkt = () => { griffe.shift(); g.tun?.(); if (g.danach && szenario !== FREI && l.s.herdTeile.has('Zone_1')) griffe.push({ ...g.danach, t: 0 }); nachTat(); if (!griffe.length) fertigGegriffen(); };
     g.t += dt;
-    if (g.t > 45 || (g.ort && g.ort !== l.s.ort)) { wirkt(); return; }
-    if (g.lauf) { if (g.lauf.t >= (markierung.koerper.info[g.pose].haelt ?? markierung.koerper.info[g.pose].gedrueckt)[0]) wirkt(); return; }
+    if (g.t > 45 || (g.ort && g.ort !== l.s.ort)) { hand = null; wirkt(); return; }
+    if (hand) return;
+    if (g.lauf) { const [ab, bis] = markierung.koerper.info[g.pose].haelt ?? markierung.koerper.info[g.pose].gedrueckt; if (g.lauf.griff?.fasst || g.lauf.t >= (ab + bis) / 2) wirkt(); return; }
     if (g.los && g.tuer) return; // sie ist auf dem Weg zur Klinke
     if (pfad.length || markierung.beschaeftigt) return;
     if (g.tuer) { g.los = true; if (!(g.zu ? kern.x > 0 && markierung.macheZu(g.tuer, wirkt) : markierung.macheAuf(g.tuer, wirkt, kern.x > 0 ? g.platz : null))) wirkt(); return; }
     if (!g.los) {
-      const t = g.an && bewegung.teile.get(g.an).o, p = t && (t.updateWorldMatrix(true, false), t.localToWorld(griffort.copy(griffpunkte[g.an])));
-      g.los = true; pfad = [welt(...markierung.platzFuer(p ? { ...g, hand: [p.x, -p.z, p.y] } : g), 0.03)]; markierung.schautDannNach(g.blick);
+      const s = STAND[g.an];
+      g.los = true; pfad = [welt(...(s ? (g.auf ? s.platz : s.schritt) : markierung.platzFuer(g)), 0.03)]; markierung.schautDannNach(g.blick);
       return;
     }
-    const o = g.an && bewegung.teile.get(g.an)?.o, punkt = griffpunkte[g.an];
-    g.lauf = markierung.tue(g.pose, { hand: o ? () => { o.updateWorldMatrix(true, false); return o.localToWorld(griffort.copy(punkt)); } : g.hand, teil: o });
+    if (g.an) { // Der Kontakt am Schrank meldet das Öffnen mit dem ersten Spalt, das Schließen erst, wenn er zu ist.
+      if (g.auf) schrankweit = STAND[g.an].weit;
+      hand = fasse(g.an, g.auf ? schrankweit : 0, { beiGriff() { if (g.auf) { const f = g.tun; g.tun = null; f(); nachTat(); } }, fertig() { hand = null; wirkt(); if (!g.auf) schrankweit = 1; } });
+      return;
+    }
+    g.lauf = markierung.tue(g.pose, { hand: g.hand });
     if (!g.tun || !g.lauf) wirkt(); // Rühren geht weiter, bis sie weggeht
   }
 
@@ -511,7 +528,7 @@ export function neueSimulation(api) {
     rauch = neuerRauch(daten);
     feuerOrt = null; gerochen = false;
     brand?.zurueck(); bewegung.zurueck(); wasser?.zurueck();
-    zeigeFaecher(true);
+    zeigeFaecher(true); schrankweit = 1;
   }
   function zeigeAnfang() {
     setzeMarke(l.s.ort, true, szenario.ab ?? null); markenOrt = l.s.ort;
@@ -585,7 +602,7 @@ export function neueSimulation(api) {
     const steht = () => !pfad.length && !griffe.length && (!markierung.echt || (!markierung.beschaeftigt && (markierung.sitzt !== 'liegt' || l.s.ort === 'bett')));
     const h = {
       l: vonHand(l), figur: markierung, sim: simApi, knopfgang, druecke, nachts, get s() { return l.s; },
-      sturz: STURZ.slice(0, 2), wc: [7.6, 1.3], becken: [7.12, 1.66],
+      sturz: STURZ.slice(0, 2), wc: [7.6, 1.3], becken: STAND.DETAIL_Bad_Waschtischarmatur_Hebel.platz,
       stunde: () => (l.s.zeit % TAG) / STD, tempo(t) { tempo = t; eile = null; },
       gemeldet: (text) => nachrichten.some((m) => m.text.includes(text)),
       feuerNah: () => { const p = markierung.gruppe.position; return !!feuerOrt && rauch.orte.has(api.raumBei(p.x, -p.z, daten)) && rauch.glut > 0.15; },
@@ -610,10 +627,12 @@ export function neueSimulation(api) {
       // Sie steht am Waschtisch und legt den Hebel um. Beim Aufdrehen ist der Stopfen drin.
       async hahn(an) {
         if (an === simApi.hahnAuf()) return;
-        markierung.schautDannNach(274);
-        const lauf = markierung.tue('greifen', { hand: [6.525, 1.7, 0.985] }), ab = markierung.koerper?.info.greifen.haelt[0] ?? 0;
-        await nach(bis(() => !lauf || lauf.t >= ab, 4));
-        if (an) simApi.hahnAn('Waschbecken'); else simApi.hahnZu();
+        const n = 'DETAIL_Bad_Waschtischarmatur_Hebel', dreh = () => { if (an) simApi.hahnAn('Waschbecken'); else simApi.hahnZu(); };
+        if (!markierung.echt) { dreh(); return; }
+        let los = false;
+        markierung.dann(STAND[n].blick, () => { los = true; hand = fasse(n, an ? 1 : 0, { klick: dreh, fertig() { hand = null; } }); });
+        await nach(bis(() => los && !hand, 12));
+        if (an !== simApi.hahnAuf()) dreh();
         await h.da();
       },
     };
@@ -711,29 +730,30 @@ export function neueSimulation(api) {
     const dazu = v.stelle(sek);
     l = v.l; rauch = v.rauch;
     if (!neu) for (const e of dazu) {
-      if (e.art === 'sensor') pulsiere(e.sensor, e.sensor.startsWith('rauch') ? 0xff3b30 : 0x1fb5a8);
+      if (e.art === 'sensor' && (!markierung.echt || e.sensor.startsWith('rauch'))) pulsiere(e.sensor, e.sensor.startsWith('rauch') ? 0xff3b30 : 0x1fb5a8);
       if (e.art === 'ansage') for (const o of e.orte) for (const warte of [0, 0.45, 0.9]) { const p = ortVon(LAUTSPRECHER[o]); if (p) signale.ring(p, 0xffb648, { groesse: 0.75, dauer: 1.3, warte }); }
     }
     filmNeu ||= neu && !weiter;
     const [x, y, liegt = 0] = v.platz(), ziel = welt(x, y, liegt && l.s.ort === 'bett' ? 0.65 : 0.03);
     kern.copy(ziel);
     if (markierung.lege(liegt > 0.5, LIEGT[l.s.ort])) { markierung.gruppe.position.copy(ziel); spur.leere(); }
-    if (neu && !weiter) { markierung.zeige(false, true); markierung.gruppe.position.copy(ziel); spur.leere(); for (const d of durchgang) d.offen = false; const [, a, b] = v.szene.weg.at(-1); markierung.schaue(Math.atan2(b - y, a - x)); }
-    const stand = JSON.stringify([['schlafzimmer', 'flur', 'bad'].map(l.lichtAn), [...l.s.herdTeile], l.s.tuerOffen, l.s.schrankOffen, l.s.fach]);
-    if (stand !== filmSpiegel) { filmSpiegel = stand; gleicheAb(); }
-    // Die Wohnungstür folgt dem Scrollen, sonst ginge sie bei schnellem Scrollen durch die geschlossene Tür.
-    if (v.szene.tuer) {
-      const [zu, auf] = v.szene.tuer, t = bewegung.teile.get('TUER_Wohnungstuer_Blatt'), a = Math.max(0, Math.min(1, (v.sek - zu) / (auf - zu)));
-      if (t && t.ist !== a) api.schattenNeu();
-      bewegung.stelle('TUER_Wohnungstuer_Blatt', a, true);
-    }
+    if (neu && !weiter) { markierung.zeige(false, true); if (!markierung.echt) markierung.gruppe.position.copy(ziel); spur.leere(); for (const d of durchgang) d.offen = false; }
+    if (!markierung.echt) spiegle(v.sek);
     if (zustand.nacht === l.hellDraussen()) api.setzeLicht(!l.hellDraussen());
     api.zeichne();
   }
-  let filmNeu = false;
+  // Was in der Szene zur Sekunde sek zu sehen ist. war: bis dahin haben sich die Melder schon gezeigt
+  function spiegle(sek, war = sek) {
+    const a = ablauf(film.szene, daten), { wort, stand } = a.bei(sek);
+    if (wort !== filmSpiegel) { filmSpiegel = wort; gleicheAb(stand); }
+    if (sek > war) for (const m of a.melder) if (m.sek > war && m.sek <= sek && !m.sensor.startsWith('rauch')) pulsiere(m.sensor);
+  }
+  let filmNeu = false, filmWar = 0;
   function schrittFilm(dt) {
     if (markierung.echt) {
-      const neu = filmNeu, geht = markierung.filme(dt, { szene: film.szene, sek: film.sek, ort: l.s.ort === 'bett' || film.szene.id === 'nachtlicht' ? 'bett' : 'boden', richtung: LIEGT.bad, neu });
+      const neu = filmNeu, geht = markierung.filme(dt, { szene: film.szene, sek: film.sek, neu }), sek = film.szene.davor ? film.sek : Math.max(markierung.filmzeit.sek, film.szene.feuer ? film.sek : 0);
+      spiegle(sek, neu ? sek : filmWar); filmWar = sek;
+      kern.copy(markierung.gruppe.position);
       filmNeu = false;
       return geht;
     }
@@ -764,6 +784,7 @@ export function neueSimulation(api) {
     }
     if (!film) {
       lebe(dt);
+      if (hand && !hand.schritt(Math.min(0.05, dt)) && hand) hand = null;
       greifWeiter(dt);
       horche(dt);
       const kommt = zufall.schritt(dt, { frei: api.zufaellig() && szenario === FREI && laeuft && !griffe.length && !knopfgang.phase && l.s.ort !== 'draussen' && !l.s.notfall && !l.s.rauchAlarm && !simApi.brennt() && !simApi.hahnAuf(), stunde: (l.s.zeit % TAG) / STD, imBett: l.s.ort === 'bett', s: l.s });
@@ -774,7 +795,7 @@ export function neueSimulation(api) {
     }
     if (l.s.rauch.size && (piepUhr -= dt) <= 0) { piepUhr = 0.8; for (const r of l.s.rauch) pulsiere(`rauch${r}`, 0xff3b30, { groesse: 0.8, dauer: 0.9 }); }
 
-    const ruck = Math.min(0.05, dt), geht = film ? schrittFilm(ruck) : bewegeMarke(ruck), drueckt = knopfgang.schritt(ruck, fragt()) | bewegeKappe(ruck);
+    const ruck = Math.min(0.05, dt), geht = film ? schrittFilm(Math.min(0.1, dt)) : bewegeMarke(ruck), drueckt = knopfgang.schritt(ruck, fragt()) | bewegeKappe(ruck);
     zeigeRinge(ruck);
     puls = Math.max(0, puls - dt);
     if (!film && !markierung.echt) {
@@ -782,11 +803,14 @@ export function neueSimulation(api) {
       const liegt = !pfad.length && (l.s.ort === 'bett' || (szenario.id === 'bad' && !l.s.aktiv));
       if (markierung.lege(liegt, LIEGT[l.s.ort]) && !liegt) steheAuf();
     }
+    const kasten = geraete.get('GERAET_07_Unterverteilung_Herd')?.objekt, davor = !zustand.innen && api.schnitt()[3] === TUERSCHNITT[3]; // hängt an der weggeschnittenen Flurwand und stünde vor ihr in der Luft
+    if (kasten && kasten.visible === davor) { kasten.visible = !davor; api.zeichne(); }
     const da = inDerAnsicht();
     markierung.zeige(da); markierung.gruppe.visible = da;
     const spurt = spur.schritt(ruck, markierung.gruppe.position, geht && !markierung.echt && markierung.gruppe.visible && !api.ruhig.matches);
     const faerbt = markierung.schritt(echt, l.s.aktiv || l.s.ort === 'draussen', puls > 0 && !api.ruhig.matches, ruck);
     if (markierung.bewegt && api.koerperschatten()) api.figurschatten();
+    if (gefuehrt && !--gefuehrt) api.schattenNeu();
     const signal = signale.schritt(dt, kamera);
     // In der freien Ansicht zeigt brand/ das Feuer. Bis es so weit ist und im Film, der auch rückwärts läuft, brennen die einfachen Flammen.
     const lodert = !film && brand?.schritt(laeuft ? dt : 0, { echt: dt, innen: zustand.innen, nacht: zustand.nacht, sie: freiFuerSie }), glut = rauch.glut * (film ? 1 : brand?.einfach ?? 1);
@@ -796,7 +820,7 @@ export function neueSimulation(api) {
     feuerlicht.intensity = glut * (zustand.nacht ? 0.75 : 0.55) * (5.5 + 1.6 * Math.sin(echt * 13.1) * Math.sin(echt * 7.7) + 1.1 * Math.sin(echt * 23.7));
     nebel();
     const fliesst = wasser?.schritt(dt);
-    return lodert || fliesst || signal || geht || drueckt || fragt() || spurt || faerbt || ringe.length > 0 || (puls > 0 && markierung.gruppe.visible) || rauch.glut > 0 || qualmt();
+    return gefuehrt > 0 || lodert || fliesst || signal || geht || drueckt || fragt() || spurt || faerbt || ringe.length > 0 || (puls > 0 && markierung.gruppe.visible) || rauch.glut > 0 || qualmt();
   }
   let standUhr = 0;
   // Wo es nicht brennen darf: ihr Platz, der Weg, den sie gerade geht, und der bis hinaus. Ist sie fort, null
@@ -826,7 +850,7 @@ export function neueSimulation(api) {
     if (!l) return false;
     if (gesperrt(t)) return true;
     if (t.tuer === 'Wohnungstuer') return tat((x) => (x.s.tuerOffen ? x.tuerZu() : x.tuerAuf()));
-    if (schranktuer.includes(t.name)) return tat((x) => (x.s.schrankOffen ? x.schrankZu() : x.schrankAuf()));
+    if (schranktuer.includes(t.name)) { schrankweit = 1; hand = null; return tat((x) => (x.s.schrankOffen ? x.schrankZu() : x.schrankAuf())); }
     if (t.name === heutigesFach()) return tat((x) => x.nimmTabletten());
     if (wasser?.gehoert(t.name)) {
       const satz = wasser.klick(t.name);
@@ -872,6 +896,7 @@ export function neueSimulation(api) {
     // Wer etwas anfasst, ist Margarete.
     beruehre(raum, x, y) { if (l) { zufall.stoere(); leerlauf.stoere(); geheZu(raum, x, y); nachTat(); } },
     schicke(raum, x, y) { if (l) { zufall.stoere(); leerlauf.stoere(); geheZu(raum, x, y, true); nachTat(); } },
+    setze(ort) { l.geh(ort); markenOrt = ort; markenStelle = null; setzeMarke(ort, true); }, // ohne Weg dorthin, für die Prüfungen
     istIn: (raum) => RAUM[l.s.ort] === raum,
     stelleTageszeit(nacht) {
       if (l.hellDraussen() !== nacht) return;

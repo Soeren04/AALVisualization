@@ -5,10 +5,10 @@
 //   boden.rechne(simuliert);                               // sammelt nur
 //   boden.schritt(echt);                                   // einmal je Bild, rechnet höchstens HOECHSTZEIT. Ergebnis: Bewegt sich etwas?
 import * as THREE from 'three';
-import { neueKarte, WAND, TEPPICH } from './karte.js?v=66ed3dd77a';
-import { neuerFluss } from './fluss.js?v=66ed3dd77a';
-import { neuesNass } from './nass.js?v=66ed3dd77a';
-import { fingerabdruck } from '../buendeln.js?v=66ed3dd77a';
+import { neueKarte, WAND, TEPPICH } from './karte.js?v=2dbea4fb4c';
+import { neuerFluss } from './fluss.js?v=2dbea4fb4c';
+import { neuesNass } from './nass.js?v=2dbea4fb4c';
+import { fingerabdruck } from '../buendeln.js?v=2dbea4fb4c';
 
 const STUFEN = { niedrig: { zelle: 0.06, takt: 2, hoechstzeit: 2.2 }, mittel: { zelle: 0.05, takt: 3, hoechstzeit: 3 }, hoch: { zelle: 0.05, takt: 4, hoechstzeit: 3 } }; // hoechstzeit: Millisekunden je Bild für den Fluss
 const ANKUNFT = 2.1;                                                          // Sekunden, bis die gezeichnete Bahn vom Rand den Boden erreicht

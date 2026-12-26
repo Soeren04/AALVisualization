@@ -1,6 +1,6 @@
 // Was Margarete über die Türen wissen muss: wo die Öffnung ist, auf welcher Seite die Angel sitzt, wo die Klinke gerade ist.
 import * as THREE from 'three';
-import { lage } from '../bewegungsart.js?v=66ed3dd77a';
+import { lage } from '../bewegungsart.js?v=2dbea4fb4c';
 
 const WEIT = 100; // Grad: So weit öffnet sie eine Tür, dafür sind ihre Bewegungen gemacht.
 
@@ -38,6 +38,6 @@ export function neueTueren(daten, bewegung) {
     // Um wie viel die Klinke gerade neben der Stelle ist, an der sie bei grad Grad offen wäre
     daneben(n, seite, grad, ziel) { const { t, angel } = griffe.get(n), k = bei(n, seite); k.netz.updateWorldMatrix(true, false); return k.netz.localToWorld(ziel.copy(k.mitte)).sub(k.ort.clone().sub(angel).applyAxisAngle(HOCH, Math.sign(t.winkel) * grad * Math.PI / 180).add(angel)); },
     klinke: (n, seite) => bei(n, seite).ort, // bei geschlossener Tür
-    teil: (n, seite) => bei(n, seite).netz, // der Drücker selbst, er bewegt sich mit dem Blatt
+    klinkeJetzt(n, seite, ziel) { const k = bei(n, seite); k.netz.updateWorldMatrix(true, false); return k.netz.localToWorld(ziel.copy(k.mitte)); }, // sie bewegt sich mit dem Blatt
   };
 }
