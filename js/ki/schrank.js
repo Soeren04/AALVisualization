@@ -1,14 +1,14 @@
 // Der Medikamentenschrank zum Anfassen: Tabletten und Dosen herausnehmen, Tür zu, und das Netz sagt, was es auf dem Kamerabild erkennt.
 import * as THREE from 'three';
-import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=6d988c8091';
-import { neueSchrankkamera } from './kamera.js?v=6d988c8091';
-import { neueSchau } from './schau.js?v=6d988c8091';
+import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=66ed3dd77a';
+import { neueSchrankkamera } from './kamera.js?v=66ed3dd77a';
+import { neueSchau } from './schau.js?v=66ed3dd77a';
 
 const DOSENX = [0.08, -0.062, -0.195], S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
 
 // api: szene, renderer, bewegung, buendel, zeichne, geraete, simulation(), ruhig, fahreHin(), fahreWeg()
 export function neuerSchrank(api) {
-  const { szene, bewegung } = api, da = (n) => szene.getObjectByName(n), schrank = da(S), kasten = da(`${S}_Dosierer`), feld = document.querySelector('#ki'), knopf = feld.querySelector('button'), titel = feld.querySelector('h3'), folge = feld.querySelector('.folge');
+  const { szene, bewegung } = api, da = (n) => szene.getObjectByName(n), schrank = da(S), kasten = da(`${S}_Dosierer`), feld = document.querySelector('#ki'), titel = feld.querySelector('h3'), folge = feld.querySelector('.folge');
   const schau = neueSchau(feld.querySelector('canvas'), api.ruhig);
   const dosen = ['Antidementivum', 'Blutdrucksenker', 'Vitamin_D'].map((n) => da(`DETAIL_Medikamentenschrank_Dose_${n}`));
   const tabletten = Array.from({ length: 7 }, (_, i) => da(`${S}_Dosierer_Tabletten_${i + 1}`));
@@ -83,7 +83,7 @@ export function neuerSchrank(api) {
     sim.halteSchrank(true);
     l.schrankAuf();
     bewegung.stelle(`${S}_Tuer`, 1);
-    feld.hidden = false; knopf.textContent = 'Schrank schließen';
+    feld.hidden = false;
     folge.textContent = '';
     titel.textContent = probiert ? 'Der Schrank ist offen.' : 'Nimm etwas heraus.';
     document.body.classList.add('schrank');
@@ -113,31 +113,15 @@ export function neuerSchrank(api) {
       return false;
     } finally { rechnet--; }
   }
-  async function schliesse() {
-    if (phase !== 'offen') return;
-    phase = 'zu'; knopf.disabled = true;
-    const l = api.simulation().logik;
-    for (const d of dinge) { d.t = d.da ? 1 : 0; d.warte = 0; stelle(d); if (!d.dose) klappe(d, !d.da, true); }
-    // Das letzte Bild, bevor die Tür zugeht
-    bewegung.stelle(`${S}_Tuer`, 1, true);
-    const fertig = ergebnis && !veraltet && !rechnet ? Promise.resolve(true) : werteAus();
-    bewegung.stelle(`${S}_Tuer`, 0);
-    rahmen.visible = false;
-    const gut = await fertig;
-    knopf.disabled = false;
-    if (phase !== 'zu') return;
-    phase = 'ergebnis';
-    if (!dinge[3 + heute].da) l.nimmTabletten();
-    l.schrankZu(gut ? ergebnis.wert : 'unklar');
-    if (gut) [titel.textContent, folge.textContent] = urteil(l);
-    knopf.textContent = 'Schrank wieder öffnen';
-  }
+  // Das X schließt den Schrank. Was die Kamera zuletzt gesehen hat, zählt.
   function verlasse(ohneFahrt = false) {
     if (!phase) return;
     const l = api.simulation().logik;
+    const gut = ergebnis && !veraltet && !rechnet;
     lauf++;
-    if (l.s.schrankOffen) { if (!dinge[3 + heute].da) l.nimmTabletten(); l.schrankZu('unklar'); }
-    phase = null; ergebnis = null; wahl = null; knopf.disabled = false;
+    if (l.s.schrankOffen) { if (!dinge[3 + heute].da) l.nimmTabletten(); l.schrankZu(gut ? ergebnis.wert : 'unklar'); }
+    if (gut && probiert && !ohneFahrt) api.sage(urteil(l).join(' '));
+    phase = null; ergebnis = null; wahl = null; probiert = false;
     for (const d of dinge) { d.t = 1; d.da = true; stelle(d); }
     feld.hidden = true; rahmen.visible = false;
     document.body.classList.remove('schrank');
@@ -184,10 +168,9 @@ export function neuerSchrank(api) {
       titel.textContent = `${name(d)} ${was}.`;
     });
   }
-  knopf.addEventListener('click', () => (phase === 'offen' ? schliesse() : oeffne()));
 
   return {
-    oeffne, schliesse, verlasse, trifft, tippe, text, dinge,
+    oeffne, verlasse, trifft, tippe, text, dinge,
     get phase() { return phase; }, get ergebnis() { return ergebnis; }, get wahl() { return wahl; }, get frisch() { return !veraltet && !rechnet; }, schau,
     // Gehört dieses Teil zum Schrank?
     gehoert: (o) => { for (; o; o = o.parent) if (o === schrank) return true; return false; },

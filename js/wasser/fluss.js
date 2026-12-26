@@ -2,7 +2,7 @@
 // Der Strom über jede Kante folgt dem Gefälle, gebremst von Trägheit und Reibung. An trockenem Boden hält die Oberflächenspannung,
 // Türspalte lassen nur wenig durch, Teppiche saugen sich voll, und durch die Fugen versickert ein Teil.
 // Längen in Metern, Mengen nach außen in Litern, Zeit in simulierten Sekunden. Kein Tropfen geht verloren, siehe bilanz().
-import { WAND, FLIESE, HOLZ, TEPPICH } from './karte.js?v=6d988c8091';
+import { WAND, FLIESE, HOLZ, TEPPICH } from './karte.js?v=66ed3dd77a';
 
 const G = 9.81;
 const RANDHOEHE = 0.0021;                                                     // so hoch steht Wasser am Rand, bevor es trockenen Boden benetzt

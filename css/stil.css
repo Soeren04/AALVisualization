@@ -23,7 +23,7 @@ a { color: inherit; text-underline-offset: .2em; }
 canvas:focus-visible { outline-offset: -6px; }
 
 /* ---------- Bild ---------- */
-#buehne { position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; }
+#buehne { position: fixed; inset: 0 auto auto 0; width: 100vw; height: 100vh; height: 100lvh; }
 #bild, #blende { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #bild { opacity: 0; transition: opacity .9s; pointer-events: none; }
 .bereit #bild { opacity: 1; }
@@ -62,7 +62,6 @@ body:not(.bereit) .knopf { visibility: hidden; }
 .frei #oben { visibility: visible; }
 #oben > * { pointer-events: auto; }
 #hinweis { position: absolute; left: var(--rand); pointer-events: none; text-wrap: balance; top: clamp(22px, 4vw, 48px); max-width: min(22em, calc(100% - var(--rand) - 96px)); font-size: clamp(18px, 1.5vw, 24px); line-height: 1.3; }
-.szene:not(.laeuft) #hinweis { max-width: min(9.5em, 30vw); font-size: clamp(30px, 3.2vw, 52px); font-weight: 560; letter-spacing: -.033em; line-height: 1.05; text-wrap: balance; }
 #hinweis.weg { visibility: hidden; }
 #meldungen { position: absolute; left: var(--rand); top: 50%; translate: 0 -50%; width: min(30vw, 360px); display: grid; gap: 22px; pointer-events: none; }
 #handys { display: grid; gap: 10px; }
@@ -86,7 +85,17 @@ body:not(.bereit) .knopf { visibility: hidden; }
 #gezogen { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; }
 #gezogen.daneben { opacity: .55; }
 [data-licht=nacht] #figur svg, [data-licht=nacht] #gezogen { fill: #fff; stroke: #0e2a30; }
-.laeuft #figur, .szene #figur { display: none; }
+.laeuft #figur { display: none; }
+
+/* Szenarien: unten links, die Liste klappt nach oben auf */
+#menue { position: absolute; left: var(--rand); bottom: clamp(20px, 3vw, 40px); display: flex; gap: 10px; }
+#menue > button { border: 0; border-radius: 99px; background: var(--blatt); color: var(--blatt-tinte); padding: 14px 24px 15px; font-size: 18px; font-weight: 560; line-height: 1.2; }
+#menue > button:hover, #menue > button[aria-expanded=true] { background: #0e2a30; color: #fff; }
+#liste { position: absolute; left: 0; bottom: calc(100% + 10px); width: max-content; min-width: 250px; max-height: calc(100dvh - 190px); overflow: hidden auto; padding: 8px; border-radius: 20px; background: var(--blatt); color: var(--blatt-tinte); animation: rein .25s var(--weich); }
+#liste button { display: block; width: 100%; border: 0; border-radius: 13px; background: none; color: inherit; padding: 10px 16px 11px; font-size: 17px; line-height: 1.2; text-align: left; }
+#liste button:hover, #liste button:focus-visible { background: #e3edf0; }
+#karte:not([hidden]) ~ #menue, .schrank #menue, .haelt #menue { display: none; }
+.zuendelt #bild { cursor: crosshair; }
 
 /* ---------- Tablettenerkennung: ein echtes Bild der Schrankkamera mit dem, was darauf erkannt wurde ---------- */
 .blick { position: relative; width: 100%; aspect-ratio: 640 / 426; border-radius: 16px; overflow: hidden; }
@@ -106,8 +115,7 @@ body:not(.bereit) .knopf { visibility: hidden; }
 #ki .folge { font-size: 18px; line-height: 1.35; padding-right: 64px; }
 #ki .folge:empty { display: none; }
 #ki canvas { flex: 1; min-height: 0; width: 100%; height: 0; margin: 14px 0 6px; }
-#ki .knopf { background: #0e2a30; color: #fff; margin-top: 12px; }
-.schrank #figur, .schrank #hinweis { display: none; }
+.schrank #figur, .schrank #hinweis, .schrank #meldungen { display: none; }
 .schrank #zurueck { z-index: 2; }
 @media (max-aspect-ratio: 4/5) {
   #schleier { -webkit-mask-image: linear-gradient(0deg, #000 42%, transparent 54%); mask-image: linear-gradient(0deg, #000 42%, transparent 54%); }
@@ -115,11 +123,8 @@ body:not(.bereit) .knopf { visibility: hidden; }
   #ki h3 { font-size: 24px; padding-right: 0; }
   #ki .folge { font-size: 15px; padding-right: 0; }
   #ki canvas { margin: 8px 0 2px; }
-  #ki .knopf { margin-top: 8px; padding: 11px 20px 12px; font-size: 16px; }
 }
 
-#stellen { visibility: hidden; opacity: 0; transition: opacity .3s; }
-#stellen.da { visibility: visible; opacity: 1; }
 .stelle { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
 .stelle::before { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: #fff; border: 6px solid #0e2a30; transition: inset .2s var(--weich); }
 .stelle:hover::before, .stelle:focus-visible::before { inset: 9px; }
@@ -131,7 +136,6 @@ body:not(.bereit) .knopf { visibility: hidden; }
 .stelle.ruft span { opacity: 1; pointer-events: auto; cursor: pointer; }
 .stelle.links span { left: auto; right: -40px; top: -12px; }
 @keyframes ruft { to { box-shadow: 0 0 0 22px rgb(31 181 168 / 0); } }
-.zieht #stellen { opacity: 0; }
 
 #tipp { position: fixed; padding: 6px 12px 7px; border-radius: 99px; background: #fff; color: #0e2a30; font-size: 16px; line-height: 1.2; pointer-events: none !important; }
 #karte { position: absolute; left: var(--rand); bottom: clamp(20px, 3vw, 40px); width: min(360px, calc(100% - 2 * var(--rand))); max-height: 70%; overflow: auto; padding: 22px 24px; border-radius: 20px; background: var(--blatt); color: var(--blatt-tinte); font-size: 17px; line-height: 1.4; }
@@ -148,7 +152,7 @@ body:not(.bereit) .knopf { visibility: hidden; }
 #hand button { flex: none; }
 
 /* ---------- Eingebettet: ?einbetten zeigt nur das Bild ---------- */
-.einbetten #film, .einbetten #oben, .einbetten #stellen { display: none; }
+.einbetten #film, .einbetten #oben { display: none; }
 
 /* ---------- Hochkant: Bild oben, Text unten ---------- */
 @media (max-aspect-ratio: 4/5) {
@@ -157,7 +161,6 @@ body:not(.bereit) .knopf { visibility: hidden; }
   h2 { font-size: clamp(29px, 7.9vw, 56px); line-height: 1.07; }
   .nachricht { font-size: 16px; padding: 13px 17px 15px; }
   .blick { width: min(100%, 38vh); }
-  .szene:not(.laeuft) #hinweis { max-width: calc(100% - var(--rand) - 84px); }
   #meldungen { right: var(--rand); width: auto; top: 49vh; top: 49svh; translate: none; max-height: 49svh; gap: 14px; overflow: hidden auto; scrollbar-width: none; pointer-events: auto; }
 }
 /* Handy quer */

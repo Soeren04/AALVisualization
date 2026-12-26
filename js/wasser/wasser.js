@@ -2,11 +2,11 @@
 // Gerechnet wird in hydraulik.js mit der Uhr der Simulation, gezeichnet in Echtzeit: die Becken in bild_a.js, geglättet in wanne.js,
 // der nasse Boden der ganzen Wohnung in boden.js.
 import * as THREE from 'three';
-import { neueHydraulik } from './hydraulik.js?v=6d988c8091';
-import { neuesWasserbild } from './bild_a.js?v=6d988c8091';
-import { neueWannen } from './wanne.js?v=6d988c8091';
-import { neuerBoden } from './boden.js?v=6d988c8091';
-import { klang } from '../klang.js?v=6d988c8091';
+import { neueHydraulik } from './hydraulik.js?v=66ed3dd77a';
+import { neuesWasserbild } from './bild_a.js?v=66ed3dd77a';
+import { neueWannen } from './wanne.js?v=66ed3dd77a';
+import { neuerBoden } from './boden.js?v=66ed3dd77a';
+import { klang } from '../klang.js?v=66ed3dd77a';
 
 const MENGE = { Wanne: 0.2, Waschbecken: 0.08, Spuele: 0.12 }; // Liter je Sekunde
 const LITER = { Wanne: 180, Waschbecken: 6, Spuele: 14, WC: 3 };   // bis zur Kante
@@ -91,6 +91,8 @@ export function neuesWasser({ szene, kamera, renderer, bewegung, melder, zielbil
       h.stoepsel(b); stelleStopfen(b); wecke();
       return `Der Stöpsel ist ${stand.becken[b].stoepsel ? 'drin' : 'gezogen'}.`;
     },
+    // Stopfen hinein und Hahn auf.
+    dreheAuf(b) { if (!stand.becken[b].stoepsel) { h.stoepsel(b); stelleStopfen(b); } const n = [...griffe].find(([, a]) => auslaesse[a]?.becken === b)?.[0]; return n && bewegung.teile.get(n).soll < 0.5 ? this.klick(n) : ''; },
     alleZu() { for (const [n, a] of griffe) { bewegung.stelle(n, 0); h.hahn(a, false); } wecke(); },
     wische() { h.wische(); boden.zurueck(ruhig()); wecke(); },
     get nass() { return (stand.pfuetze?.menge ?? 0) > 0; },

@@ -2,27 +2,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=6d988c8091';
-import { GERAETE } from './geraete.js?v=6d988c8091';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=6d988c8091';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=6d988c8091';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=6d988c8091';
-import { neueFigur } from './figur.js?v=6d988c8091';
-import { FILM, WEITERE } from './sim/film.js?v=6d988c8091';
-import { standflaechen, nachWand } from './zerlegen.js?v=6d988c8091';
-import { neueBewegung } from './bewegung.js?v=6d988c8091';
-import { neueLeuchten } from './leuchten.js?v=6d988c8091';
-import { neueDinge } from './dinge.js?v=6d988c8091';
-import { klang } from './klang.js?v=6d988c8091';
-import { neuesAnfassen } from './anfassen.js?v=6d988c8091';
-import { neueBuendel } from './buendeln.js?v=6d988c8091';
-import { neuerSchrank } from './ki/schrank.js?v=6d988c8091';
-import { neueSimulation } from './sim/simulation.js?v=6d988c8091';
-import { neueSchattenkarte } from './schattenkarte.js?v=6d988c8091';
-import { neuesWasser } from './wasser/wasser.js?v=6d988c8091';
-import { neuerAnschluss } from './brand/anschluss.js?v=6d988c8091';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=6d988c8091';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=6d988c8091';
+import { platzhalter } from './platzhalter.js?v=66ed3dd77a';
+import { GERAETE } from './geraete.js?v=66ed3dd77a';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=66ed3dd77a';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=66ed3dd77a';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=66ed3dd77a';
+import { neueFigur } from './figur.js?v=66ed3dd77a';
+import { FILM, WEITERE } from './sim/film.js?v=66ed3dd77a';
+import { standflaechen, nachWand } from './zerlegen.js?v=66ed3dd77a';
+import { neueBewegung } from './bewegung.js?v=66ed3dd77a';
+import { neueLeuchten } from './leuchten.js?v=66ed3dd77a';
+import { neueDinge } from './dinge.js?v=66ed3dd77a';
+import { klang } from './klang.js?v=66ed3dd77a';
+import { neuesAnfassen } from './anfassen.js?v=66ed3dd77a';
+import { neueBuendel } from './buendeln.js?v=66ed3dd77a';
+import { neuerSchrank } from './ki/schrank.js?v=66ed3dd77a';
+import { neueSimulation } from './sim/simulation.js?v=66ed3dd77a';
+import { neueSchattenkarte } from './schattenkarte.js?v=66ed3dd77a';
+import { neuesWasser } from './wasser/wasser.js?v=66ed3dd77a';
+import { neuerAnschluss } from './brand/anschluss.js?v=66ed3dd77a';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=66ed3dd77a';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=66ed3dd77a';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -46,6 +46,7 @@ const zustand = {
 
 const renderer = new THREE.WebGLRenderer({ canvas: bild, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, amHandy.matches ? 1.75 : 2));
+renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('pruefen'); // die Rückfrage hält das Bild an, bis der Shader übersetzt ist
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -739,8 +740,7 @@ function stehplatz(x, y) {
 // Stellt die Kamera weich auf Augenhöhe. ort: { x, y } im Grundriss, ohne Angabe im Flur
 function betritt(ort) {
   if (zustand.ort !== 'frei' || schrank?.phase) return;
-  if (simulation.szenario.id !== 'frei') { simulation.beende(); zustand.ansicht = 'uebersicht'; }
-  dinge.lege(true); schliesseKarte();
+  dinge.lege(true); schliesseKarte(); schliesseMenue();
   const { x, y } = ort ?? { x: PUNKTE.eingang[0], y: PUNKTE.eingang[1] }, raum = raumBei(x, y, daten);
   // Der Blick geht quer durch den Raum, dorthin ist am meisten Platz.
   const [x0, y0, x1, y1] = raum === 'Balkon' ? daten.balkon : daten.raeume[raum], mx = (x0 + x1) / 2 - x, my = (y0 + y1) / 2 - y;
@@ -813,7 +813,8 @@ function zeigePunkte() {
 
 // Ein kurzer Satz oben links. Er bleibt nur kurz, der Titel einer Szene bleibt stehen.
 const HINWEIS = {
-  frei: ['Klick auf einen Punkt und sieh zu, was dort passiert. Zieh die Figur in ein Zimmer, dann stehst du drin.', 'Tipp auf einen Punkt und sieh zu, was dort passiert. Zieh die Figur in ein Zimmer, dann stehst du drin.'],
+  frei: 'Unter „Szenarien“ suchst du dir aus, was passieren soll. Zieh die Figur in ein Zimmer, dann stehst du drin.',
+  feuer: ['Klick dorthin, wo es brennen soll.', 'Tipp dorthin, wo es brennen soll.'],
   laufen: ['Zieh, um dich umzusehen. Klick auf einen Kreis am Boden, dann gehst du hin.', 'Wisch, um dich umzusehen. Tipp auf einen Kreis am Boden, dann gehst du hin.'],
 };
 let hinweisUhr;
@@ -825,18 +826,41 @@ function sage(text, bleibt = false) {
   if (!bleibt) hinweisUhr = setTimeout(() => { h.hidden = true; }, 7000);
 }
 
-// Punkte am Ort des Geschehens. Antippen startet die Szene dort.
-const tippstellen = TIPPSTELLEN.map(([id, x, y, z, name]) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'stelle' });
-  b.append(Object.assign(document.createElement('span'), { textContent: name }));
-  b.addEventListener('click', () => { b.blur(); spiele(id); if (id === 'medikamente') schrank?.oeffne(); });
-  $('#stellen').append(b);
-  return { id, name, b, p: welt(x, y, z) };
+// Das Menü mit den Szenarien. Sie laufen dort ab, wo Margarete gerade ist, die Ansicht bleibt, wie sie ist.
+const menue = $('#szenarien'), liste = $('#liste'), schluss = $('#schluss');
+let zuendelt = false;
+function schliesseMenue() { liste.hidden = true; menue.setAttribute('aria-expanded', 'false'); legeZuendholzWeg(); }
+function legeZuendholzWeg() { if (!zuendelt) return; zuendelt = false; document.body.classList.remove('zuendelt'); $('#hinweis').hidden = true; }
+menue.addEventListener('click', () => {
+  const auf = liste.hidden;
+  schliesseMenue();
+  if (!auf) return;
+  liste.replaceChildren(...simulation.LIVE.filter((x) => x.name).map(({ id, name }) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+    b.addEventListener('click', () => { menue.focus(); spiele(id); });
+    return b;
+  }));
+  liste.hidden = false; menue.setAttribute('aria-expanded', 'true');
 });
-// Ein Ruf am Ort selbst: der Knopf im Bad während der Rückfrage, der Schrank im Beispiel mit den Tabletten.
+schluss.addEventListener('click', () => { schluss.blur(); if (simulation.brennt) simulation.loesche(); else simulation.brichAb(); });
+// Was gerade läuft, lässt sich hier beenden.
+function zeigeSchluss() {
+  const text = simulation.film ? '' : simulation.brennt ? 'Feuer löschen' : simulation.lebtMit?.satz && simulation.lebtMit.id !== 'rauch' ? 'Beenden' : '';
+  if (schluss.textContent !== text) { schluss.textContent = text; schluss.hidden = !text; }
+}
+// Das nächste, was man anklickt, brennt.
+function legeFeuer(e) {
+  richte(e);
+  const t = anfassen.erster(auge.ray.origin, auge.ray.direction)?.point;
+  if (!t) return;
+  _hilf.copy(t).addScaledVector(auge.ray.direction, -0.12);
+  const raum = raumBei(_hilf.x, -_hilf.z, daten) ?? raumBei(t.x, -t.z, daten);
+  if (!raum || !simulation.legeFeuer(t.x, -t.z, Math.max(0.02, t.y), raum)) { sage('Hier brennt nichts. Such dir eine Stelle in der Wohnung.', true); return; }
+  legeZuendholzWeg();
+}
+// Ein Ruf am Ort selbst: der Knopf im Bad während der Rückfrage.
 const rufe = [
   ['Knopf drücken', () => simulation.druecke(), () => simulation.darfDruecken, () => geraete.get('GERAET_06_Taster_Abbruch').mitte],
-  ['Schrank öffnen', () => schrank.oeffne(), () => schrank && !schrank.phase && simulation.szenario.id === 'medikamente', () => _schrankmitte],
 ].map(([text, tun, an, wo]) => {
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'stelle ruft', hidden: true });
   b.append(Object.assign(document.createElement('span'), { textContent: text }));
@@ -844,7 +868,6 @@ const rufe = [
   $('#oben').before(b);
   return { b, an, wo };
 });
-const _schrankmitte = new THREE.Vector3(4.6, 1.6, -6.3);
 function zeigeRufe() {
   for (const { b, an, wo } of rufe) {
     b.hidden = !(zustand.ort === 'frei' && zustand.modus === 'ansicht' && !zustand.fahrt && an());
@@ -855,39 +878,19 @@ function zeigeRufe() {
   }
 }
 function spiele(id) {
-  schliesseKarte();
-  simulation.starte(id);
-  if (simulation.szenario.id !== id) return;
-  document.body.classList.add('szene');
-  sageTitel();
-}
-function sageTitel() { const { id, titel } = simulation.szenario; sage(TIPPSTELLEN.find(([x]) => x === id)?.[4] ?? titel, true); }
-function zeigeTippstellen() {
-  const an = zustand.ort === 'frei' && zustand.modus === 'ansicht' && !zustand.fahrt && simulation.szenario.id === 'frei' && !eingebettet && !schrank?.phase;
-  $('#stellen').classList.toggle('da', an);
-  if (!an) return;
-  for (const { b, p } of tippstellen) {
-    const zuSehen = freieSicht(p);
-    _hilf.copy(p).project(kamera);
-    b.style.transform = `translate(${(((_hilf.x + 1) / 2) * bild.clientWidth).toFixed(1)}px, ${(((1 - _hilf.y) / 2) * bild.clientHeight).toFixed(1)}px)`;
-    b.classList.toggle('verdeckt', !zuSehen);
-  }
+  schliesseKarte(); schliesseMenue();
+  if (id === 'rauch') { zuendelt = true; document.body.classList.add('zuendelt'); sage(HINWEIS.feuer, true); return; }
+  if (id === 'medikamente') { simulation.brichAb(); schrank?.oeffne(); return; }
+  simulation.erlebe(id);
 }
 
-// Das X geht immer genau einen Schritt zurück: vom Laufen nach oben, von einer Szene zur ganzen Wohnung, von dort zur Seite.
+// Das X geht immer genau einen Schritt zurück: vom Laufen nach oben, von dort zur Seite.
 function zurueck() {
   if (schrank?.phase) { schrank.verlasse(); return; }
+  if (zuendelt || !liste.hidden) { schliesseMenue(); return; }
   if (dinge.inHand) { dinge.lege(); return; }
   if (zustand.gewaehlt) { schliesseKarte(); return; }
   if (zustand.modus === 'laufen') { heraus(); return; }
-  if (simulation.szenario.id !== 'frei') {
-    simulation.beende();
-    document.body.classList.remove('szene');
-    $('#hinweis').hidden = true;
-    if (/^#sim-/.test(location.hash)) history.replaceState(history.state, '', '#umsehen');
-    heraus();
-    return;
-  }
   if (vonDerSeite) history.back(); else { history.replaceState(null, '', location.pathname + location.search); verlasse(); }
 }
 $('#zurueck').addEventListener('click', zurueck);
@@ -905,9 +908,9 @@ function oeffne() {
 }
 function verlasse() {
   if (zustand.ort !== 'frei') return;
-  schliesseKarte(); $('#hinweis').hidden = true;
+  schliesseKarte(); schliesseMenue(); $('#hinweis').hidden = true;
   if (simulation.szenario.id !== 'frei') simulation.beende();
-  document.body.classList.remove('frei', 'szene');
+  document.body.classList.remove('frei');
   document.documentElement.classList.remove('fest');
   zustand.ort = 'film'; filmBild = null;
   const { nr } = stelleBei(blaettern.u);
@@ -1069,7 +1072,7 @@ function raumVon(t) {
   return t.lampen?.[0].raum;
 }
 // Der Medikamentenschrank geht groß auf, außer in den anderen Beispielen.
-const zumSchrank = (t) => !!schrank && ['frei', 'medikamente'].includes(simulation.szenario.id) && zustand.geraete !== 'hervor' && (t?.geraet === 'GERAET_13_Kamera_Medikamente' || (!!t?.teil && !t.teil.lampen && schrank.gehoert(t.teil.ding?.o ?? t.teil.o)));
+const zumSchrank = (t) => !!schrank && !simulation.lebtMit && zustand.geraete !== 'hervor' && (t?.geraet === 'GERAET_13_Kamera_Medikamente' || (!!t?.teil && !t.teil.lampen && schrank.gehoert(t.teil.ding?.o ?? t.teil.o)));
 // Ein Knopf, der etwas anderes auslöst, geht hinein und kommt wieder heraus.
 function druecke(taste) { bewegung.stelle(taste.name, 1); setTimeout(() => bewegung.stelle(taste.name, 0), 220); }
 function fasseAn(t) {
@@ -1145,6 +1148,8 @@ const loslassen = (e) => {
     const t = treffer(e);
     if (t) fasseAn(t.teil); else dinge.lege();
   } else if (e.type === 'pointerup' && klick && performance.now() - klick.t < 600 && !zustand.fahrt) {
+    if (zuendelt) { legeFeuer(e); klick = null; return; }
+    liste.hidden || schliesseMenue();
     const t = treffer(e);
     const karteOffen = !!zustand.gewaehlt;
     if (schrank?.phase) schrank.tippe(t?.fach);
@@ -1279,7 +1284,7 @@ function bildschritt(jetzt) {
   nachzug = neuZeichnen;
   neuZeichnen = false;
   zeigeMarken();
-  zeigeTippstellen();
+  zeigeSchluss();
   zeigeRufe();
   pruefePunktlichter();
   buendel.gleicheAb(mitten);
@@ -1371,7 +1376,8 @@ simulation = neueSimulation({
   koerperschatten: () => zustand.qualitaet !== 'niedrig',
   karteNeu, blende, ruhig, figur, sage, schnitt: () => jetzt.schnitt, schnittTeil: () => !zustand.innen && jetzt.schnitt !== GANZ,
   weite() { if (zustand.modus === 'ansicht') { zustand.ansicht = 'uebersicht'; fahre(lageZu('uebersicht')); } },
-  naeher(id) { if (!amHandy.matches) this.fahreZu({ id }); }, // auf dem Handy bleibt neben der Schrift kein Platz dafür
+  // Von selbst passiert nur etwas, wenn man gerade in der Wohnung zusieht.
+  zufaellig: () => zustand.ort === 'frei' && !schrank?.phase && !dinge.inHand && !zuendelt && liste.hidden && !document.hidden,
   fahreZu(szenario) { zustand.ansicht = szenario.id; if (zustand.modus === 'ansicht') fahre(lageZu(szenario.id)); },
 });
 simulation.frei();
@@ -1410,7 +1416,7 @@ function kehreZurueck({ ort, gier, nick, nah }, fertig) {
   }, () => { schneide(WEIT); setzeInnen(true); setzeAusschnitt(); blick(); zeigePunkte(); fertig(); });
 }
 schrank = neuerSchrank({
-  szene, renderer, bewegung, buendel, zeichne, geraete, ruhig, simulation: () => simulation,
+  szene, renderer, bewegung, buendel, zeichne, geraete, ruhig, sage, simulation: () => simulation,
   fahreHin() {
     const { id } = simulation.szenario, L = schranklage(), p = kamera.position;
     // Wer auf dem Rückweg wieder öffnet, kommt danach trotzdem dorthin, wo er zuerst war.
@@ -1435,7 +1441,6 @@ schrank = neuerSchrank({
       zustand.ansicht = h?.id === id ? h.ansicht : id === 'frei' ? 'uebersicht' : id;
       fahre((h?.id === id && h.lage) || lageZu(zustand.ansicht), da, true);
     }
-    if (id !== 'frei' && simulation.logik.s.tabletten !== 'genommen') sageTitel();
     if (location.hash === '#schrank') history.replaceState(history.state, '', '#umsehen');
   },
 });
@@ -1444,7 +1449,7 @@ schrank = neuerSchrank({
 function lies() {
   const id = /^#sim-(\w+)$/.exec(location.hash)?.[1];
   schrank?.verlasse(true);
-  if (id) { oeffne(); if (zustand.modus === 'laufen') { setzeModus('ansicht'); setzeInnen(false); } spiele(id); }
+  if (id) { oeffne(); spiele(id); history.replaceState(history.state, '', '#umsehen'); }
   else if (location.hash === '#schrank' && schrank) { oeffne(); schrank.oeffne(); }
   else if (location.hash === '#umsehen' || eingebettet) oeffne();
   else if (zustand.ort === 'frei') verlasse();
@@ -1469,6 +1474,12 @@ renderer.setAnimationLoop(bildschritt);
 gestartet = true;
 setTimeout(() => stelleLichterEin(zustand.qualitaet), 400); // die Fassungen mit Lampen entstehen, während man schon liest
 
+// Bilder einzeln auf die Grafikkarte, zwischen zwei Bildern eins. Alle auf einmal hielten die Seite an.
+async function ladeBilder(wurzel) {
+  const bilder = new Set();
+  wurzel.traverse((o) => { for (const m of [o.material ?? []].flat()) for (const v of Object.values(m)) if (v?.isTexture) bilder.add(v); });
+  for (const t of bilder) { renderer.initTexture(t); await new Promise((r) => { setTimeout(r, 40); }); }
+}
 // Margarete kommt erst, wenn die Wohnung schon steht, und zeigt sich, sobald die Grafikkarte sie kennt. Lädt sie nicht, bleibt der Platzhalter.
 const figurDa = (async () => {
   try {
@@ -1479,6 +1490,7 @@ const figurDa = (async () => {
     if (stil) stil.fuerZiel(uebersetze); else uebersetze();
     await uebersetzt();
     await stelleLichterEin(zustand.qualitaet);
+    await ladeBilder(gltf.scene);
     simulation.nimmFigur();
     schattenNeu();
     // Was sie in die Hand nimmt, kommt danach. Fehlt es, greift sie ins Leere, sonst ändert sich nichts.
@@ -1488,6 +1500,7 @@ const figurDa = (async () => {
       const d = simulation.figur.bereiteDinge(dazu, szene, () => { schattenNeu(); zeichne(); }), fertig = () => renderer.compile(d.gruppe, kamera, szene);
       if (stil) stil.fuerZiel(fertig); else fertig();
       await uebersetzt();
+      await ladeBilder(d.gruppe);
       d.nimm();
       await stelleLichterEin(zustand.qualitaet); // auch für das Licht der Lampen, sonst hakt es in der ersten Nacht
     }

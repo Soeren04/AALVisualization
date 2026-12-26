@@ -2,9 +2,9 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=6d988c8091';
-import { neueHanddinge } from './handdinge.js?v=6d988c8091';
-import { winkel, TEMPO, EILIG } from './gang.js?v=6d988c8091';
+import { neuerKoerper } from './koerper.js?v=66ed3dd77a';
+import { neueHanddinge } from './handdinge.js?v=66ed3dd77a';
+import { winkel, TEMPO, EILIG } from './gang.js?v=66ed3dd77a';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 export const vomBlick = (grad) => Math.PI - (grad * Math.PI) / 180; // 0 zum Balkon, 90 nach rechts
@@ -296,6 +296,8 @@ export function neueMargarete(alt, { tueren, frei }) {
       }
       sitz = SITZE[sitzname]; phase = 'setzt'; uhr = 0; k.sitzhoehe = sitz.hoehe; k.reihe([sitz.hin, sitz.sitzt], { ueber: 0.4 }); if (ziel !== 'bett') ziel = null;
     },
+    // Im Sitzen einschlafen
+    nickeEin() { if (sitz?.schlaeft && phase === 'sitzt') k.spiele(sitz.schlaeft, { ueber: 1.6 }); },
     steheAuf() { if (sitz && ziel !== 'bett') ziel = 'auf'; },
     // Tür öffnen, ohne hindurchzugehen: geht davor, fasst die Klinke, tun() macht sie auf.
     macheAuf(name, tun, platz = null) {

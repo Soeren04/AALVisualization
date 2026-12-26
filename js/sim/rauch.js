@@ -9,11 +9,12 @@ export function neuerRauch(daten) {
   for (const [r, [x0, y0, x1, y1]] of Object.entries(daten.raeume)) flaeche[r] = (x1 - x0) * (y1 - y0);
   const tueren = Object.keys(flaeche).filter((r) => r !== 'Flur');
   const m = {
-    ort: null, dauer: 0, glut: 0, geloescht: false,
+    ort: null, orte: new Set(), dauer: 0, glut: 0, geloescht: false,
     dicke: Object.fromEntries(Object.keys(flaeche).map((r) => [r, 0])),
     fluss: Object.fromEntries(tueren.map((r) => [r, 0])), // > 0: vom Zimmer in den Flur
     zu: new Set(),
-    entzuende(raum) { m.ort = raum; m.dauer = 0; m.geloescht = false; },
+    // Brennt es schon, kommt der Raum dazu.
+    entzuende(raum) { if (!m.ort || m.geloescht) { m.orte.clear(); m.dauer = 0; } m.orte.add(raum); m.ort = raum; m.geloescht = false; },
     loesche() { m.geloescht = true; },
     // Meldet über rueckruf(raum, an), wenn ein Rauchmelder umschaltet.
     schritt(dt, rueckruf = () => {}) {
@@ -25,7 +26,7 @@ export function neuerRauch(daten) {
     if (m.ort && !m.geloescht) {
       m.dauer += dt;
       m.glut = Math.min(1, m.dauer / 100);
-      m.dicke[m.ort] += (dt * 0.16 * Math.min(1, m.dauer / 60)) / flaeche[m.ort];
+      for (const r of m.orte) m.dicke[r] += (dt * 0.16 * Math.min(1, m.dauer / 60)) / flaeche[r];
     } else {
       m.glut = Math.max(0, m.glut - dt / 12);
       for (const r in m.dicke) m.dicke[r] *= Math.exp(-dt / 100);

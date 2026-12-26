@@ -33,14 +33,3 @@ export const START = {
   Flur: ['eingang', 90], Kueche: ['kueche1', 250], Gaestezimmer: ['gast1', 175], Bad: ['bad1', 154],
   Wohnzimmer: ['wohn1', 312], Schlafzimmer: ['schlaf1', 25], Balkon: ['balkon1', 300],
 };
-
-// Punkte in der freien Ansicht: [Beispiel, x, y, Höhe, Text]
-export const TIPPSTELLEN = [
-  ['bad', 7.55, 1.6, 0.05, 'Im Bad bewegt sich nichts mehr'],
-  ['badlang', 8.15, 1.15, 0.9, 'Sie ist im Bad eingenickt'],
-  ['herd', 0.3, 1.5, 1.15, 'Der Herd bleibt an'],
-  ['medikamente', 4.6, 6.3, 2.62, 'Die Tabletten liegen noch da'],
-  ['nachtlicht', 7.6, 7.3, 0.8, 'Nachts muss sie ins Bad'],
-  ['tuer', 0.06, 4.2, 2.1, 'Nachts geht die Tür auf'],
-  ['rauch', 4.7, 3.97, 2.45, 'Es brennt'],
-];
