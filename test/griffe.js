@@ -1,7 +1,7 @@
 // Prüft an der echten Seite, wie Margarete etwas anfasst: Die Hand liegt am Griff, solange sich eine Tür oder Schublade bewegt, und das Blatt trifft sie nicht.
 // Dazu die Wege in der freien Ansicht: Sie geht nicht durch Wände, Möbel und Türblätter. ?nur=vitrine,anrichte prüft einzelne Tätigkeiten
-import { neuerMesser } from './mess.js?v=f3e2702506';
-import { TAETIGKEITEN } from '../js/sim/leerlauf.js?v=f3e2702506';
+import { neuerMesser } from './mess.js?v=212f5724b6';
+import { TAETIGKEITEN } from '../js/sim/leerlauf.js?v=212f5724b6';
 const wahl = new URLSearchParams(location.search), nur = wahl.get('nur')?.split(',');
 const faelle = [], pruef = (ok, text) => { faelle.push([!!ok, text]); document.querySelector('#liste').append(Object.assign(document.createElement('li'), { textContent: (ok ? 'ok: ' : 'FEHLER: ') + text, className: ok ? '' : 'nein' })); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -20,9 +20,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js?v=f3e2702506';
-import { eckenPass } from './ecken.js?v=f3e2702506';
-import { filmPass } from './film.js?v=f3e2702506';
+import { neuerBodenspiegel } from './boden.js?v=212f5724b6';
+import { eckenPass } from './ecken.js?v=212f5724b6';
+import { filmPass } from './film.js?v=212f5724b6';
 
 const ORT = new URL('./', import.meta.url).href;
 const BODEN = /^MAT_(Boden|Balkonfliese|Parkett|Bodenfliese)/;
@@ -114,7 +114,7 @@ function neueEffekte(renderer, szene, kamera, n, q) {
   c.setPixelRatio(1);
   const bild = new SzenenPass(szene, kamera, g.x, g.y, q.glaettung), tiefe = bild.ziel.depthTexture;
   c.addPass(bild);
-  const ecken = n.ecken ? eckenPass(n.ecken, q.ecken) : null;
+  const ecken = n.ecken && q.ecken ? eckenPass(n.ecken, q.ecken) : null;
   if (ecken) { ecken.tiefe = tiefe; c.addPass(ecken); }
   c.addPass(new OutputPass());
   const film = n.film ? filmPass(n.film) : null;
@@ -133,7 +133,8 @@ function neueEffekte(renderer, szene, kamera, n, q) {
 // ---------- alles zusammen ----------
 
 export async function neuerStil({ renderer, szene, kamera, fuell, ausblicke = [], handy = false, grundlicht = () => {}, gezeichnet = szene, neuZeichnen = () => {} }) {
-  const daten = await (await fetch(ORT + 'stile.json?v=026e24bae1')).json();
+  const daten = await (await fetch(ORT + 'stile.json?v=8fbd665998')).json();
+  if (handy) for (const s of Object.values(STUFE)) Object.assign(s, { glaettung: 0, ecken: null }); // spart Speicher und Wärme
   let q = STUFE[handy ? 'niedrig' : 'hoch'];
   const boden = neuerBodenspiegel(renderer, szene, { teiler: q.boden });
   const ferne = neueFerne(ausblicke);

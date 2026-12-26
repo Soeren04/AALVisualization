@@ -1,4 +1,4 @@
-import { REGEL, aufstellen, hindernisse, rechne, signal, stufe } from './modell.js?v=f3e2702506';
+import { REGEL, aufstellen, hindernisse, rechne, signal, stufe } from './modell.js?v=212f5724b6';
 
 const $ = (s) => document.querySelector(s), svg = $('#bild'), feld = $('#feld'), ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const wohnung = await (await fetch('../daten/wohnung.json')).json();
