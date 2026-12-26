@@ -1,5 +1,5 @@
 // Scrollt die echte Seite im Handyformat Stück für Stück durch und nimmt jedes Bild auf. Dienst und Ablage: werkzeug/filmaufnahme.py
-import { LAENGE } from '../js/blaettern.js?v=b622c64f30';
+import { LAENGE } from '../js/blaettern.js?v=1aed809e8e';
 const BREITE = 390, HOEHE = 720, ANTEIL = 0.62, SCHAERFE = 2; // aufgenommen wird nur der obere Teil, unten steht der Text
 const JE = 0.05, DAUER = 0.36; // Bildschirmhöhen je Bild, Sekunden je Bild. So langsam gescrollt schafft Margarete alles.
 const wahl = new URLSearchParams(location.search), stand = document.querySelector('#stand');

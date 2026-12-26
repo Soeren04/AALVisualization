@@ -1,5 +1,5 @@
 // Prüft an der echten Seite, was die Rechnung in ablaeufe.js nicht sieht: Wände, Schnitt und Kamera.
-import { FILM } from '../js/sim/film.js?v=b622c64f30';
+import { FILM } from '../js/sim/film.js?v=1aed809e8e';
 const wahl = new URLSearchParams(location.search), handy = wahl.has('handy');
 const faelle = [], pruef = (ok, text) => { faelle.push([ok, text]); document.querySelector('#liste').append(Object.assign(document.createElement('li'), { textContent: (ok ? 'ok: ' : 'FEHLER: ') + text, className: ok ? '' : 'nein' })); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));

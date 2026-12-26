@@ -1,10 +1,10 @@
 // Die Seite auf iPhone und iPad: dieselben Texte, aber statt der 3D-Ansicht eine fertige Bildfolge. Die 3D-Ansicht bringt Safari dort zum Absturz.
 // Aufgenommen mit werkzeug/filmaufnahme.py. Mit ?3d startet trotzdem die 3D-Ansicht.
-import { neuesBlaettern } from './blaettern.js?v=b622c64f30';
-import { FILM } from './sim/film.js?v=b622c64f30';
+import { neuesBlaettern } from './blaettern.js?v=1aed809e8e';
+import { FILM } from './sim/film.js?v=1aed809e8e';
 
 const $ = (s) => document.querySelector(s), ruhig = matchMedia('(prefers-reduced-motion: reduce)');
-const [daten, film] = await Promise.all(['daten/wohnung.json?v=e7a9672385', 'film/film.json?v=5d11e7fbcb'].map(async (a) => (await fetch(a)).json()));
+const [daten, film] = await Promise.all(['daten/wohnung.json?v=0053f79f03', 'film/film.json?v=7e6bb88d6d'].map(async (a) => (await fetch(a)).json()));
 document.body.classList.add('handyfilm');
 for (const knopf of ['#zumschrank', '#umsehen']) $(knopf).remove();
 $('#oben').remove();
