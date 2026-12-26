@@ -129,6 +129,7 @@ export const FEUER = { id: 'rauch', satz: 'Es brennt.', async tu(h) {
   await h.pause(6);
   await h.bis(() => !h.s.rauchAlarm, 12); // die Entwarnung kann auch auf Claudias Handy angetippt werden
   h.l.rauchEntwarnung(); await h.pause(3);
+  if (h.s.notfall) h.l.notfallErledigt(); // ein Alarm von vorher läuft bei Rauch weiter
   h.sim.raeumeAuf();
   if (h.s.herdStrom === false) h.l.herdFreigeben();
   h.l.herdAus();

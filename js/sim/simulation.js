@@ -1,19 +1,19 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=171e6b2ddc';
-import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=171e6b2ddc';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=171e6b2ddc';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=171e6b2ddc';
-import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=171e6b2ddc';
-import { neuerKnopfgang } from './knopf.js?v=171e6b2ddc';
-import { antworten } from './anzeige.js?v=171e6b2ddc';
-import { neuerRauch } from './rauch.js?v=171e6b2ddc';
-import { neueMargarete, SITZE } from './margarete.js?v=171e6b2ddc';
-import { neueTueren } from './tueren.js?v=171e6b2ddc';
-import { neueGriffe } from './griffe.js?v=171e6b2ddc';
-import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=171e6b2ddc';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=171e6b2ddc';
+import { neueLogik, STD, TAG } from './logik.js?v=e773361185';
+import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=e773361185';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=e773361185';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=e773361185';
+import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=e773361185';
+import { neuerKnopfgang } from './knopf.js?v=e773361185';
+import { antworten } from './anzeige.js?v=e773361185';
+import { neuerRauch } from './rauch.js?v=e773361185';
+import { neueMargarete, SITZE } from './margarete.js?v=e773361185';
+import { neueTueren } from './tueren.js?v=e773361185';
+import { neueGriffe } from './griffe.js?v=e773361185';
+import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=e773361185';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=e773361185';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -698,7 +698,7 @@ export function neueSimulation(api) {
     if (griffe.length || (markierung.echt && !vonSelbst() && (pfad.length || markierung.beschaeftigt && markierung.sitzt))) return 1; // Sie geht so schnell wie ein Mensch, die Uhr wartet auf sie.
     if (tempo !== 'auto') return markierung.echt && /^ruehren/.test(markierung.koerper.oben().name) ? Math.min(12, tempo) : tempo; // so sieht man sie auch kochen
     // Auf Ingrid wartet nur, wer das Wasser laufen lässt. In der Szene dreht Margarete es selbst ab.
-    const w = leerlauf.hahnOffen ? null : wasser?.bisVoll(), liste = l.fristen().filter((x) => EILIG.test(x.name) || (x.name === 'wasserIngrid' && wasser?.offen && !lebtMit));
+    const w = leerlauf.hahnOffen ? null : wasser?.bisVoll(), liste = l.fristen().filter((x) => (EILIG.test(x.name) && (x.name !== 'wasser' || l.s.wasser)) || (x.name === 'wasserIngrid' && wasser?.offen && !lebtMit));
     if (w) liste.push({ name: `wasser-${w.becken}`, wann: l.s.zeit + w.rest });
     const f = liste.sort((a, b) => a.wann - b.wann)[0];
     if (!f) { eile = null; return wasser?.laeuftUeber && !l.s.wasser ? 4 : wasser?.schwappt && !wasser.offen ? 8 : 1; }

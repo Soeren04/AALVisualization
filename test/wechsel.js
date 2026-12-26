@@ -1,5 +1,5 @@
 // Scrollt in jeder Szene zufällig hin und her und misst dabei, wohin die Füße zeigen und wohin sie geht.
-import { FILM } from '../js/sim/film.js?v=171e6b2ddc';
+import { FILM } from '../js/sim/film.js?v=e773361185';
 const wahl = new URLSearchParams(location.search), DURCHGAENGE = +(wahl.get('lauf') ?? 3), BILD = 1 / 30;
 let falsch = 0, gesamt = 0;
 const pruef = (ok, text) => { gesamt++; if (!ok) falsch++; document.querySelector('#liste').append(Object.assign(document.createElement('li'), { textContent: (ok ? 'ok: ' : 'FEHLER: ') + text, className: ok ? '' : 'nein' })); };

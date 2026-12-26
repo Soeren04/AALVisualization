@@ -1,5 +1,5 @@
 // Ausgangslagen der Vorführung. Was danach passiert, entscheidet allein die Ablauflogik.
-import { STD, MIN, SENSOREN } from './logik.js?v=171e6b2ddc';
+import { STD, MIN, SENSOREN } from './logik.js?v=e773361185';
 
 const S = (name, tun, wenn = () => true) => ({ name, tun, wenn });
 const inBett = (l) => l.s.ort === 'bett';
@@ -13,7 +13,7 @@ const schrankgang = (nehmen) => async (l, warte) => {
   l.schrankZu();
 };
 
-// Der Rauchalarm endet nur so. Solange es brennt, gibt es keine Entwarnung.
+// So endet der Rauchalarm, sonst 10 Minuten nach dem letzten Rauch. Solange es brennt, gibt es keine Entwarnung.
 const rauchEnde = [
   S('Claudia gibt Entwarnung', (l) => l.rauchEntwarnung(), (l, api) => l.s.rauchAlarm && !api.brennt()),
   S('Jemand macht den Melder aus', (l) => l.melderAusmachen(), (l, api) => l.s.rauchAlarm && !api.brennt() && !l.fristen().some((f) => f.name === 'rauchEnde')),
