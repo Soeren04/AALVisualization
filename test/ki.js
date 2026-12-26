@@ -1,5 +1,5 @@
 // Misst, wie gut das Netz Bilder aus der Webansicht erkennt. Jede Lösung ist bekannt, weil die Messung den Schrank selbst stellt.
-import { ladeNetz, PLAETZE } from '../js/ki/netz.js?v=0f1169d342';
+import { ladeNetz, PLAETZE } from '../js/ki/netz.js?v=357d32128a';
 const wahl = new URLSearchParams(location.search), SAETZE = Number(wahl.get('saetze') ?? 40), warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const rahmen = Object.assign(document.createElement('iframe'), { src: '../index.html#umsehen', width: 800, height: 600 });
 document.body.append(rahmen);

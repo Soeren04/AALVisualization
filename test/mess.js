@@ -1,5 +1,5 @@
 // Messhilfe für die Figur: fährt die echte Seite mit scrollTo ab und schreibt je Bild mit, was der Körper macht.
-import { FILM } from '../js/sim/film.js?v=0f1169d342';
+import { FILM } from '../js/sim/film.js?v=357d32128a';
 export function neuerMesser(f = window) {
   const w = f.wohnung, fig = w.simulation.figur, k = fig.koerper, K = k.knochen, V = w.kamera.position.constructor;
   let T = f.performance.now(), saat = 5;
@@ -27,7 +27,7 @@ export function neuerMesser(f = window) {
   const dts = { gleich: () => 1 / 60, ruckelt: () => 0.016 + zufall() ** 2 * 0.084, zaeh: () => 0.05 };
   const bild = (dt) => { T += dt * 1000; w.bildschritt(T); return stand(dt); };
   // von, bis: Bildschirmhöhen ab dem Anfang der Szene. tempo: Bildschirmhöhen je Sekunde. nach: so viele Sekunden läuft es danach ohne Scrollen weiter
-  async function rolle(id, { von = 0, bis = 2.65, tempo = 0.6, takt = 'ruckelt', nach = 3, je = null, ruck = false } = {}) {
+  async function rolle(id, { von = 0, bis = 2.65 + (FILM[nr(id)].vor ?? 0) + (FILM[nr(id)].laenger ?? 0), tempo = 0.6, takt = 'ruckelt', nach = 3, je = null, ruck = false } = {}) {
     const a = anfang(nr(id)), aus = [], d = dts[takt], richtung = Math.sign(bis - von);
     f.scrollTo(0, (a + von) * f.innerHeight); for (let i = 0; i < 60; i++) bild(0.05);
     alt = null;
@@ -44,7 +44,7 @@ export function neuerMesser(f = window) {
   }
   const urteil = (b) => {
     const da = b.filter((s) => s.da > 0.05 && s.weit !== undefined), m = (g) => da.reduce((a, s) => Math.max(a, g(s) ?? 0), 0);
-    return { bilder: b.length, bein: +m((s) => (s.liegt || /^bett|sitz|boden|stuerz/.test(s.clip) ? 0 : s.bein)).toFixed(3), fussfehler: +m((s) => s.fehl).toFixed(3), tempo: +m((s) => s.v).toFixed(2), weit: +m((s) => s.weit).toFixed(3), glied: +m((s) => s.weit / s.dt).toFixed(2), rueckwaerts: da.filter((s) => s.clip === 'gang' && s.v > 0.08 && s.vorn < 0.2 && s.ft > s.fw).length, blendet: da.filter((s) => s.da < 0.95).length, abgebrochen: !!b.abgebrochen };
+    return { bilder: b.length, bein: +m((s) => (s.liegt || /^bett|sitz|boden|stuerz/.test(s.clip) ? 0 : s.bein)).toFixed(3), fussfehler: +m((s) => s.fehl).toFixed(3), tempo: +m((s) => s.v).toFixed(2), weit: +m((s) => s.weit).toFixed(3), glied: +m((s) => s.weit / s.dt).toFixed(2), rueckwaerts: da.filter((s) => s.clip === 'gang' && s.v > 0.08 && s.vorn < 0.2).length, blendet: da.filter((s) => s.da < 0.95).length, abgebrochen: !!b.abgebrochen };
   };
   // Kontaktbogen: schneidet um die Figur herum aus
   function bogen(spalten = 8, breite = 200, hoehe = 260) {

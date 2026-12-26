@@ -2,12 +2,12 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=0f1169d342';
-import { neueHanddinge } from './handdinge.js?v=0f1169d342';
-import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=0f1169d342';
-import { neuerFilmplan } from './filmplan.js?v=0f1169d342';
-import { STAND, zug } from './handgriff.js?v=0f1169d342';
-import { neueWegsuche } from './wegsuche.js?v=0f1169d342';
+import { neuerKoerper } from './koerper.js?v=357d32128a';
+import { neueHanddinge } from './handdinge.js?v=357d32128a';
+import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=357d32128a';
+import { neuerFilmplan } from './filmplan.js?v=357d32128a';
+import { STAND, zug } from './handgriff.js?v=357d32128a';
+import { neueWegsuche } from './wegsuche.js?v=357d32128a';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -230,19 +230,21 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
       if (j !== i) filmT = p.laeufe[j].bis / F;
     }
     if (kehrt.fertig) { // Kaum fertig, geht es doch noch ein Stück zurück?
-      const b = p.laeufe[p.lauf(neuT)]; if (richtung >= 0 || b.art === 'steht') return neuT;
-      kehrt.fertig = false; filmT = b.bis / F;
+      const b = p.laeufe[p.lauf(neuT)]; if (richtung >= 0 || b.art === 'steht') { kehrt.r = p.bei(neuT).r; return neuT; }
+      kehrt.fertig = false; filmT = Math.min(filmT, b.bis / F);
     }
     const e = kehrt, an = p.lauf(filmT), a = p.laeufe[an], sinn = richtung || 0;
     // Drehungen auf der Stelle aus der Spur überspringt sie, sie dreht sich gleich dahin, wohin sie muss.
     if (a.art === 'dreht') {
       const nach = sinn < 0 || (!sinn && soll <= filmT) ? p.laeufe[an - 1] : p.laeufe[an + 1];
+      if (!nach) { e.fertig = true; return filmT; }
       filmT = (nach === p.laeufe[an - 1] ? nach?.bis ?? 0 : nach?.von ?? p.spur.length - 1) / F;
       return kehre(dt, p, soll, filmT, Math.abs(soll - filmT) < 1e-5 ? 0 : Math.sign(soll - filmT));
     }
     // Steht sie an einem Ende, zählt, ob es in ihrer Richtung mit Gehen weitergeht.
     let geht = a.art === 'geht' && sinn !== 0;
     if (geht && sinn < 0 && filmT * F <= a.von + 0.5) { const b = p.laeufe[an - 1]; if (b) { filmT = b.bis / F; if (b.art !== 'geht') return kehre(dt, p, soll, filmT, Math.abs(soll - filmT) < 1e-5 ? 0 : sinn); } }
+    if (geht && sinn > 0 && filmT * F >= a.bis - 0.5) { const b = p.laeufe[an + 1]; if (b) { filmT = b.von / F; return kehre(dt, p, soll, filmT, Math.abs(soll - filmT) < 1e-5 ? 0 : Math.sign(soll - filmT)); } }
     const q = p.bei(filmT), hin = q.r + (geht && sinn < 0 ? Math.PI : 0), rest = winkel(hin - e.r);
     if (Math.abs(rest) > (e.dreht ? 0.012 : geht ? 0.5 : 0.012)) {
       e.dreht = true;
@@ -268,7 +270,7 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
       const rest = soll - filmT, faellt = k.oben().name === 'stuerzen' && rest > 0, will = Math.abs(rest) < 1e-5 ? 0 : Math.sign(rest) * eng(1 + (Math.abs(rest) - 0.8) * 0.6, 1, faellt ? 1.15 : k.imBett ? IMBETT : HOECHSTENS);
       eifer += (will - eifer) * (1 - Math.exp(-dt * 7));
       if (!will) eifer = 0;
-      const neuT = Math.abs(rest) <= Math.abs(eifer * dt) || !will ? soll : filmT + eifer * dt;
+      const neuT = Math.abs(rest) <= Math.abs(eifer * dt) || !will ? soll : eng(filmT + eifer * dt, 0, p.lang);
       filmT = kehre(dt, p, soll, neuT, Math.sign(neuT - filmT));
     }
     const q = p.bei(filmT), schnell = dt ? Math.min(3, Math.abs(filmT - war) / dt) : 0, vorn = p.bei(filmT + 0.4), geht = filmT !== war || erst;

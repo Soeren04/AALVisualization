@@ -1,5 +1,5 @@
 // Das Hinunterscrollen: Aus der Scrollposition wird eine Stelle im Film. Die Texte liegen fest im Bild und blenden ein und aus.
-import { FILM, neueVorstellung, sekunde } from './sim/film.js?v=0f1169d342';
+import { FILM, neueVorstellung, sekunde } from './sim/film.js?v=357d32128a';
 
 // Alles in Bildschirmhöhen. Jede Szene: Kamerafahrt, erster Teil, zweiter Teil.
 // vor einer Szene: So lange läuft sie schon, bevor der erste Text kommt. laenger: So viel länger bleibt der erste Text stehen.
@@ -24,10 +24,10 @@ export function deckkraft(k, u) {
 export const LAENGE = SCHLUSS + 0.95;
 
 // Wer schnell scrollt, sieht trotzdem das Ende: So viele Sekunden wartet das Bild höchstens, bis Margarete in einer Szene mit bis fertig ist. Es wartet nur auf dem letzten Stück, sonst schafft sie es ohnehin nicht.
-const WARTET = 8, STUECK = 24;
+const WARTET = 8, STUECK = 20;
 // sekundeVon(szene): wie weit Margarete darin ist, oder null
 export function neuesBlaettern({ film, tafeln, daten, ruhig, sekundeVon = () => null }) {
-  let hoehe = 1, breite = 0, u = 0, alt = null, gewartet = 0;
+  let hoehe = 1, breite = 0, u = 0, alt = null, gewartet = 0, frisch = false;
   const vorstellungen = new Map();
   const zu = (nr) => { if (!vorstellungen.has(nr)) vorstellungen.set(nr, neueVorstellung(FILM[nr], daten)); return vorstellungen.get(nr); };
 
@@ -55,18 +55,17 @@ export function neuesBlaettern({ film, tafeln, daten, ruhig, sekundeVon = () => 
   u = scrollY / hoehe;
 
   return {
-    neu() { alt = null; },
+    neu() { frisch = true; },
     get u() { return u; },
     zu, geheZu(nr) { scrollTo({ top: (ANFANG[nr] + (FILM[nr].vor ?? 0) + 1) * hoehe, behavior: ruhig.matches ? 'auto' : 'smooth' }); },
     // Ergebnis: Stelle im Film oder null, wenn sich nichts geändert hat. gesprungen: zu weit für eine Fahrt
     schritt(dt) {
       const soll = Math.min(LAENGE, Math.max(0, scrollY / hoehe)), weit = Math.abs(soll - u), gesprungen = weit > 3.2;
       u = gesprungen || ruhig.matches || weit < 0.0004 ? soll : u + (soll - u) * (1 - Math.exp(-dt * 9));
-      if (alt === u) return null;
       const nr = ANFANG.findLastIndex((a) => (alt ?? u) >= a), bis = FILM[nr]?.bis, grenze = ANFANG[nr + 1] - 0.002, fehlt = bis ? bis - (sekundeVon(FILM[nr]) ?? bis) : 0;
       if (bis && alt !== null && u > grenze && !gesprungen && !ruhig.matches && fehlt > 0 && fehlt < STUECK && gewartet < WARTET) { gewartet += dt; u = grenze; } else if (u < grenze) gewartet = 0;
-      if (alt === u) return null;
-      alt = u;
+      if (alt === u && !frisch) return null;
+      alt = u; frisch = false;
       const s = stelleBei(u), szene = FILM[s.nr] ?? null, sek = !szene ? 0 : szene.ab !== undefined && s.fahrt < 0.6 ? szene.ab : sekunde(szene, s.teil, s.anteil);
       tafeln.forEach((t, k) => {
         const d = deckkraft(k, u);
