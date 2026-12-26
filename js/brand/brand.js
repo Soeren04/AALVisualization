@@ -7,13 +7,13 @@
 //   feuer.loesche();                                       // aus in etwa vier Sekunden, Verkohltes und Trümmer bleiben
 //   feuer.zurueck();                                       // weich in gut einer Sekunde, zurueck(true) sofort
 import * as THREE from 'three';
-import { neuerZusatz, rauschwuerfel } from '../oberflaeche.js?v=01ffa0b280';
-import { neuesFeld, Z, X0, Y0, H0, NX, NH, NY } from './feld.js?v=01ffa0b280';
-import { neueFlammen } from './flammen.js?v=01ffa0b280';
-import { neueMoebel } from './moebel.js?v=01ffa0b280';
-import { neueRauchschicht } from './rauch.js?v=01ffa0b280';
-import { neueTruemmer } from './truemmer.js?v=01ffa0b280';
-import { neueZone } from './zone.js?v=01ffa0b280';
+import { neuerZusatz, rauschwuerfel } from '../oberflaeche.js?v=6dbffac555';
+import { neuesFeld, Z, X0, Y0, H0, NX, NH, NY } from './feld.js?v=6dbffac555';
+import { neueFlammen } from './flammen.js?v=6dbffac555';
+import { neueMoebel } from './moebel.js?v=6dbffac555';
+import { neueRauchschicht } from './rauch.js?v=6dbffac555';
+import { neueTruemmer } from './truemmer.js?v=6dbffac555';
+import { neueZone } from './zone.js?v=6dbffac555';
 
 // Flammen, Rauchballen, Trümmer, Felder je Sekunde, Schatten alle … Sekunden, Schatten solange ein Möbel fällt, Schritte durch den Rauch
 const STUFEN = [[16, 6, 50, 4, 4, 0.8, 7], [26, 10, 80, 5, 4, 0.4, 9], [38, 14, 120, 6, 3, 0.2, 11], [54, 20, 170, 8, 2.5, 0.1, 14], [76, 28, 230, 10, 2, 0.06, 18], [100, 38, 300, 10, 1.5, 0.03, 26]];

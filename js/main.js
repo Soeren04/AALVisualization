@@ -2,27 +2,28 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=01ffa0b280';
-import { GERAETE } from './geraete.js?v=01ffa0b280';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=01ffa0b280';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=01ffa0b280';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=01ffa0b280';
-import { neueFigur } from './figur.js?v=01ffa0b280';
-import { FILM, WEITERE } from './sim/film.js?v=01ffa0b280';
-import { standflaechen, nachWand } from './zerlegen.js?v=01ffa0b280';
-import { neueBewegung } from './bewegung.js?v=01ffa0b280';
-import { neueLeuchten } from './leuchten.js?v=01ffa0b280';
-import { neueDinge } from './dinge.js?v=01ffa0b280';
-import { klang } from './klang.js?v=01ffa0b280';
-import { neuesAnfassen } from './anfassen.js?v=01ffa0b280';
-import { neueBuendel } from './buendeln.js?v=01ffa0b280';
-import { neuerSchrank } from './ki/schrank.js?v=01ffa0b280';
-import { neueSimulation } from './sim/simulation.js?v=01ffa0b280';
-import { neueSchattenkarte } from './schattenkarte.js?v=01ffa0b280';
-import { neuesWasser } from './wasser/wasser.js?v=01ffa0b280';
-import { neuerAnschluss } from './brand/anschluss.js?v=01ffa0b280';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=01ffa0b280';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=01ffa0b280';
+import { platzhalter } from './platzhalter.js?v=6dbffac555';
+import { GERAETE } from './geraete.js?v=6dbffac555';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=6dbffac555';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=6dbffac555';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=6dbffac555';
+import { neueFigur } from './figur.js?v=6dbffac555';
+import { FILM, WEITERE } from './sim/film.js?v=6dbffac555';
+import { standflaechen, nachWand } from './zerlegen.js?v=6dbffac555';
+import { neueBewegung } from './bewegung.js?v=6dbffac555';
+import { neueLeuchten } from './leuchten.js?v=6dbffac555';
+import { neueDinge } from './dinge.js?v=6dbffac555';
+import { klang } from './klang.js?v=6dbffac555';
+import { neuesAnfassen } from './anfassen.js?v=6dbffac555';
+import { neueBuendel } from './buendeln.js?v=6dbffac555';
+import { neuerSchrank } from './ki/schrank.js?v=6dbffac555';
+import { neueSimulation } from './sim/simulation.js?v=6dbffac555';
+import { neueSchattenkarte } from './schattenkarte.js?v=6dbffac555';
+import { sparlader, gepackt, ladeBild, bilderVon } from './sparbild.js?v=6dbffac555';
+import { neuesWasser } from './wasser/wasser.js?v=6dbffac555';
+import { neuerAnschluss } from './brand/anschluss.js?v=6dbffac555';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=6dbffac555';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=6dbffac555';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -34,6 +35,10 @@ const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const amHandy = matchMedia('(pointer: coarse)');
 // Handys bekommen kleine Bilder, keine Eckenschatten, kein ausgearbeitetes Feuer und die Lampen erst, wenn eine brennt. Mit allem zusammen starteten iPhones neu. Nachmessen: test/speicher.html
 const sparsam = amHandy.matches;
+// Nach einem Absturz startet die Ansicht noch einfacher. 1: ohne Schatten und Bildstil, 2: auch ohne die Figur, es bleibt der Platzhalter. Siehe index.html
+const { stufe: notstufe, schritt } = laden;
+const neuerLader = () => (sparsam ? sparlader(new GLTFLoader()) : new GLTFLoader());
+schritt('Grafik');
 const PI = Math.PI, grad = PI / 180;
 const welt = (x, y, z = 0) => new THREE.Vector3(x, z, -y);
 
@@ -47,17 +52,17 @@ const zustand = {
 // ---------- Szene ----------
 
 const renderer = new THREE.WebGLRenderer({ canvas: bild, antialias: !sparsam, powerPreference: sparsam ? 'default' : 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, sparsam ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, sparsam ? (notstufe ? 1 : 1.5) : 2));
 renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('pruefen'); // die Rückfrage hält das Bild an, bis der Shader übersetzt ist
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !notstufe;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 
 // Nimmt der Browser der Seite die Grafik weg und gibt sie nicht bald zurück, bliebe das Bild leer stehen.
 let ausfall = 0;
-bild.addEventListener('webglcontextlost', () => { ausfall = setTimeout(() => laden.ausfall(), 4000); });
-bild.addEventListener('webglcontextrestored', () => { clearTimeout(ausfall); schattenNeu(); });
+bild.addEventListener('webglcontextlost', () => { schritt('Grafik weg'); ausfall = setTimeout(() => laden.ausfall(), 4000); });
+bild.addEventListener('webglcontextrestored', () => { clearTimeout(ausfall); if (sparsam) laden.ausfall(); else schattenNeu(); }); // am Handy sind die Bilder nach dem Hochladen weg
 
 const schneide = neuerSchnitt(renderer);
 const szene = new THREE.Scene();
@@ -111,7 +116,7 @@ orbit.addEventListener('change', zeichne);
 
 // ---------- Wohnung laden ----------
 
-const daten = await (await fetch('daten/wohnung.json?v=0053f79f03')).json();
+const daten = await (await fetch('daten/wohnung.json?v=e7a9672385')).json();
 const sperren = hindernisse(daten);
 
 async function ladeModell() {
@@ -119,7 +124,9 @@ async function ladeModell() {
   for (let versuch = 1; versuch <= 3; versuch++) {
     try {
       // Der erste Abruf läuft schon, seit die Seite offen ist, siehe index.html.
-      const gltf = await new GLTFLoader().parseAsync(await (versuch === 1 ? laden.modell : laden.hole()), '');
+      const roh = await (versuch === 1 ? laden.modell : laden.hole());
+      schritt('Modell lesen');
+      const gltf = await neuerLader().parseAsync(roh, '');
       return gltf.scene;
     } catch (fehler) {
       console.warn(`Modell nicht geladen, Versuch ${versuch} von 3.`, fehler);
@@ -553,7 +560,7 @@ async function baueLichter(q) {
 }
 // Vor jedem Bild: Punktlichter nur, wenn eins brennt, und Schatten nur für die, die brennen.
 function pruefePunktlichter() {
-  if (!lichtNoetig && gestartet && (punktlichter.some((l) => l.intensity > 0) || leuchten.lampen.some((l) => l.glut > 0))) { lichtNoetig = true; stelleLichterEin(zustand.qualitaet); }
+  if (!lichtNoetig && gestartet && (punktlichter.some((l) => l.intensity > 0) || leuchten.lampen.some((l) => l.glut > 0))) { lichtNoetig = true; schritt('Lampen'); stelleLichterEin(zustand.qualitaet); }
   const alle = allePunktlichter(), an = !!lichtstufe && (aufwaermen || lampenProbe || alle.some((l) => l.intensity > 0));
   for (const l of alle) {
     l.visible = an;
@@ -1286,12 +1293,18 @@ function bildschritt(jetzt) {
   zeigeRufe();
   pruefePunktlichter();
   buendel.gleicheAb(mitten);
+  if (sparsam) buendel.zeichne(holeBilder);
   brand?.vorBild();
   stil?.innen(zustand.innen && raumBei(kamera.position.x, -kamera.position.z, daten) in daten.raeume);
   szene.matrixWorldAutoUpdate = false; // hat gleicheAb schon erledigt
   buendel.zeichne(zeichneBild);
   szene.matrixWorldAutoUpdate = true;
   dinge.zeichne(renderer, sonne, himmel, buendel);
+}
+
+// Bekommt ein Teil erst später ein eigenes Material, fehlt sein Bild am Handy noch auf der Grafikkarte.
+function holeBilder() {
+  szene.traverseVisible((o) => { for (const m of [o.material ?? []].flat()) if (gepackt(m.map) && !m.map.oben) ladeBild(renderer, m.map).then(zeichne); });
 }
 
 // ---------- Grafikstufe ----------
@@ -1304,7 +1317,7 @@ let schaerfe = 1;
 const HOECHSTENS = { hoch: 5.2e6, mittel: 3.2e6, niedrig: 1.6e6 }; // Bildpunkte. Auf sehr großen Bildschirmen käme die Grafikkarte sonst nicht nach
 const stelleSchaerfe = () => {
   const q = zustand.qualitaet, passt = Math.sqrt(HOECHSTENS[q] / Math.max(1, buehne.clientWidth * buehne.clientHeight));
-  renderer.setPixelRatio(Math.min(devicePixelRatio, { hoch: 2, mittel: 1.25, niedrig: sparsam ? 1.5 : 1 }[q], passt) * schaerfe);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, { hoch: 2, mittel: 1.25, niedrig: sparsam && !notstufe ? 1.5 : 1 }[q], passt) * schaerfe);
 };
 function setzeQualitaet(q) {
   zustand.qualitaet = q;
@@ -1333,13 +1346,14 @@ function messe(dt) {
   if (i > 0) setzeQualitaet(STUFEN[i - 1]);
 }
 
-baueAuf(await ladeModell());
+{ const m = await ladeModell(); schritt('Aufbau'); baueAuf(m); }
 bewegung = neueBewegung(szene, { ruhig: () => ruhig.matches });
 netze.push(...bewegung.netze);
 leuchten = neueLeuchten({ szene, kamera, bewegung, welt, raumVon: (x, y) => raumBei(x, y, daten), raeume: { ...daten.raeume, Balkon: daten.balkon } });
 dinge = neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon: (x, y) => raumBei(x, y, daten) });
 // Der Bildstil. Fehlt das Modul, bleibt die Wohnung ohne Nachbearbeitung.
-try {
+schritt('Stil');
+if (!notstufe) try {
   stil = await neuerStil({ renderer, szene, kamera, fuell: himmel, ausblicke, handy: amHandy.matches, grundlicht, gezeichnet: gezeichnetes, neuZeichnen: zeichne });
 } catch (fehler) { console.warn('Der Bildstil lässt sich nicht laden.', fehler); }
 // Ergänzt die Materialien am Boden, deshalb nach dem Bildstil und vor dem Bündeln.
@@ -1356,7 +1370,11 @@ brand = sparsam ? null : neuerAnschluss({
 });
 buendel = neueBuendel({ szene, netze, renderer, eigene: new Set([...(stil?.ferne ?? []), ...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
 szene.traverse((o) => { for (const m of [o.material ?? []].flat()) if (m.transparent) m.forceSinglePass = true; }); // sonst entsteht Glas in jedem Bild zweimal und mit neu geprüftem Shader
+schritt('Bündeln');
 await buendel.baue();
+schritt('Bilder');
+if (sparsam) for (const t of bilderVon(gezeichnetes)) await ladeBild(renderer, t);
+schritt('Simulation');
 szene.traverse((o) => { const z = /Kochfeld_Sensortasten_(Zone_\d)$/.exec(o.name)?.[1]; if (z) platten.push([z, new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())]); });
 anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser, imBild });
 bewegung.melde.gehalten = (o) => !!dinge.inHand && inZweig(dinge.inHand.o, o);
@@ -1386,6 +1404,7 @@ blaettern = neuesBlaettern({ film: $('#film'), tafeln: [...document.querySelecto
 new ResizeObserver(groesse).observe(buehne);
 setzeQualitaet(amHandy.matches ? 'niedrig' : 'hoch');
 pruefePunktlichter();
+schritt('Shader');
 await stil?.starte({ nacht: zustand.nacht });
 schattenNeu();
 orbit.enabled = false;
@@ -1464,24 +1483,27 @@ if (zustand.ort === 'frei') { // gleich dort anfangen, ohne Fahrt
   if (!ruhig.matches && !document.hidden && blaettern.u < 0.2) for (const t of teile) { t.s = 0; stelleTeil(t, 0); }
 }
 // Erst wenn das erste Bild gezeichnet ist und die Schrift da ist, verschwindet der Ladebildschirm.
+schritt('erstes Bild');
 bildschritt(performance.now());
+schritt('Schrift');
 await Promise.race([document.fonts.ready, new Promise((r) => { setTimeout(r, 1500); })]);
 document.body.classList.add('bereit');
 laden.fertig();
 renderer.setAnimationLoop(bildschritt);
+schritt('läuft');
 gestartet = true;
 setTimeout(() => stelleLichterEin(zustand.qualitaet), 400); // die Fassungen mit Lampen entstehen, während man schon liest
 
 // Bilder einzeln auf die Grafikkarte, zwischen zwei Bildern eins. Alle auf einmal hielten die Seite an.
 async function ladeBilder(wurzel) {
-  const bilder = new Set();
-  wurzel.traverse((o) => { for (const m of [o.material ?? []].flat()) for (const v of Object.values(m)) if (v?.isTexture) bilder.add(v); });
-  for (const t of bilder) { renderer.initTexture(t); await new Promise((r) => { setTimeout(r, 40); }); }
+  for (const t of bilderVon(wurzel)) { await ladeBild(renderer, t); await new Promise((r) => { setTimeout(r, 40); }); }
 }
 // Margarete kommt erst, wenn die Wohnung schon steht, und zeigt sich, sobald die Grafikkarte sie kennt. Lädt sie nicht, bleibt der Platzhalter.
 const figurDa = (async () => {
+  if (notstufe > 1) return false;
   try {
-    const gltf = await new GLTFLoader().loadAsync(sparsam ? 'modell/margarete_handy.glb?v=79e9deff1f' : 'modell/margarete.glb?v=f8dfbf01ee');
+    schritt('Figur laden');
+    const gltf = await neuerLader().loadAsync(sparsam ? 'modell/margarete_handy.glb?v=2e5308acc0' : 'modell/margarete.glb?v=f8dfbf01ee');
     await new Promise((r) => { setTimeout(r, 450); }); await lichtlauf;
     const stoffe = simulation.figur.bereite(gltf), uebersetze = () => renderer.compile(stoffe, kamera, szene);
     if (stil) stil.fuerZiel(uebersetze); else uebersetze();
@@ -1491,7 +1513,8 @@ const figurDa = (async () => {
     simulation.nimmFigur();
     schattenNeu();
     // Was sie in die Hand nimmt, kommt danach. Fehlt es, greift sie ins Leere, sonst ändert sich nichts.
-    const dazu = await new GLTFLoader().loadAsync(sparsam ? 'modell/margarete_dinge_handy.glb?v=fa8808961e' : 'modell/margarete_dinge.glb?v=787278fe69').catch(() => null);
+    schritt('Dinge laden');
+    const dazu = await neuerLader().loadAsync(sparsam ? 'modell/margarete_dinge_handy.glb?v=74452e3463' : 'modell/margarete_dinge.glb?v=787278fe69').catch(() => null);
     if (dazu) {
       const d = simulation.figur.bereiteDinge(dazu, szene, () => { schattenNeu(); zeichne(); }), fertig = () => renderer.compile(d.gruppe, kamera, szene);
       if (stil) stil.fuerZiel(fertig); else fertig();
@@ -1500,6 +1523,7 @@ const figurDa = (async () => {
       d.nimm();
       await stelleLichterEin(zustand.qualitaet); // auch für das Licht der Lampen, sonst hakt es in der ersten Nacht
     }
+    schritt('alles da');
     return true;
   } catch (fehler) { console.warn('Margaretes Figur lässt sich nicht laden, der Platzhalter bleibt.', fehler); return false; }
 })();

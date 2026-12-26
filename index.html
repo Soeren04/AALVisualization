@@ -20,7 +20,7 @@
 #laden.fort > * { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #laden, #laden .balken i { transition: none; } }
 </style>
-<link rel="stylesheet" href="css/stil.css?v=01ffa0b280">
+<link rel="stylesheet" href="css/stil.css?v=6dbffac555">
 <script type="importmap">
 {
   "imports": {
@@ -30,8 +30,8 @@
 }
 </script>
 <!-- Alles zugleich holen statt nacheinander. Die eigenen Module ergänzt das Skript zum Veröffentlichen. -->
-<link rel="preload" href="daten/wohnung.json?v=0053f79f03" as="fetch" crossorigin>
-<link rel="preload" href="stile/daten/stile.json?v=026e24bae1" as="fetch" crossorigin>
+<link rel="preload" href="daten/wohnung.json?v=e7a9672385" as="fetch" crossorigin>
+<link rel="preload" href="stile/daten/stile.json?v=8fbd665998" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/SkeletonUtils.js">
@@ -42,72 +42,73 @@
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/OutputPass.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/CopyShader.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/OutputShader.js">
-<link rel="modulepreload" href="js/main.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/platzhalter.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/geraete.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/orte.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/kamera.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/blaettern.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/figur.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/film.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/zerlegen.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/bewegung.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/leuchten.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/dinge.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/klang.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/anfassen.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/buendeln.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/ki/schrank.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/simulation.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/schattenkarte.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/wasser/wasser.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/anschluss.js?v=01ffa0b280">
-<link rel="modulepreload" href="stile/daten/stil.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/kollision.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/logik.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/rauch.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/handgriff.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/bewegungsart.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/ki/netz.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/ki/kamera.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/ki/schau.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/szenarien.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/leerlauf.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/live.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/knopf.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/anzeige.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/margarete.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/tueren.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/griffe.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/effekte.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/wasser/hydraulik.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/wasser/bild_a.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/wasser/wanne.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/wasser/boden.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/brand.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/teile.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/waechter.js?v=01ffa0b280">
-<link rel="modulepreload" href="stile/daten/boden.js?v=01ffa0b280">
-<link rel="modulepreload" href="stile/daten/ecken.js?v=01ffa0b280">
-<link rel="modulepreload" href="stile/daten/film.js?v=01ffa0b280">
-<link rel="modulepreload" href="ki/rechner.mjs?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/koerper.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/handdinge.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/gang.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/filmplan.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/sim/wegsuche.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/wasser/karte.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/wasser/fluss.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/wasser/nass.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/oberflaeche.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/feld.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/flammen.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/moebel.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/rauch.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/truemmer.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/zone.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/koerper.js?v=01ffa0b280">
-<link rel="modulepreload" href="js/brand/bruch.js?v=01ffa0b280">
+<link rel="modulepreload" href="js/main.js?v=6dbffac555">
+<link rel="modulepreload" href="js/platzhalter.js?v=6dbffac555">
+<link rel="modulepreload" href="js/geraete.js?v=6dbffac555">
+<link rel="modulepreload" href="js/orte.js?v=6dbffac555">
+<link rel="modulepreload" href="js/kamera.js?v=6dbffac555">
+<link rel="modulepreload" href="js/blaettern.js?v=6dbffac555">
+<link rel="modulepreload" href="js/figur.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/film.js?v=6dbffac555">
+<link rel="modulepreload" href="js/zerlegen.js?v=6dbffac555">
+<link rel="modulepreload" href="js/bewegung.js?v=6dbffac555">
+<link rel="modulepreload" href="js/leuchten.js?v=6dbffac555">
+<link rel="modulepreload" href="js/dinge.js?v=6dbffac555">
+<link rel="modulepreload" href="js/klang.js?v=6dbffac555">
+<link rel="modulepreload" href="js/anfassen.js?v=6dbffac555">
+<link rel="modulepreload" href="js/buendeln.js?v=6dbffac555">
+<link rel="modulepreload" href="js/ki/schrank.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/simulation.js?v=6dbffac555">
+<link rel="modulepreload" href="js/schattenkarte.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sparbild.js?v=6dbffac555">
+<link rel="modulepreload" href="js/wasser/wasser.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/anschluss.js?v=6dbffac555">
+<link rel="modulepreload" href="stile/daten/stil.js?v=6dbffac555">
+<link rel="modulepreload" href="js/kollision.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/logik.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/rauch.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/handgriff.js?v=6dbffac555">
+<link rel="modulepreload" href="js/bewegungsart.js?v=6dbffac555">
+<link rel="modulepreload" href="js/ki/netz.js?v=6dbffac555">
+<link rel="modulepreload" href="js/ki/kamera.js?v=6dbffac555">
+<link rel="modulepreload" href="js/ki/schau.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/szenarien.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/leerlauf.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/live.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/knopf.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/anzeige.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/margarete.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/tueren.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/griffe.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/effekte.js?v=6dbffac555">
+<link rel="modulepreload" href="js/wasser/hydraulik.js?v=6dbffac555">
+<link rel="modulepreload" href="js/wasser/bild_a.js?v=6dbffac555">
+<link rel="modulepreload" href="js/wasser/wanne.js?v=6dbffac555">
+<link rel="modulepreload" href="js/wasser/boden.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/brand.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/teile.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/waechter.js?v=6dbffac555">
+<link rel="modulepreload" href="stile/daten/boden.js?v=6dbffac555">
+<link rel="modulepreload" href="stile/daten/ecken.js?v=6dbffac555">
+<link rel="modulepreload" href="stile/daten/film.js?v=6dbffac555">
+<link rel="modulepreload" href="ki/rechner.mjs?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/koerper.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/handdinge.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/gang.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/filmplan.js?v=6dbffac555">
+<link rel="modulepreload" href="js/sim/wegsuche.js?v=6dbffac555">
+<link rel="modulepreload" href="js/wasser/karte.js?v=6dbffac555">
+<link rel="modulepreload" href="js/wasser/fluss.js?v=6dbffac555">
+<link rel="modulepreload" href="js/wasser/nass.js?v=6dbffac555">
+<link rel="modulepreload" href="js/oberflaeche.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/feld.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/flammen.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/moebel.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/rauch.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/truemmer.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/zone.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/koerper.js?v=6dbffac555">
+<link rel="modulepreload" href="js/brand/bruch.js?v=6dbffac555">
 </head>
 <body>
 <div id="laden">
@@ -122,16 +123,23 @@
 window.laden = (() => {
   const feld = document.querySelector('#laden'), was = feld.querySelector('.was'), balken = feld.querySelector('i'), wieviel = feld.querySelector('.wieviel'), [knopf, lesen] = feld.querySelectorAll('button');
   const handy = matchMedia('(pointer: coarse)').matches; // dort das kleine Modell, gebaut von werkzeug/handymodell.py
-  const GROESSE = handy ? 21864732 : 28035500, mb = (n) => (n / 1e6).toFixed(0); // so groß ist das Modell, ausgepackt
+  const GROESSE = handy ? 21878484 : 28035500, mb = (n) => (n / 1e6).toFixed(0); // so groß ist das Modell, ausgepackt
   // Bringt die 3D-Ansicht ein Handy zum Absturz, darf sie beim nächsten Öffnen nicht von selbst wieder starten.
   // Der Merker steht, solange die Seite zu sehen ist. Wird sie ordentlich verlassen, verschwindet er.
-  const merker = { lies() { try { return localStorage.getItem('abgestuerzt'); } catch { return null; } }, setze(an) { try { if (an) localStorage.setItem('abgestuerzt', '1'); else localStorage.removeItem('abgestuerzt'); } catch { /* ohne Speicher geht es auch */ } } };
-  const gestuerzt = handy && !!merker.lies();
+  // Er enthält, wie oft es schon schiefging und an welcher Stelle: „1|Bündeln“.
+  const merker = { lies() { try { return localStorage.getItem('absturz'); } catch { return null; } }, setze(an) { try { if (an) localStorage.setItem('absturz', an); else localStorage.removeItem('absturz'); } catch { /* ohne Speicher geht es auch */ } } };
+  const gestuerzt = handy && merker.lies(), [vorher, stelle] = (gestuerzt || '0|').split('|'), gelernt = `sparstufe-${GROESSE}`;
+  // Womit es zuletzt weiterging, gilt auf diesem Handy, bis ein neues Modell kommt.
+  let stufe = 0;
+  try { if (gestuerzt) localStorage.setItem(gelernt, Math.min(2, Number(vorher) + 1)); if (handy) stufe = Number(localStorage.getItem(gelernt)) || 0; } catch { stufe = gestuerzt ? 1 : 0; }
+  let wo = 'Laden', wach = false;
+  const merke = () => { if (wach) merker.setze(!document.hidden && `${stufe}|${wo}`); };
+  const schritt = (name) => { wo = name; merke(); };
   function wacheAuf() {
-    merker.setze(!document.hidden);
-    document.addEventListener('visibilitychange', () => merker.setze(!document.hidden));
+    wach = true; merke();
+    document.addEventListener('visibilitychange', merke);
     addEventListener('pagehide', () => merker.setze(false));
-    addEventListener('pageshow', () => merker.setze(!document.hidden));
+    addEventListener('pageshow', merke);
   }
   let da = 0, zuletzt = performance.now(), fertig = false, hakt = false;
   knopf.onclick = () => location.reload();
@@ -144,7 +152,7 @@ window.laden = (() => {
     else sage('Die Wohnung wird eingerichtet.', '', false);
   }
   async function hole() {
-    const a = await fetch(handy ? 'modell/wohnung_handy.glb?v=9135435814' : 'modell/wohnung.glb?v=7f1aedffff');
+    const a = await fetch(handy ? 'modell/wohnung_handy.glb?v=f3b1967dad' : 'modell/wohnung.glb?v=7f1aedffff');
     if (!a.ok) throw new Error(`Modell: ${a.status}`);
     const teile = [], strom = a.body.getReader();
     da = 0;
@@ -167,7 +175,7 @@ window.laden = (() => {
   const modell = gestuerzt ? new Promise((weiter) => {
     fragt = true;
     was.textContent = 'Die 3D-Ansicht wurde beim letzten Mal abgebrochen.';
-    wieviel.textContent = 'Vielleicht ist sie für dieses Handy zu groß. Am Computer läuft sie.';
+    wieviel.textContent = `Beim nächsten Versuch startet sie einfacher. Am Computer läuft sie ganz. (Stelle: ${stelle || 'unbekannt'}, Stufe ${vorher})`;
     balken.parentNode.hidden = true; knopf.hidden = lesen.hidden = false;
     knopf.textContent = 'Trotzdem starten';
     knopf.onclick = () => { fragt = false; zuletzt = performance.now(); knopf.onclick = () => location.reload(); knopf.textContent = 'Noch mal versuchen'; lesen.hidden = true; balken.parentNode.hidden = false; wacheAuf(); zeige(); weiter(hole()); };
@@ -175,7 +183,7 @@ window.laden = (() => {
   }) : hole();
   if (handy && !gestuerzt) wacheAuf();
   modell.catch(() => {});
-  return { modell, hole, fehler, ausfall() { fertig = false; clearInterval(wache); feld.hidden = false; feld.classList.remove('fort'); balken.parentNode.hidden = true; sage('Die 3D-Ansicht ist stehen geblieben.', 'Neu laden hilft meistens.', true); }, fertig() { fertig = true; clearInterval(wache); feld.classList.add('fort'); setTimeout(() => { feld.hidden = true; }, 700); } };
+  return { modell, stufe, schritt, hole, fehler, ausfall() { fertig = false; clearInterval(wache); feld.hidden = false; feld.classList.remove('fort'); balken.parentNode.hidden = true; sage('Die 3D-Ansicht ist stehen geblieben.', 'Neu laden hilft meistens.', true); }, fertig() { fertig = true; clearInterval(wache); feld.classList.add('fort'); setTimeout(() => { feld.hidden = true; }, 700); } };
 })();
 </script>
 <div id="buehne">
@@ -305,6 +313,6 @@ window.laden = (() => {
   </section>
   <p id="tipp" aria-hidden="true" hidden></p>
 </div>
-<script type="module" src="js/main.js?v=01ffa0b280"></script>
+<script type="module" src="js/main.js?v=6dbffac555"></script>
 </body>
 </html>

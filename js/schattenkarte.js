@@ -31,6 +31,7 @@ export function neueSchattenkarte(renderer, figur, ort) {
   }
 
   karte.render = (lichter, szene, kamera) => {
+    if (!karte.enabled) return;
     const f = karte.needsUpdate && lichter.length ? figur() : null;
     if (!f?.visible) { zeichne.call(karte, lichter, szene, kamera); return; }
     for (const l of lichter) {

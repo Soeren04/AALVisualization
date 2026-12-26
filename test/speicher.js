@@ -4,10 +4,10 @@ const handy = !new URLSearchParams(location.search).has('rechner');
 // Läuft in der Seite, bevor dort irgendetwas anderes läuft.
 function zaehle(handy) {
   if (handy) { const alt = matchMedia.bind(window); window.matchMedia = (q) => (q.includes('pointer: coarse') ? { matches: true, addEventListener() {}, addListener() {} } : alt(q)); }
-  const s = window.speicher = { bilder: 0, bilderHoechst: 0, dekodiert: 0, textur: 0, ziel: 0, puffer: 0, hoechst: 0, programme: 0, fehler: [], groesste: [], texturen: new Map() };
+  const s = window.speicher = { bilder: 0, bilderHoechst: 0, dekodiert: 0, textur: 0, ziel: 0, puffer: 0, hoechst: 0, programme: 0, offenHoechst: 0, offen: () => offen.size, fehler: [], groesste: [], texturen: new Map() };
   const merke = () => { s.bilderHoechst = Math.max(s.bilderHoechst, s.bilder); s.hoechst = Math.max(s.hoechst, s.bilder + s.textur + s.ziel + s.puffer); };
   const machBild = window.createImageBitmap.bind(window), zu = ImageBitmap.prototype.close, offen = new Map();
-  window.createImageBitmap = async (...a) => { const b = await machBild(...a), n = b.width * b.height * 4; offen.set(b, n); s.bilder += n; s.dekodiert += n; merke(); return b; };
+  window.createImageBitmap = async (...a) => { const b = await machBild(...a), n = b.width * b.height * 4; offen.set(b, n); s.offenHoechst = Math.max(s.offenHoechst, offen.size); s.bilder += n; s.dekodiert += n; merke(); return b; };
   ImageBitmap.prototype.close = function close() { s.bilder -= offen.get(this) ?? 0; offen.delete(this); zu.call(this); };
   const P = WebGL2RenderingContext.prototype, G = WebGL2RenderingContext;
   const breit = { [G.RGBA8]: 4, [G.SRGB8_ALPHA8]: 4, [G.RGBA16F]: 8, [G.RGBA32F]: 16, [G.R8]: 1, [G.RG8]: 2, [G.R16F]: 2, [G.RG16F]: 4, [G.R32F]: 4, [G.R32UI]: 4, [G.DEPTH_COMPONENT16]: 2, [G.DEPTH_COMPONENT24]: 4, [G.DEPTH_COMPONENT32F]: 4, [G.DEPTH24_STENCIL8]: 4, [G.R11F_G11F_B10F]: 4 };
@@ -40,10 +40,12 @@ rahmen.srcdoc = seite.replace('<head>', `<head><base href="${new URL('../', loca
 document.body.append(rahmen);
 window.rahmen = rahmen;
 const start = performance.now(), verlauf = window.verlauf = [], mb = (n) => (n / 1e6).toFixed(0).padStart(4);
+window.heap = 0;
+setInterval(() => { window.heap = Math.max(window.heap, performance.memory?.usedJSHeapSize ?? 0); }, 20);
 const uhr = setInterval(() => {
   const s = rahmen.contentWindow?.speicher;
   if (!s) return;
-  verlauf.push(`${((performance.now() - start) / 1000).toFixed(0).padStart(3)} s  Bilder ${mb(s.bilder)}  Texturen ${mb(s.textur)}  Ziele ${mb(s.ziel)}  Puffer ${mb(s.puffer)}  höchstens zugleich ${mb(s.hoechst)}  Programme ${s.programme}`);
+  verlauf.push(`${((performance.now() - start) / 1000).toFixed(0).padStart(3)} s  Bilder ${mb(s.bilder)}  Texturen ${mb(s.textur)}  Ziele ${mb(s.ziel)}  Puffer ${mb(s.puffer)}  höchstens zugleich ${mb(s.hoechst)}  Programme ${s.programme}  Programmspeicher ${mb(performance.memory?.usedJSHeapSize ?? 0)}  höchstens ${mb(window.heap)}  Bilder offen ${s.offen()}  höchstens ${s.offenHoechst}`);
   document.querySelector('#stand').textContent = [...verlauf.slice(-25), '', ...s.liste(), ...s.fehler].join('\n');
   if (verlauf.length > 90) clearInterval(uhr);
 }, 1000);

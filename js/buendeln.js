@@ -2,6 +2,7 @@
 // Farbe, Rauheit, Metall, Leuchten und Bild bekommt jedes Teil einzeln mit, die Bilder liegen dafür in Stapeln. Der Baum des Modells bleibt, wie er ist, und gibt weiter vor, was wo
 // steht und was zu sehen ist. Angeklickt werden die echten Teile, gezeichnet wird das Bündel.
 import * as THREE from 'three';
+import { gepackt, mitBild } from './sparbild.js?v=6dbffac555';
 
 const EINZELN = 1, IM_BUENDEL = 2, IN_HAND = 4; // Masken der Ebenen 0, 1 und 2
 const WEISS = new THREE.Color(1, 1, 1);
@@ -54,13 +55,15 @@ async function staple(renderer, gruppen, pause) {
     const [b, h] = wort.split('|')[0].split('x').map(Number);
     const ziel = new THREE.WebGLArrayRenderTarget(b, h, bilder.length, { depthBuffer: false, colorSpace: THREE.SRGBColorSpace, internalFormat: 'SRGB8_ALPHA8', generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: bilder[0].wrapS, wrapT: bilder[0].wrapT });
     for (let i = 0; i < bilder.length; i++) {
-      const t = bilder[i], filter = t.minFilter;
-      t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
-      stoff.uniforms.t.value = t;
-      renderer.setRenderTarget(ziel, i);
-      renderer.render(blatt, auge);
-      renderer.setRenderTarget(null);
-      t.dispose();
+      const t = bilder[i], filter = t.minFilter, male = () => {
+        t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+        stoff.uniforms.t.value = t;
+        renderer.setRenderTarget(ziel, i);
+        renderer.render(blatt, auge);
+        renderer.setRenderTarget(null);
+        t.dispose();
+      };
+      if (gepackt(t)) { await mitBild(t, male); t.version = 0; } else male();
       t.generateMipmaps = true; t.minFilter = filter;
       if (performance.now() > frist) { await pause(); frist = performance.now() + 30; }
     }
