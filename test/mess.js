@@ -1,5 +1,5 @@
 // Messhilfe für die Figur: fährt die echte Seite mit scrollTo ab und schreibt je Bild mit, was der Körper macht.
-import { FILM } from '../js/sim/film.js?v=eb0553fb48';
+import { FILM } from '../js/sim/film.js?v=37ba08d990';
 export function neuerMesser(f = window) {
   const w = f.wohnung, fig = w.simulation.figur, k = fig.koerper, K = k.knochen, V = w.kamera.position.constructor;
   let T = f.performance.now(), saat = 5;
@@ -97,9 +97,9 @@ export function neuerMesser(f = window) {
     return { name, t, box, inv };
   }
   // Kleinster Abstand ihres Körpers zum Teil in Metern, negativ: Es steckt in ihr.
-  function luft(teil) {
+  function luft(teil, ohne = null) { // ohne: ein Körperteil, das anfassen darf
     let m = 9, wo = ''; teil.t.o.updateWorldMatrix(true, false); teil.inv.copy(teil.t.o.matrixWorld).invert();
-    for (const [n1, n2, r, von = 0, bis = 1] of KAPSELN) { _a.copy(v(n1)).applyMatrix4(teil.inv); _b.copy(v(n2)).applyMatrix4(teil.inv); for (let i = 0; i <= 6; i++) { const d = teil.box.distanceToPoint(_p.lerpVectors(_a, _b, von + ((bis - von) * i) / 6)) - r; if (d < m) { m = d; wo = n1; } } }
+    for (const [n1, n2, r, von = 0, bis = 1] of KAPSELN) { if (n1 === ohne) continue; _a.copy(v(n1)).applyMatrix4(teil.inv); _b.copy(v(n2)).applyMatrix4(teil.inv); for (let i = 0; i <= 6; i++) { const d = teil.box.distanceToPoint(_p.lerpVectors(_a, _b, von + ((bis - von) * i) / 6)) - r; if (d < m) { m = d; wo = n1; } } }
     return [m, wo];
   }
   // Nur Figur und Wohnung, ohne zu zeichnen

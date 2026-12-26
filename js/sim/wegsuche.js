@@ -1,7 +1,8 @@
 // Sucht Margarete einen Weg um Möbel, Wände und offene Türblätter herum. Gerechnet wird nur einmal, wenn sie losgeht.
 // Koordinaten wie in der Szene [x, z]. frei(x, z): der nächste Platz, an dem sie stehen kann. blaetter(): Rechtecke der Türblätter im Grundriss
-import { plane } from './gang.js?v=eb0553fb48';
-const ZELLE = 0.06, ZU = 0.09, RAND = 0.35, SEITEN = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.415], [1, -1, 1.415], [-1, 1, 1.415], [-1, -1, 1.415]];
+import { plane } from './gang.js?v=37ba08d990';
+const ZELLE = 0.06, ZU = 0.09, RAND = 0.35, ARM = 0.33, // so weit von der Mitte bleibt ein Türblatt weg, damit auch der schwingende Arm vorbeikommt
+  SEITEN = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.415], [1, -1, 1.415], [-1, 1, 1.415], [-1, -1, 1.415]];
 const weit = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 export function neueWegsuche({ frei, blaetter }) {
@@ -9,7 +10,7 @@ export function neueWegsuche({ frei, blaetter }) {
   let tueren = [];
   // Um wie viel ist es hier zu eng? 0: rundherum genug Platz
   const moebel = (x, z) => weit([x, z], frei(x, z));
-  const blatt = (x, z) => tueren.reduce((m, [a, b]) => Math.max(m, 0.24 - Math.hypot(a - x, b + z)), 0);
+  const blatt = (x, z) => tueren.reduce((m, [a, b]) => Math.max(m, ARM - Math.hypot(a - x, b + z)), 0);
   const eng = (x, z) => Math.max(moebel(x, z), blatt(x, z));
   const zelle = (i, j) => { const s = i * 4096 + j; let e = fest.get(s); if (e === undefined) fest.set(s, e = moebel(i * ZELLE, j * ZELLE)); return Math.max(e, blatt(i * ZELLE, j * ZELLE)); };
   // An Anfang und Ziel darf es so eng sein, wie es dort eben ist.

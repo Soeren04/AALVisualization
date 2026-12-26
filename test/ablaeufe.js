@@ -1,11 +1,11 @@
-import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=eb0553fb48';
-import { antworten, systemstand } from '../js/sim/anzeige.js?v=eb0553fb48';
-import { SZENARIEN } from '../js/sim/szenarien.js?v=eb0553fb48';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=eb0553fb48';
-import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=eb0553fb48';
-import { neuerRauch } from '../js/sim/rauch.js?v=eb0553fb48';
-import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=eb0553fb48';
-import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=eb0553fb48';
+import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=37ba08d990';
+import { antworten, systemstand } from '../js/sim/anzeige.js?v=37ba08d990';
+import { SZENARIEN } from '../js/sim/szenarien.js?v=37ba08d990';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=37ba08d990';
+import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=37ba08d990';
+import { neuerRauch } from '../js/sim/rauch.js?v=37ba08d990';
+import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=37ba08d990';
+import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=37ba08d990';
 
 const gruppen = [];
 let jetzt, nr = 0;
@@ -438,7 +438,7 @@ gruppe('Leerlauf', () => {
     const weiter = (sek, mal = 1) => { for (let i = 0; i < sek * 30; i++) { t.l.vor(mal / 30); weg -= 1 / 30; k.schritt(1 / 30, t.l.s.ort, darfLeerlauf(t.l.s), t.l.nachts(), darfWandern(t.l.s, { frei, nachts: t.l.nachts() })); for (const h of hand) if ((h[0] -= 1 / 30) <= 0) { h[1](); h[0] = Infinity; } if (k.phase === 'tun') tat.add(k.taetigkeit.id); } };
     return { ...t, k, auf, tat, orte, weiter };
   };
-  for (const mal of [1, 60, 300]) { const t = bau('bad'); t.weiter(45 * 60 / mal, mal); pruef(`im Bad aktiv, 45 Minuten bei ${mal}×: keine Ansage`, t.ansagen(), []); }
+  for (const mal of [1, 60, 300]) { const t = bau('bad'); t.weiter(60 * 60 / mal, mal); pruef(`im Bad aktiv, 60 Minuten bei ${mal}×: keine Ansage`, t.ansagen(), []); }
   let t = bau('bad'); while (![...t.auf].some((n) => /armatur/.test(n))) t.weiter(1 / 30);
   t.l.bewegt(false); const seit = t.l.s.zeit; t.weiter(1 / 30);
   pruef('reglos: im nächsten Bild ist der Wasserhahn zu', [...t.auf].filter((n) => /armatur/.test(n)), []);

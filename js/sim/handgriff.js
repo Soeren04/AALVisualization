@@ -2,7 +2,7 @@
 // Die Plätze sind am Modell gesucht: Der Arm reicht über den ganzen Bogen, und weder Arm noch Körper kommen dem Blatt in die Quere (test/griffe.html).
 // platz, blick: wo sie steht, 0 zum Balkon, 90 nach rechts. weit: so weit öffnet sie es, 1 ist ganz. schritt: So weit tritt sie beim Öffnen zurück.
 
-import { lage } from '../bewegungsart.js?v=eb0553fb48';
+import { lage } from '../bewegungsart.js?v=37ba08d990';
 export const STAND = {
   MOEBEL_Medikamentenschrank_Tuer: { platz: [4.09, 5.86], blick: 70, pose: 'greifen_hoch_l', weit: 0.7, schritt: [3.79, 5.95], dauer: 2.4 },
   MOEBEL_Bad_Spiegelschrank_Tuer_1: { platz: [7.14, 1.7], blick: 273, pose: 'greifen_l', weit: 1 },

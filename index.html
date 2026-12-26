@@ -20,7 +20,7 @@
 #laden.fort > * { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #laden, #laden .balken i { transition: none; } }
 </style>
-<link rel="stylesheet" href="css/stil.css?v=eb0553fb48">
+<link rel="stylesheet" href="css/stil.css?v=37ba08d990">
 <script type="importmap">
 {
   "imports": {
@@ -30,8 +30,8 @@
 }
 </script>
 <!-- Alles zugleich holen statt nacheinander. Die eigenen Module ergänzt das Skript zum Veröffentlichen. -->
-<link rel="preload" href="daten/wohnung.json?v=0053f79f03" as="fetch" crossorigin>
-<link rel="preload" href="stile/daten/stile.json?v=026e24bae1" as="fetch" crossorigin>
+<link rel="preload" href="daten/wohnung.json?v=e7a9672385" as="fetch" crossorigin>
+<link rel="preload" href="stile/daten/stile.json?v=8fbd665998" as="fetch" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/SkeletonUtils.js">
@@ -42,72 +42,72 @@
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/OutputPass.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/CopyShader.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/shaders/OutputShader.js">
-<link rel="modulepreload" href="js/main.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/platzhalter.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/geraete.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/orte.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/kamera.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/blaettern.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/figur.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/film.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/zerlegen.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/bewegung.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/leuchten.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/dinge.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/klang.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/anfassen.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/buendeln.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/ki/schrank.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/simulation.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/schattenkarte.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/wasser/wasser.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/anschluss.js?v=eb0553fb48">
-<link rel="modulepreload" href="stile/daten/stil.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/kollision.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/logik.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/rauch.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/handgriff.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/bewegungsart.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/ki/netz.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/ki/kamera.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/ki/schau.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/szenarien.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/leerlauf.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/live.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/knopf.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/anzeige.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/margarete.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/tueren.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/griffe.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/effekte.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/wasser/hydraulik.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/wasser/bild_a.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/wasser/wanne.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/wasser/boden.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/brand.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/teile.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/waechter.js?v=eb0553fb48">
-<link rel="modulepreload" href="stile/daten/boden.js?v=eb0553fb48">
-<link rel="modulepreload" href="stile/daten/ecken.js?v=eb0553fb48">
-<link rel="modulepreload" href="stile/daten/film.js?v=eb0553fb48">
-<link rel="modulepreload" href="ki/rechner.mjs?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/koerper.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/handdinge.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/gang.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/filmplan.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/sim/wegsuche.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/wasser/karte.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/wasser/fluss.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/wasser/nass.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/oberflaeche.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/feld.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/flammen.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/moebel.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/rauch.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/truemmer.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/zone.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/koerper.js?v=eb0553fb48">
-<link rel="modulepreload" href="js/brand/bruch.js?v=eb0553fb48">
+<link rel="modulepreload" href="js/main.js?v=37ba08d990">
+<link rel="modulepreload" href="js/platzhalter.js?v=37ba08d990">
+<link rel="modulepreload" href="js/geraete.js?v=37ba08d990">
+<link rel="modulepreload" href="js/orte.js?v=37ba08d990">
+<link rel="modulepreload" href="js/kamera.js?v=37ba08d990">
+<link rel="modulepreload" href="js/blaettern.js?v=37ba08d990">
+<link rel="modulepreload" href="js/figur.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/film.js?v=37ba08d990">
+<link rel="modulepreload" href="js/zerlegen.js?v=37ba08d990">
+<link rel="modulepreload" href="js/bewegung.js?v=37ba08d990">
+<link rel="modulepreload" href="js/leuchten.js?v=37ba08d990">
+<link rel="modulepreload" href="js/dinge.js?v=37ba08d990">
+<link rel="modulepreload" href="js/klang.js?v=37ba08d990">
+<link rel="modulepreload" href="js/anfassen.js?v=37ba08d990">
+<link rel="modulepreload" href="js/buendeln.js?v=37ba08d990">
+<link rel="modulepreload" href="js/ki/schrank.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/simulation.js?v=37ba08d990">
+<link rel="modulepreload" href="js/schattenkarte.js?v=37ba08d990">
+<link rel="modulepreload" href="js/wasser/wasser.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/anschluss.js?v=37ba08d990">
+<link rel="modulepreload" href="stile/daten/stil.js?v=37ba08d990">
+<link rel="modulepreload" href="js/kollision.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/logik.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/rauch.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/handgriff.js?v=37ba08d990">
+<link rel="modulepreload" href="js/bewegungsart.js?v=37ba08d990">
+<link rel="modulepreload" href="js/ki/netz.js?v=37ba08d990">
+<link rel="modulepreload" href="js/ki/kamera.js?v=37ba08d990">
+<link rel="modulepreload" href="js/ki/schau.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/szenarien.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/leerlauf.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/live.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/knopf.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/anzeige.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/margarete.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/tueren.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/griffe.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/effekte.js?v=37ba08d990">
+<link rel="modulepreload" href="js/wasser/hydraulik.js?v=37ba08d990">
+<link rel="modulepreload" href="js/wasser/bild_a.js?v=37ba08d990">
+<link rel="modulepreload" href="js/wasser/wanne.js?v=37ba08d990">
+<link rel="modulepreload" href="js/wasser/boden.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/brand.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/teile.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/waechter.js?v=37ba08d990">
+<link rel="modulepreload" href="stile/daten/boden.js?v=37ba08d990">
+<link rel="modulepreload" href="stile/daten/ecken.js?v=37ba08d990">
+<link rel="modulepreload" href="stile/daten/film.js?v=37ba08d990">
+<link rel="modulepreload" href="ki/rechner.mjs?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/koerper.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/handdinge.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/gang.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/filmplan.js?v=37ba08d990">
+<link rel="modulepreload" href="js/sim/wegsuche.js?v=37ba08d990">
+<link rel="modulepreload" href="js/wasser/karte.js?v=37ba08d990">
+<link rel="modulepreload" href="js/wasser/fluss.js?v=37ba08d990">
+<link rel="modulepreload" href="js/wasser/nass.js?v=37ba08d990">
+<link rel="modulepreload" href="js/oberflaeche.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/feld.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/flammen.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/moebel.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/rauch.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/truemmer.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/zone.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/koerper.js?v=37ba08d990">
+<link rel="modulepreload" href="js/brand/bruch.js?v=37ba08d990">
 </head>
 <body>
 <div id="laden">
@@ -283,6 +283,6 @@ window.laden = (() => {
   </section>
   <p id="tipp" aria-hidden="true" hidden></p>
 </div>
-<script type="module" src="js/main.js?v=eb0553fb48"></script>
+<script type="module" src="js/main.js?v=37ba08d990"></script>
 </body>
 </html>

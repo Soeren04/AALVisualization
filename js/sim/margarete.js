@@ -2,12 +2,12 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=eb0553fb48';
-import { neueHanddinge } from './handdinge.js?v=eb0553fb48';
-import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=eb0553fb48';
-import { neuerFilmplan } from './filmplan.js?v=eb0553fb48';
-import { STAND, zug } from './handgriff.js?v=eb0553fb48';
-import { neueWegsuche } from './wegsuche.js?v=eb0553fb48';
+import { neuerKoerper } from './koerper.js?v=37ba08d990';
+import { neueHanddinge } from './handdinge.js?v=37ba08d990';
+import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=37ba08d990';
+import { neuerFilmplan } from './filmplan.js?v=37ba08d990';
+import { STAND, zug } from './handgriff.js?v=37ba08d990';
+import { neueWegsuche } from './wegsuche.js?v=37ba08d990';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -19,6 +19,8 @@ export const SITZE = {
   zeitung: { platz: [3.92, 7.22], blick: 270, hin: 'zeitung_hinsetzen', sitzt: 'zeitung_lesen', auf: 'zeitung_aufstehen' },
   sessel: { platz: [3.92, 7.22], blick: 270, hin: 'sessel_hinsetzen', sitzt: 'sessel_sitzen', auf: 'sessel_aufstehen' },
 };
+
+const SCHWENKT = 0.27; // Luft zwischen der Kante eines schwenkenden Türblatts und ihrer Mitte
 
 // tore: Türen { name, mitte, normal, breite }, offen(name): 0 bis 1, soll(name), oeffne(name), dauer(name), klinke(name, seite): Ort in der Welt bei geschlossener Tür
 // frei(x, z): der nächste Platz, an dem sie stehen kann. blaetter(): wo die Türblätter gerade sind. griff(name): Funktion, die sagt, wo der Griff eines Teils gerade ist. bringe(name, a): stellt ein Teil beim Scrollen
@@ -313,7 +315,9 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
     macheZu(name, tun) {
       const t = tueren.liste.find((x) => x.name === name), griff = schliessgriff(t, Math.sign((L().x - t.x) * t.nx + (L().z - t.z) * t.nz) || 1);
       if (!griff || !tueren.vonIhr(name)) return false;
-      etappen = [{ art: 'weg', punkte: [griff.platz], blick: griff.r }, { ...griff, tun }];
+      // So weit von der Angel weg, dass das Blatt beim Zufallen an ihr vorbeikommt.
+      const [x, z] = griff.platz, dx = x - t.angel.x, dz = z - t.angel.z, weit = Math.hypot(dx, dz), f = Math.max(1, (t.breite + SCHWENKT) / weit);
+      etappen = [{ art: 'weg', punkte: [[t.angel.x + dx * f, t.angel.z + dz * f]], blick: griff.r }, { ...griff, tun }];
       return true;
     },
     ruecke([x, y]) { const l = L(); l.x = x; l.z = -y; }, // ein kleiner Schritt, während die Hand etwas führt. Die Füße setzen von selbst nach
