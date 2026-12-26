@@ -2,7 +2,7 @@
 // Welcher Knoten zu welcher Bewegung gehört und was dafür in der Wohnung verschwindet, sagt die Datei selbst (scene.userData.clips und .statt). In .ohne stehen Netze der Figur, die dabei fehlen: Im Bett bleiben die Schuhe davor stehen.
 // Eine neue Fassung mit weiteren Dingen wirkt ohne Änderung hier.
 import * as THREE from 'three';
-import { ungeschnitten } from './effekte.js?v=2b46968c2a';
+import { ungeschnitten } from './effekte.js?v=0f1169d342';
 
 // wohnung: Szene mit den Möbeln, bett: Lage von allem, was zum Bett gehört, neu: wird gerufen, wenn sich ein Ding zeigt oder verschwindet
 export function neueHanddinge(gltf, { wohnung, bett, neu = () => {} }) {
@@ -19,7 +19,9 @@ export function neueHanddinge(gltf, { wohnung, bett, neu = () => {} }) {
       a.play(); a.paused = true; a.setEffectiveWeight(0);
       ersetzt[c.name] = (statt[c.name] ?? []).flatMap((s) => {
         const [name, stoff] = s.split(':'), aus = [];
-        wohnung.getObjectByName(name)?.traverse((x) => { if (stoff ? x.isMesh && x.material.name === stoff : x.name === name) aus.push(x); });
+        // Nur das Ding selbst: Im Modell hängen Kissen und Tagesdecke unter der Bettdecke, das Kissen bleibt liegen.
+        const sammle = (x, oben) => { if (!oben && !x.isMesh && /^(MOEBEL|DETAIL)_/.test(x.name)) return; if (x.isMesh && (!stoff || x.material.name === stoff)) aus.push(x); for (const y of x.children) sammle(y, false); };
+        const ding = wohnung.getObjectByName(name); if (ding) sammle(ding, true);
         return aus;
       });
     }
@@ -32,7 +34,8 @@ export function neueHanddinge(gltf, { wohnung, bett, neu = () => {} }) {
   function zeige(s, an, clip) {
     const weg = new Set(an ? s.ersetzt[clip] : []);
     if (s.da === an && weg.size === s.weg.size) return;
-    for (const o of s.weg) if (!weg.has(o)) o.visible = true;
+    // Zwei Dinge können dasselbe ersetzen: Zieht sie die Hausschuhe an, bleibt die feste Decke weg, solange ihre eigene da ist.
+    for (const o of s.weg) if (!weg.has(o) && !stuecke.some((a) => a !== s && a.weg.has(o))) o.visible = true;
     for (const o of weg) o.visible = false;
     s.weg = weg; s.da = s.rahmen.visible = an;
     neu();

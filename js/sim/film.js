@@ -1,15 +1,16 @@
 // Die Szenen zum Hinunterscrollen. Jede stellt nur die Ausgangslage und sagt, was Margarete tut. Was die Wohnung daraus macht, entscheidet logik.js.
 // Eine Stelle im Film ist ein Zeitpunkt in Sekunden. Rückwärts rechnet die Szene von vorn bis dorthin, so ist sie vor und zurück gleich.
-import { neueLogik, STD, MIN } from './logik.js?v=2b46968c2a';
-import { neuerRauch } from './rauch.js?v=2b46968c2a';
-import { STAND } from './handgriff.js?v=2b46968c2a';
+import { neueLogik, STD, MIN } from './logik.js?v=0f1169d342';
+import { neuerRauch } from './rauch.js?v=0f1169d342';
+import { STAND } from './handgriff.js?v=0f1169d342';
 
 // schnitt: Ausschnitt der Wohnung [x0, y0, x1, y1], alles andere ist weggeschnitten, mit fünfter Zahl auch alles unter dieser Höhe. rahmen: was ins Bild passen muss, sonst der Schnitt.
 // tun: [Sekunde, Handlung]. weg: wo Margarete ist, [Sekunde, x, y, liegt 0 bis 1]. zeit: [Anteil am Teil, Sekunde], je Teil eine Liste.
-// tut: was sie dabei mit Händen und Körper macht, [von, bis, Bewegung, { blick: wohin sie schaut, hand: Ort [x, y, z], teil: Türblatt }].
+// tut: was sie dabei mit Händen und Körper macht, [von, bis, Bewegung, { blick: wohin sie schaut, hand: Ort [x, y, z], teil: Türblatt, rasch: so viel schneller als aufgenommen }].
 // Fasst sie dabei ein Teil an, steht es mit teil dabei. Es bewegt sich erst, wenn ihre Hand am Griff ist, die Orte der Griffe stehen in griffe.js.
+// ab: Bei dieser Sekunde wartet sie, bis die Kamera fast da ist, und kommt dann bis zur ersten Stelle von selbst. bis: So weit muss sie sein, bevor das Bild weitergeht, siehe blaettern.js.
 // folgt: Die Szene schließt an die davor an, Schranktür und Margarete bleiben, wie sie sind.
-// ohne: Möbel, die an einer weggeschnittenen Wand hängen, und was vor einer Türöffnung im Weg wäre (WAND_19 sind die 20 cm links neben der Badtür). vor: wie lange die Szene vor dem ersten Text schon läuft.
+// ohne: Möbel, die an einer weggeschnittenen Wand hängen, und was vor einer Türöffnung im Weg wäre (WAND_19 sind die 20 cm links neben der Badtür). vor: wie lange die Szene vor dem ersten Text schon läuft, laenger: wie viel länger er stehen bleibt.
 const NACHT_OHNE = ['MOEBEL_Waschbecken', 'MOEBEL_Bad_Hochschrank', 'MOEBEL_Bad_Spiegelschrank', 'MOEBEL_Bad_Seifenspender', 'MOEBEL_Bad_Zahnputzbecher', 'MOEBEL_Bad_Waeschekorb', 'TUER_Bad_Blatt', 'WAND_19'];
 // Was an der Flurwand zum Wohnzimmer hängt. Die Wand ist weggeschnitten, sonst schwebte es vor ihr in der Luft.
 const FLUR_OHNE = ['Barometer', 'Schluesselbrett', 'Tuergong', 'Wanduhr', 'Zettel_Herd', 'Zettel_Schluessel'].map((n) => `DETAIL_Flur_${n}`).concat('MOEBEL_Flur_Lichtschalter');
@@ -50,12 +51,12 @@ export const FILM = [
   },
   {
     id: 'nachtlicht', start: 1.5 * STD, ort: 'bett',
-    schnitt: [6.385, 0.78, 8.91, 8.5], azimut: -50, neigung: 36, ohne: NACHT_OHNE,
+    schnitt: [6.385, 0.78, 8.91, 8.5], azimut: -50, neigung: 36, ohne: NACHT_OHNE, vor: 0.2, laenger: 2.8, ab: 6, bis: 74.5,
     tun: [[10, (l) => l.geh('bettkante')], [18, (l) => l.geh('bad')], [60, (l) => l.geh('bett')]],
-    weg: [[0, 7.6, 7.3, 1], [10, 7.6, 7.3, 1], [10.01, 7.76, 6.5], [16.6, 7.76, 6.5], [17.5, 7.05, 5.6], [18, 7.05, 5.15], [19, 6.83, 4.5], [20.8, 6.68, 3.7], [21.5, 7.12, 3.35], [22, 7.12, 3.1], [23, 7.05, 2.7], [28, 7.5, 1.6], [50, 7.5, 1.6], [53, 7.05, 2.7], [53.6, 7.12, 3.1], [54, 7.12, 3.35], [54.6, 6.68, 3.7], [56, 6.83, 4.5], [57, 7.05, 5.15], [57.5, 7.05, 5.6], [59, 7.76, 6.5], [68.6, 7.76, 6.5], [68.61, 7.6, 7.3, 1], [77, 7.6, 7.3, 1]],
-    tut: [[0, 1.5, 'bett_ruecken_schlaeft'], [1.5, 2, 'bett_ruecken_wach'], [2, 6, 'bett_aufdecken', { tempo: 1.25 }], [6, 10.32, 'bett_aufrichten', { tempo: 1.25 }], [10.32, 13.39, 'bett_decke_zurueck', { tempo: 1.5 }], [13.39, 14, 'bettkante_sitzen'], [14, 16.6, 'bettkante_aufstehen', { tempo: 1.2 }],
-      [59.4, 62.4, 'bettkante_hinsetzen', { tempo: 1.2 }], [62.4, 63, 'bettkante_sitzen'], [63, 66.68, 'bett_decke_heben', { tempo: 1.25 }], [66.68, 71.16, 'bett_hinlegen', { tempo: 1.25 }], [71.16, 75.16, 'bett_zudecken', { tempo: 1.25 }], [75.16, 99, 'bett_ruecken_wach']],
-    zeit: [[[0, 0], [0.55, 12]], [[0, 12], [0.45, 28], [0.52, 50], [0.68, 59], [1, 76.5]]],
+    weg: [[0, 7.6, 7.3, 1], [10, 7.6, 7.3, 1], [10.01, 7.76, 6.5], [16.6, 7.76, 6.5], [17.5, 7.05, 5.6], [18, 7.05, 5.15], [19, 6.83, 4.5], [20.8, 6.68, 3.7], [21.5, 7.12, 3.35], [22, 7.12, 3.1], [28, 7.15, 2.6], [50, 7.15, 2.6], [53.6, 7.12, 3.1], [54, 7.12, 3.35], [54.6, 6.68, 3.7], [56, 6.83, 4.5], [57, 7.05, 5.15], [57.5, 7.05, 5.6], [59, 7.76, 6.5], [68.6, 7.76, 6.5], [68.61, 7.6, 7.3, 1], [77, 7.6, 7.3, 1]],
+    tut: [[0, 0.5, 'bett_ruecken_schlaeft'], [0.5, 0.8, 'bett_ruecken_wach'], [0.8, 6, 'bett_aufdecken', { rasch: 2.2 }], [6, 10.32, 'bett_aufrichten', { rasch: 2.6 }], [10.32, 13.9, 'bett_decke_zurueck', { rasch: 3 }], [13.9, 14, 'bettkante_sitzen'], [14, 16.6, 'bettkante_aufstehen', { rasch: 1.7 }],
+      [59.4, 62.4, 'bettkante_hinsetzen', { rasch: 2 }], [62.4, 62.5, 'bettkante_sitzen'], [62.5, 66.68, 'bett_decke_heben', { rasch: 2.6 }], [66.68, 71.16, 'bett_hinlegen', { rasch: 2.6 }], [71.16, 75.16, 'bett_zudecken', { rasch: 2.2 }], [75.16, 99, 'bett_ruecken_wach']],
+    zeit: [[[0, 16.6], [0.12, 28], [0.2, 50], [0.5, 59], [1, 71.16]], [[0, 71.16], [0.2, 75.2], [1, 76.5]]], // Sie steht auf, während die Kamera noch kommt. Bis der zweite Text geht, liegt sie wieder zugedeckt da
   },
   {
     id: 'tuer', start: 3.25 * STD, ort: 'flur',

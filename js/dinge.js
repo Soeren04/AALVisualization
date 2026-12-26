@@ -1,8 +1,8 @@
 // Dinge mit eigenem Verhalten: Uhren, Pendel, Gardinen, Fernseher, Klänge, laufende Teile
 // und alles, was man in die Hand nehmen kann. Was ein Ding ist, sagen seine Eigenschaften im Modell.
 import * as THREE from 'three';
-import { klang } from './klang.js?v=2b46968c2a';
-import { dauerVon, neuerLauf, plane, geh } from './bewegungsart.js?v=2b46968c2a';
+import { klang } from './klang.js?v=0f1169d342';
+import { dauerVon, neuerLauf, plane, geh } from './bewegungsart.js?v=0f1169d342';
 
 const ACHSEN = { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] };
 const HAND = 2; // eigene Ebene: Was man in der Hand hält, wird zuletzt und über allem gezeichnet

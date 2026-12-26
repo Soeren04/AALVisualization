@@ -1,12 +1,12 @@
 // Messhilfe für die Figur: fährt die echte Seite mit scrollTo ab und schreibt je Bild mit, was der Körper macht.
-import { FILM } from '../js/sim/film.js?v=2b46968c2a';
+import { FILM } from '../js/sim/film.js?v=0f1169d342';
 export function neuerMesser(f = window) {
   const w = f.wohnung, fig = w.simulation.figur, k = fig.koerper, K = k.knochen, V = w.kamera.position.constructor;
   let T = f.performance.now(), saat = 5;
   const zufall = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
   const ort = (n, v = new V()) => v.setFromMatrixPosition(K[n].matrixWorld), v = (n) => ort(n);
   const LANG = {}; for (const s of ['l', 'r']) LANG[s] = v(`thigh_${s}`).distanceTo(v(`calf_${s}`)) + v(`calf_${s}`).distanceTo(v(`foot_${s}`));
-  const anfang = (nr) => { let a = 0.35; for (let i = 0; i < nr; i++) a += 2.65 + (FILM[i].vor ?? 0); return a; };
+  const anfang = (nr) => { let a = 0.35; for (let i = 0; i < nr; i++) a += 2.65 + (FILM[i].vor ?? 0) + (FILM[i].laenger ?? 0); return a; };
   const nr = (id) => FILM.findIndex((s) => s.id === id);
   let alt = null;
   function stand(dt) {

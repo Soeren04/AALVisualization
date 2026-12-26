@@ -1,11 +1,11 @@
-import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=2b46968c2a';
-import { antworten, systemstand } from '../js/sim/anzeige.js?v=2b46968c2a';
-import { SZENARIEN } from '../js/sim/szenarien.js?v=2b46968c2a';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=2b46968c2a';
-import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=2b46968c2a';
-import { neuerRauch } from '../js/sim/rauch.js?v=2b46968c2a';
-import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=2b46968c2a';
-import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=2b46968c2a';
+import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=0f1169d342';
+import { antworten, systemstand } from '../js/sim/anzeige.js?v=0f1169d342';
+import { SZENARIEN } from '../js/sim/szenarien.js?v=0f1169d342';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=0f1169d342';
+import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=0f1169d342';
+import { neuerRauch } from '../js/sim/rauch.js?v=0f1169d342';
+import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=0f1169d342';
+import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=0f1169d342';
 
 const gruppen = [];
 let jetzt, nr = 0;
@@ -526,7 +526,7 @@ gruppe('Szenen beim Hinunterscrollen', () => {
     pruef('Tabletten: Der Schrank geht in beiden Szenen zusammen nur einmal auf', [FILM[n - 1], FILM[n]].map((s) => { const v = neueVorstellung(s, daten); let auf = 0, war = s === FILM[n]; for (let t = 0; t <= s.zeit[1].at(-1)[1]; t++) { v.stelle(t); const o = v.l.s.schrankOffen; if (o && !war) auf++; war = o; } return auf; }), [1, 0]);
   }
   pruef('Nachts: keine Ansage, keine Nachricht', [am('nachtlicht', 1).ansage(), am('nachtlicht', 1).meldung()], [null, null]);
-  pruef('Nachts: Licht an, sobald sie auf der Bettkante sitzt', am('nachtlicht', 0).l.lichtAn('schlafzimmer'), true);
+  { const s = FILM.find((x) => x.id === 'nachtlicht'), v = neueVorstellung(s, daten), an = (sek) => { v.stelle(sek); return ['schlafzimmer', 'flur', 'bad'].map((r) => v.l.lichtAn(r)); }; pruef('Nachts: Licht erst an, wenn sie auf der Bettkante sitzt, dann bis zum Bett', [an(s.ab), an(sekunde(s, 0, 0)), an(59), an(sekunde(s, 1, 1))], [[false, false, false], [true, true, true], [true, true, true], [false, false, false]]); }
   pruef('Tür: Ansage und Nachricht', [am('tuer', 0).ansage(), am('tuer', 0).meldung()], ['Die Wohnungstür ist offen. Mach sie bitte wieder zu.', 'Die Wohnungstür ist gerade aufgegangen.']);
   pruef('Rauch: Ansage, und der Herd ist aus', [am('rauch', 0).ansage(), am('rauch', 0).l.s.herdAn], ['Es brennt, der Rauchmelder im Flur ist an. Versuch, die Wohnung zu verlassen, oder bleib ruhig.', false]);
   pruef('Rauch: Claudia und Ingrid haben eine Nachricht', ['Claudia', 'Ingrid M.'].map((x) => am('rauch', 1).meldung(x)?.startsWith('Es brennt')), [true, true]);

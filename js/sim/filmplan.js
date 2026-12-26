@@ -1,8 +1,8 @@
 // Was Margarete beim Hinunterscrollen tut, als feste Spur: Weg und Blick alle 1/60 Sekunde, dazu die Bewegungen in ihrer natürlichen Länge.
 // Die Szene (film.js) zählt Sekunden der Wohnung, dort vergehen in einem Bild Minuten. Hier zählt, wie lange ein Mensch dafür braucht: ihre eigene Zeit t.
-// Beides ist fest verbunden. Das Scrollen gibt vor, wie weit sie sein soll, und sie geht dorthin, statt zu springen. Zurück läuft dieselbe Spur rückwärts.
-import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=2b46968c2a';
-import { STAND, zug } from './handgriff.js?v=2b46968c2a';
+// Beides ist fest verbunden. Das Scrollen gibt vor, wie weit sie sein soll, und sie geht dorthin, statt zu springen. Zurück gilt dieselbe Spur, aber gehen kann sie nur vorwärts: Sie dreht sich um (kehrt in margarete.js).
+import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=0f1169d342';
+import { STAND, zug } from './handgriff.js?v=0f1169d342';
 
 const FEIN = 60, WARTET = 0.35, SCHLEIFE = 1.6; // Stützstellen je Sekunde. Pausen und Schleifen dauern in ihrer Zeit nicht länger
 const vomBlick = (grad) => Math.PI - (grad * Math.PI) / 180;
@@ -32,7 +32,7 @@ export function neuerFilmplan(szene, { k, bett }) {
   }
   if (/^bett/.test(tut[0]?.[2]) && tut[0][0] <= weg[0][0]) l.stelle(bett.platz[0], -bett.platz[1], vomBlick(bett.blick));
   schreibe(true);
-  const lege = (name, dauer, w, mehr = {}) => { clips.push({ name, von: jetzt() < 0.1 ? 0 : jetzt(), bis: jetzt() + dauer, ueber: NAHTLOS.test(name) && (/^bett|^stuerzen/.test(clips.at(-1).name) || jetzt() < 0.1) ? 0 : 0.35, w, ...mehr }); steh(dauer); };
+  const lege = (name, dauer, w, mehr = {}) => { clips.push({ name, von: jetzt() < 0.1 ? 0 : jetzt(), bis: jetzt() + dauer, rasch: w?.rasch ?? 1, ueber: NAHTLOS.test(name) && (/^bett|^stuerzen/.test(clips.at(-1).name) || jetzt() < 0.1) ? 0 : 0.35, w, ...mehr }); steh(dauer); };
   const stehtWieder = () => { if (clips.at(-1).name !== 'gang') clips.push({ name: 'gang', von: jetzt(), ueber: 0.4 }); };
   const offen = [...tut], blickBei = (pose, w) => w.blick ?? (/^bett/.test(pose) ? bett.blick : undefined); // vor das Bett stellt sie sich mit dem Rücken
   strecken.forEach((s, nr) => {
@@ -61,7 +61,7 @@ export function neuerFilmplan(szene, { k, bett }) {
       if (stand) { // Die Hand bleibt am Griff, bis das Teil steht. Tritt sie dabei zurück, wandert sie mit.
         lege(pose, k.dauer(pose) + stand.dauer, w, { halt: [ab, stand.dauer] });
         if (stand.schritt) { const [p, q] = [stand.platz, stand.schritt]; for (let i = i0; i < spur.length; i++) { const f = zug(zug(((i - i0) / FEIN - ab) / stand.dauer)); spur[i].x = p[0] + (q[0] - p[0]) * f; spur[i].z = -(p[1] + (q[1] - p[1]) * f); } l.stelle(spur.at(-1).x, spur.at(-1).z, l.r); }
-      } else lege(pose, k.info[pose]?.schleife ? Math.min(SCHLEIFE, bis - von) : k.dauer(pose), w);
+      } else lege(pose, k.info[pose]?.schleife ? Math.min(SCHLEIFE, bis - von) : k.dauer(pose) / (w.rasch ?? 1), w);
       if (kette) { ruhe(); lege(`${pose}_aus`, k.dauer(`${pose}_aus`), w); }
       ruhe(); verbinde(bis); sek = bis;
     }
@@ -73,7 +73,11 @@ export function neuerFilmplan(szene, { k, bett }) {
 
   const lang = (spur.length - 1) / FEIN, angehalten = ({ halt }, t) => (!halt || t < halt[0] ? t : Math.max(halt[0], t - halt[1]));
   const lies = (von, nach, x) => { const i = anker.findIndex((a) => a[von] > x); if (i < 0) return anker.at(-1)[nach]; if (!i) return anker[0][nach]; const a = anker[i - 1], b = anker[i]; return a[nach] + ((b[nach] - a[nach]) * (x - a[von])) / (b[von] - a[von] || 1); };
+  // Abschnitte der Spur: steht, geht oder dreht sich auf der Stelle. bis: letzte Stützstelle
+  const laeufe = [];
+  spur.forEach((s, i) => { const kurz = !(s.weg > 0) && !s.w && (spur[i - 1]?.w || spur[i - 1]?.weg) && (spur[i + 2]?.w || spur[i + 2]?.weg), art = kurz ? laeufe.at(-1).art : s.weg > 0 ? 'geht' : s.w ? 'dreht' : 'steht', a = laeufe.at(-1); if (a?.art === art) a.bis = i; else laeufe.push({ art, von: i, bis: i }); });
   return {
+    FEIN, laeufe, lauf(t) { const i = Math.max(0, Math.min(spur.length - 1, Math.round(t * FEIN))); return laeufe.findIndex((a) => a.bis >= i); },
     szene, spur, clips, halte, anker, lang,
     zeit: (sek) => Math.min(lang, lies(0, 1, sek)), sekunde: (t) => lies(1, 0, t),
     // Mitten im Schritt bleibt sie nicht stehen. Sie geht bis zur nächsten Ruhestelle, oder sie ist noch gar nicht losgegangen.
@@ -87,7 +91,7 @@ export function neuerFilmplan(szene, { k, bett }) {
       const aus = []; let rest = 1;
       for (let i = clips.findLastIndex((c) => c.von <= t + 1e-9); i >= 0 && rest > 1e-3; i--) {
         const c = clips[i], u = c.ueber ? Math.min(1, (t - c.von) / c.ueber) : 1, g = rest * u * u * (3 - 2 * u);
-        if (g > 1e-4) aus.unshift({ clip: c, name: c.name, t: angehalten(c, Math.max(0, Math.min((c.bis ?? 0) - c.von, t - c.von))), g });
+        if (g > 1e-4) aus.unshift({ clip: c, name: c.name, t: angehalten(c, Math.max(0, Math.min((c.bis ?? 0) - c.von, t - c.von)) * (c.rasch ?? 1)), g });
         rest -= g;
       }
       return aus;

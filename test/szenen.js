@@ -1,5 +1,5 @@
 // Prüft an der echten Seite, was die Rechnung in ablaeufe.js nicht sieht: Wände, Schnitt und Kamera.
-import { FILM } from '../js/sim/film.js?v=2b46968c2a';
+import { FILM } from '../js/sim/film.js?v=0f1169d342';
 const wahl = new URLSearchParams(location.search), handy = wahl.has('handy');
 const faelle = [], pruef = (ok, text) => { faelle.push([ok, text]); document.querySelector('#liste').append(Object.assign(document.createElement('li'), { textContent: (ok ? 'ok: ' : 'FEHLER: ') + text, className: ok ? '' : 'nein' })); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -31,12 +31,12 @@ function sichtbar(box) {
   }
   return frei / n;
 }
-function anfang(nr) { let a = 0.35; for (let i = 0; i < nr; i++) a += 2.65 + (FILM[i].vor ?? 0); return a; }
+function anfang(nr) { let a = 0.35; for (let i = 0; i < nr; i++) a += 2.65 + (FILM[i].vor ?? 0) + (FILM[i].laenger ?? 0); return a; }
 
 for (const [nr, s] of FILM.entries()) {
   if (s.nah) continue; // nur der Schrank, ohne Margarete
   if (wahl.has('szene') && !wahl.get('szene').split(',').includes(s.id)) continue;
-  const schritte = s.id === 'nachtlicht' ? 110 : 48, laenge = 2.65 + (s.vor ?? 0), ab = s.id === 'herd' ? 0.7 : 0.92, stellen = Array.from({ length: schritte + 1 }, (_, i) => ab + (i / schritte) * (laenge - ab - 0.03));
+  const schritte = s.id === 'nachtlicht' ? 110 : 48, laenge = 2.65 + (s.vor ?? 0) + (s.laenger ?? 0), ab = s.id === 'herd' ? 0.7 : 0.92, stellen = Array.from({ length: schritte + 1 }, (_, i) => ab + (i / schritte) * (laenge - ab - 0.03));
   let geschnitten = [], versteckt = [], gesehen = 0, tuerFehlt = 0, zuFrueh = 0, durch = 0, zweimal = 0, imGang = 0;
   const bilder = { vor: [], zurueck: [] };
   // Auch auf dem Weg: Ist sie zu sehen, und steht die Tür offen, durch die sie geht?
@@ -47,7 +47,7 @@ for (const [nr, s] of FILM.entries()) {
   for (const richtung of ['vor', 'zurueck']) for (const v of richtung === 'vor' ? stellen : [...stellen].reverse()) {
     await luft(); // damit die Seite ansprechbar bleibt
     f.scrollTo(0, (anfang(nr) + v) * f.innerHeight); laufe(28);
-    for (let i = 0, war = null; i < 200 && figur.filmzeit && figur.filmzeit.t !== war; i++) { war = figur.filmzeit.t; laufe(3); unterwegs(); } // sie geht in ihrem Tempo nach, verglichen wird, wo sie ankommt
+    for (let i = 0, war = null; i < 200 && figur.filmzeit && (figur.filmzeit.t !== war || figur.kehrt); i++) { war = figur.filmzeit.t; laufe(3); unterwegs(); } // sie geht in ihrem Tempo nach, verglichen wird, wo sie ankommt
     const p = figur.gruppe.position, { steht, liegt } = figur.haltungen, da = [steht, liegt].filter((h) => h.da > 0);
     if (da.length > 1) zweimal++;
     bilder[richtung].push([p.x, p.z, figur.liegt ? 1 : 0]);

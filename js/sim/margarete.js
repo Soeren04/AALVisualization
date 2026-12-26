@@ -2,12 +2,12 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=2b46968c2a';
-import { neueHanddinge } from './handdinge.js?v=2b46968c2a';
-import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=2b46968c2a';
-import { neuerFilmplan } from './filmplan.js?v=2b46968c2a';
-import { STAND, zug } from './handgriff.js?v=2b46968c2a';
-import { neueWegsuche } from './wegsuche.js?v=2b46968c2a';
+import { neuerKoerper } from './koerper.js?v=0f1169d342';
+import { neueHanddinge } from './handdinge.js?v=0f1169d342';
+import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=0f1169d342';
+import { neuerFilmplan } from './filmplan.js?v=0f1169d342';
+import { STAND, zug } from './handgriff.js?v=0f1169d342';
+import { neueWegsuche } from './wegsuche.js?v=0f1169d342';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -197,7 +197,7 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
   // ---------- Film ----------
   // Beim Hinunterscrollen ist jede Stelle eine Sekunde der Szene. Weg und Blick stehen vorher fest, so ist sie vor und zurück gleich.
   // Was sie tut und wie lange es dauert, steht in filmplan.js. Scrollt jemand schneller, geht sie zügiger und kommt nach. Sie gleitet nie und springt nie.
-  const plaene = new Map(), HOECHSTENS = 2.2, IMBETT = 3.5; // Decke, Hinlegen und Aufrichten dauern lange, dort darf es schneller gehen
+  const plaene = new Map(), HOECHSTENS = 2.2, IMBETT = 2; // Decke, Hinlegen und Aufrichten dauern lange, dort darf es schneller gehen
   const greift = ({ teil: name, hand }) => (!name && !hand ? null : () => ({ ziel: name ? griffort(name) : () => _h.set(hand[0], hand[2], -hand[1]) }));
   const griffort = (name) => (/^TUER_/.test(name) ? () => tueren.klinkeJetzt(name, 1, _d) : griff(name));
   function filmplan(szene) {
@@ -213,21 +213,81 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
     plaene.set(szene, p);
     return p;
   }
+  // Rückwärts gehen gibt es nicht. Will das Scrollen sie auf ihrem Weg zurückhaben, dreht sie sich um und geht vorwärts zurück, am Ende dreht sie sich so, wie sie dort stand.
+  // kehrt: { r, w, folge, gang, u }, solange ihr Blick nicht der aus der Spur ist. u: wie weit die Schritte die Haltung aus dem Plan ersetzen
+  let kehrt = null;
+  const WENDET = 2.3; // rad/s auf der Stelle
+  // Ergebnis: wie weit ihre Zeit in diesem Bild kommen darf
+  function kehre(dt, p, soll, neuT, richtung) {
+    const i = p.lauf(filmT), hier = p.laeufe[i], F = p.FEIN;
+    if (!kehrt) {
+      if (richtung >= 0) return neuT;
+      // Kommt sie gleich in ein Stück, das sie gegangen ist?
+      let j = i; if (hier.art === 'steht' && neuT * F < hier.von + 0.5) j = i - 1;
+      if (j < 0 || p.laeufe[j].art === 'steht') return neuT;
+      const q = p.bei(filmT), n = q.gang[q.gang[2] > 0.5 ? 1 : 0];
+      kehrt = { r: q.r, w: 0, gang: n, folge: k.gangfolge(n), u: 0, fertig: false };
+      if (j !== i) filmT = p.laeufe[j].bis / F;
+    }
+    if (kehrt.fertig) { // Kaum fertig, geht es doch noch ein Stück zurück?
+      const b = p.laeufe[p.lauf(neuT)]; if (richtung >= 0 || b.art === 'steht') return neuT;
+      kehrt.fertig = false; filmT = b.bis / F;
+    }
+    const e = kehrt, an = p.lauf(filmT), a = p.laeufe[an], sinn = richtung || 0;
+    // Drehungen auf der Stelle aus der Spur überspringt sie, sie dreht sich gleich dahin, wohin sie muss.
+    if (a.art === 'dreht') {
+      const nach = sinn < 0 || (!sinn && soll <= filmT) ? p.laeufe[an - 1] : p.laeufe[an + 1];
+      filmT = (nach === p.laeufe[an - 1] ? nach?.bis ?? 0 : nach?.von ?? p.spur.length - 1) / F;
+      return kehre(dt, p, soll, filmT, Math.abs(soll - filmT) < 1e-5 ? 0 : Math.sign(soll - filmT));
+    }
+    // Steht sie an einem Ende, zählt, ob es in ihrer Richtung mit Gehen weitergeht.
+    let geht = a.art === 'geht' && sinn !== 0;
+    if (geht && sinn < 0 && filmT * F <= a.von + 0.5) { const b = p.laeufe[an - 1]; if (b) { filmT = b.bis / F; if (b.art !== 'geht') return kehre(dt, p, soll, filmT, Math.abs(soll - filmT) < 1e-5 ? 0 : sinn); } }
+    const q = p.bei(filmT), hin = q.r + (geht && sinn < 0 ? Math.PI : 0), rest = winkel(hin - e.r);
+    if (Math.abs(rest) > (e.dreht ? 0.012 : geht ? 0.5 : 0.012)) {
+      e.dreht = true;
+      const will = Math.sign(rest) * Math.min(WENDET, Math.sqrt(2 * 4.5 * Math.abs(rest)));
+      e.w += eng(will - e.w, -7 * dt, 7 * dt);
+      const d = Math.abs(rest) < Math.abs(e.w * dt) || (Math.abs(rest) < 0.02 && Math.abs(e.w) < 0.4) ? rest : e.w * dt;
+      e.r += d; e.dreh = d; eifer = 0;
+      return filmT;
+    }
+    e.dreht = false; e.w = 0; e.dreh = 0;
+    if (!geht) { e.r = q.r; e.fertig = true; return filmT; }
+    const grenze = (sinn < 0 ? a.von : a.bis) / F, t = sinn < 0 ? Math.max(neuT, grenze) : Math.min(neuT, grenze);
+    const s = p.bei(t), soll2 = s.r + (sinn < 0 ? Math.PI : 0);
+    e.r += winkel(soll2 - e.r) * (1 - Math.exp(-dt * 8));
+    return t;
+  }
   let gestellt = new Map(), eifer = 0; // eifer: wie schnell ihre Zeit gerade läuft, 1 wie in Wirklichkeit
   // sek: Stelle in der Szene. neu: die Szene beginnt gerade. Ergebnis: bewegt sich etwas?
   function filme(dt, { szene, sek, neu }) {
     const p = filmplan(szene), l = L(), erst = neu || film !== p, soll = szene.davor ? p.lang : p.ruhestelle(p.zeit(sek)), war = filmT;
     film = p; etappen = []; anstehend = null; pfad = null; sitz = null; phase = null; amBoden = false; k.sitzhoehe = 0; k.arm = null;
-    if (erst) { filmT = soll; eifer = 0; blendet = 1; k.stelleHaltung(null); k.loese(); k.traegt = null; gestellt.clear(); } else {
-      const rest = soll - filmT, faellt = k.oben().name === 'stuerzen' && rest > 0, will = Math.abs(rest) < 1e-5 ? 0 : Math.sign(rest) * eng(1 + (Math.abs(rest) - 1.2) * 0.3, 1, faellt ? 1.15 : k.imBett ? IMBETT : HOECHSTENS);
+    if (erst) { kehrt = null; filmT = szene.ab !== undefined && sek <= szene.zeit[0][0][1] ? p.zeit(szene.ab) : soll; eifer = 0; blendet = 1; k.stelleHaltung(null); k.loese(); k.traegt = null; gestellt.clear(); } else {
+      const rest = soll - filmT, faellt = k.oben().name === 'stuerzen' && rest > 0, will = Math.abs(rest) < 1e-5 ? 0 : Math.sign(rest) * eng(1 + (Math.abs(rest) - 0.8) * 0.6, 1, faellt ? 1.15 : k.imBett ? IMBETT : HOECHSTENS);
       eifer += (will - eifer) * (1 - Math.exp(-dt * 7));
       if (!will) eifer = 0;
-      filmT = Math.abs(rest) <= Math.abs(eifer * dt) || !will ? soll : filmT + eifer * dt;
+      const neuT = Math.abs(rest) <= Math.abs(eifer * dt) || !will ? soll : filmT + eifer * dt;
+      filmT = kehre(dt, p, soll, neuT, Math.sign(neuT - filmT));
     }
     const q = p.bei(filmT), schnell = dt ? Math.min(3, Math.abs(filmT - war) / dt) : 0, vorn = p.bei(filmT + 0.4), geht = filmT !== war || erst;
     for (const [name, stufen] of p.teile) {
       let a = 0; for (const { ab, dauer, bis, zug: f } of stufen) if (filmT > ab) a = f(Math.min(1, (filmT - ab) / dauer)) * bis;
       if (gestellt.get(name) !== a) { gestellt.set(name, a); bringe(name, a); }
+    }
+    if (kehrt) {
+      const e = kehrt, von = p.bei(war), weg = Math.hypot(q.x - von.x, q.z - von.z), v = dt ? Math.min(2.2, weg / dt) : 0;
+      if (dt) e.gang = e.folge(dt, { v, w: e.dreht ? e.w : 0, weg, dreh: e.dreht ? e.dreh : 0 });
+      e.u = eng(e.u + (e.fertig ? -dt : dt) / 0.35, 0, 1);
+      const u = e.u * e.u * (3 - 2 * e.u), liste = p.haltung(filmT).map((h) => ({ ...h, g: h.g * (1 - u) })), da = liste.find((h) => h.name === 'gang');
+      if (da) da.g += u; else liste.push({ clip: p.clips[0], name: 'gang', t: 0, g: u });
+      k.stelleHaltung(liste, [e.gang, e.gang, 0]);
+      const hin = p.bei(filmT + (filmT < war ? -0.4 : 0.4)).r + (filmT < war ? Math.PI : 0);
+      Object.assign(l, { eile: 1, x: q.x, z: q.z, r: e.r, v, w: e.dreht ? e.w : 0, weg: 0, dreh: 0, liste: weg > 0 ? [{ blick: hin }] : [] });
+      k.liegt = false; g.position.set(q.x, 0.03, q.z);
+      if (e.fertig && e.u === 0) kehrt = null;
+      return true;
     }
     k.stelleHaltung(p.haltung(filmT), q.gang);
     Object.assign(l, { eile: schnell, x: q.x, z: q.z, r: q.r, v: q.v * schnell, w: q.v < 0.05 ? q.w * schnell : 0, weg: 0, dreh: 0, liste: q.v > 0.05 || Math.abs(q.w) > 0.05 ? [{ blick: vorn.r }] : [] });
@@ -248,6 +308,7 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
   const m = {
     gruppe: g, bild,
     get echt() { return !!k; }, get koerper() { return k; },
+    get kehrt() { return !!kehrt; }, // dreht sich beim Hochscrollen um oder geht zurück
     get filmzeit() { return film ? { t: filmT, sek: film.sekunde(filmT), plan: film } : null; }, // wie weit sie beim Scrollen wirklich ist
     // Das Modell ist da, aber noch nicht zu sehen. Ergebnis: was die Grafikkarte übersetzen soll
     bereite(gltf) { bereit = neuerKoerper(gltf); bereit.deckkraft = 0; bild.add(bereit.huelle, bereit.fleck, kasten); return bereit.huelle; },

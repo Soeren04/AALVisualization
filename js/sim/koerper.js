@@ -3,8 +3,8 @@
 // Wo eine Hand hinfasst, wann die Tür aufgeht und wie lang etwas dauert, kommt von dort. Eine neue Fassung der Datei wirkt ohne Änderung hier.
 // Drei Schichten je Bild: Bewegungen mischen, Füße am Boden festhalten, Hand und Kopf zum Ziel führen.
 import * as THREE from 'three';
-import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=2b46968c2a';
-import { ungeschnitten } from './effekte.js?v=2b46968c2a';
+import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=0f1169d342';
+import { ungeschnitten } from './effekte.js?v=0f1169d342';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, HOCH = new V(0, 1, 0);
 const weich = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10));
@@ -150,6 +150,11 @@ export function neuerKoerper(gltf) {
   function gangspur(spur, dt) {
     const liste = GANG.map((g) => ({ name: g.name, anfang: g.anfang, t: g === gangart.gehen ? anfang : 0, g: g === gangart.stehen ? 1 : 0 })), art = Object.fromEntries(liste.map((g) => [g.name, g]));
     for (const s of spur) { schreite(dt, s, liste, art); s.gang = Object.fromEntries(liste.map((g) => [g.name, [g.t, g.g]])); }
+  }
+  // Dasselbe Bild für Bild, wenn sie beim Hochscrollen zurückgeht. ab: Schrittstand, aus dem es weitergeht
+  function gangfolge(ab) {
+    const liste = GANG.map((g) => ({ name: g.name, anfang: g.anfang, t: ab[g.name][0], g: ab[g.name][1] })), art = Object.fromEntries(liste.map((g) => [g.name, g]));
+    return (dt, s) => { schreite(dt, s, liste, art); return Object.fromEntries(liste.map((g) => [g.name, [g.t, g.g]])); };
   }
   function schreite(dt, l, GANG, gangart) {
     // Schrittlänge und Takt wachsen beide mit der Wurzel des Tempos, so passt beides zum Weg und kein Fuß rutscht.
@@ -398,7 +403,7 @@ export function neuerKoerper(gltf) {
   function ziel(name) { const i = info[name] ?? {}, p = i.ziel ?? i.hahn ?? i.knopf ?? i.klinke ?? i.zeitung_liegt ?? info[`${name}_an`]?.hahn; return p ? punkt(p) : null; }
 
   return {
-    huelle, fleck, stoffe, netze, laeufer: l, ballenhoehe, gangart, knochen: K, info, hat, dauer, ziel, platzFuer, gangspur, stelleHaltung, get gestellt() { return !!gestellt; }, fasst: (name) => (info[name]?.haelt ?? info[name]?.gedrueckt)?.[0] ?? info[name]?.klinke_ab ?? 0, handort: (s, aus = new V()) => ortVon(K[`hand_${s}`], aus), spiele, reihe, stapel: () => stapel, fuss, rechne, loese,
+    huelle, fleck, stoffe, netze, laeufer: l, ballenhoehe, gangart, knochen: K, info, hat, dauer, ziel, platzFuer, gangspur, gangfolge, stelleHaltung, get gestellt() { return !!gestellt; }, fasst: (name) => (info[name]?.haelt ?? info[name]?.gedrueckt)?.[0] ?? info[name]?.klinke_ab ?? 0, handort: (s, aus = new V()) => ortVon(K[`hand_${s}`], aus), spiele, reihe, stapel: () => stapel, fuss, rechne, loese,
     oben, vorbei,
     get imBett() { return imBett(); }, get traegt() { return traegt; }, set traegt(name) { traegt = name; },
     get liegt() { return liegt; }, set liegt(an) { liegt = an; },
