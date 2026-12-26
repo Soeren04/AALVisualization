@@ -2,7 +2,7 @@
 // und zieht erst durch eine offene Tür, wenn sie bis unter den Türsturz reicht. Gezeichnet wird sie als Körper: Der Shader geht den
 // Blickstrahl entlang und hält an Wänden an. Zur Anschauung, keine Brandberechnung.
 import * as THREE from 'three';
-import { Z, X0, Y0, NX, NY } from './feld.js?v=127e9cd517';
+import { Z, X0, Y0, NX, NY } from './feld.js?v=c91235aba9';
 
 const N = NX * NY, WAND = 0, RAUM = 1, TUER = 2, MEISTE = 1.45;               // tiefer sinkt sie nicht, sonst sieht man nichts mehr
 const TAKT = 0.1, wert = (value) => ({ value });

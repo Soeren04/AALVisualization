@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <title>Modell verkleinern</title>
 <h1>Modell verkleinern</h1>
-<p>Speichert die Bilder in modell/wohnung.glb als WebP. Nach jedem neuen Export einmal öffnen, die Datei herunterladen, an ihre Stelle legen und die Größe in index.html bei GROESSE eintragen. Mit ?guete=0.8 lässt sich die Güte ändern.</p>
+<p>Speichert die Bilder in modell/wohnung.glb als WebP und rundet die Koordinaten. Nach jedem neuen Export einmal öffnen, die Datei herunterladen, an ihre Stelle legen und die Größe in index.html bei GROESSE eintragen. Mit ?guete=0.8 lässt sich die Güte ändern.</p>
 <p id="stand">läuft</p>
 <script type="module">
 const guete = Number(new URLSearchParams(location.search).get('guete') ?? 0.82), stand = document.querySelector('#stand');
@@ -22,6 +22,17 @@ for (const [i, b] of j.images.entries()) {
     if (neu.length < roh.length * 0.95) { stuecke[b.bufferView] = neu; b.mimeType = 'image/webp'; kleiner.add(i); }
   }
   nachher += stuecke[b.bufferView].length;
+}
+// Gerundete Zahlen packt der Webserver besser. Lage auf 0,06 mm, Richtung auf 0,3 Grad, Bildlage auf ein Achttausendstel genau.
+const raster = { POSITION: 8192, NORMAL: 128, TEXCOORD_0: 8192 }, gerundet = new Set();
+for (const m of j.meshes) for (const q of m.primitives) for (const [art, a] of Object.entries(q.attributes)) {
+  const z = j.accessors[a], r = raster[art];
+  if (!r || z.componentType !== 5126 || gerundet.has(z.bufferView)) continue;
+  gerundet.add(z.bufferView);
+  const f = new Float32Array(stuecke[z.bufferView].slice().buffer);
+  for (let i = 0; i < f.length; i++) f[i] = Math.round(f[i] * r) / r + 0;
+  if (z.min) { const n = z.min.length; z.min = z.min.map((_, k) => f.reduce((x, w, i) => (i % n === k && w < x ? w : x), Infinity)); z.max = z.max.map((_, k) => f.reduce((x, w, i) => (i % n === k && w > x ? w : x), -Infinity)); }
+  stuecke[z.bufferView] = new Uint8Array(f.buffer);
 }
 for (const t of j.textures) if (kleiner.has(t.source)) { t.extensions = { ...t.extensions, EXT_texture_webp: { source: t.source } }; delete t.source; }
 for (const art of ['extensionsUsed', 'extensionsRequired']) j[art] = [...new Set([...(j[art] ?? []), 'EXT_texture_webp'])];

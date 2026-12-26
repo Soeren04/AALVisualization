@@ -69,7 +69,7 @@ sim.starte('bad');
 await bis(() => sim.logik.s.notfall?.stufe === 1, 40); await laufe(5);
 pruef(sim.logik.s.notfall?.stufe === 1 && sim.figur.liegt && marke().hidden && !sim.druecke(), 'liegt sie am Boden, lässt sich der Knopf nicht drücken');
 // Bringt das Modell eine eigene Figur zum Drücken mit, löst sie die stehende ohne Lücke ab.
-const THREE = await f.eval("import('three')"), { neueMarkierung } = await f.eval("import('./js/sim/effekte.js?v=127e9cd517')");
+const THREE = await f.eval("import('three')"), { neueMarkierung } = await f.eval("import('./js/sim/effekte.js?v=c91235aba9')");
 const puppe = () => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.5, 0.2), new THREE.MeshStandardMaterial()));
 const m = neueMarkierung({ steht: puppe(), liegt: puppe(), drueckt: puppe() }), H = m.haltungen; let luecke = 0;
 const tu = (sek, jeBild = () => {}) => { for (let i = 0; i < sek * 25; i++) { jeBild(); m.schritt(i / 25, true, false, 0.04); if (Math.max(H.steht.da, H.drueckt.da) < 0.5) luecke++; } };

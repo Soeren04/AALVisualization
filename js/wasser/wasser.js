@@ -2,11 +2,11 @@
 // Gerechnet wird in hydraulik.js mit der Uhr der Simulation, gezeichnet in Echtzeit: die Becken in bild_a.js, geglättet in wanne.js,
 // der nasse Boden der ganzen Wohnung in boden.js.
 import * as THREE from 'three';
-import { neueHydraulik } from './hydraulik.js?v=127e9cd517';
-import { neuesWasserbild } from './bild_a.js?v=127e9cd517';
-import { neueWannen } from './wanne.js?v=127e9cd517';
-import { neuerBoden } from './boden.js?v=127e9cd517';
-import { klang } from '../klang.js?v=127e9cd517';
+import { neueHydraulik } from './hydraulik.js?v=c91235aba9';
+import { neuesWasserbild } from './bild_a.js?v=c91235aba9';
+import { neueWannen } from './wanne.js?v=c91235aba9';
+import { neuerBoden } from './boden.js?v=c91235aba9';
+import { klang } from '../klang.js?v=c91235aba9';
 
 const MENGE = { Wanne: 0.2, Waschbecken: 0.08, Spuele: 0.12 }; // Liter je Sekunde
 const LITER = { Wanne: 180, Waschbecken: 6, Spuele: 14, WC: 3 };   // bis zur Kante

@@ -19,7 +19,7 @@ Margarete ist 81 und wohnt allein. Diese Seite zeigt ihre Wohnung in 3D und wie 
 - **Margarete als Figur:** Sie sucht sich Wege um Möbel herum, greift nach Griffen und beschäftigt sich selbst, wenn niemand sie steuert
 - **Ablauflogik:** Fristen, Rückfragen und Meldungen laufen nach festen Regeln und sind von der Darstellung getrennt
 - **Brand und Wasser:** Feuer breitet sich über Möbel aus, Becken laufen über und der Boden wird nass
-- **Tablettenerkennung:** Ein kleines neuronales Netz wertet das Bild der Schrankkamera direkt im Browser aus. Modell und Training stehen in [PillTracker](https://github.com/Soeren04/PillTracker)
+- **Tablettenerkennung:** Ein kleines neuronales Netz wertet das Bild der Schrankkamera direkt im Browser aus. Modell, Messwerte und ein Skript zum Nachtrainieren stehen in [PillTracker](https://github.com/Soeren04/PillTracker)
 
 ## Lokal starten
 
