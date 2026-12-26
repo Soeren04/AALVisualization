@@ -1,6 +1,6 @@
 // Was Margarete über die Türen wissen muss: wo die Öffnung ist, auf welcher Seite die Angel sitzt, wo die Klinke gerade ist.
 import * as THREE from 'three';
-import { lage } from '../bewegungsart.js?v=1aed809e8e';
+import { lage } from '../bewegungsart.js?v=171e6b2ddc';
 
 const WEIT = 100; // Grad: So weit öffnet sie eine Tür, dafür sind ihre Bewegungen gemacht.
 

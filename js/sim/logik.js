@@ -4,7 +4,7 @@
 export const MIN = 60, STD = 3600, TAG = 86400;
 
 export const ZEITEN = {
-  bad: 10 * MIN, stufe: 5 * MIN, wasser: 2 * MIN, balkon: 45 * MIN,
+  bad: 10 * MIN, stufe: 5 * MIN, wasser: 2 * MIN, wasserIngrid: 15 * MIN, balkon: 45 * MIN,
   herdAnsage: 20 * MIN, herdAus: 30 * MIN, herdSperre: 5 * STD,
   tablettenAnsage: 10 * STD, tablettenMeldung: 11.5 * STD,
   nachtlicht: [22 * STD, 6.5 * STD], tuer: [22 * STD, 6 * STD], tuerFrist: 3 * MIN,
@@ -55,6 +55,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     tuerOffen: false, tuerSeit: start, tuerGingAuf: null, tuerAlarm: null, // { phase: 1|2, beginn, gebeten, ingrid }
     stufe: 3, stufeBis: null, kameraAusBis: null, anfrage: false,
     rauch: new Set(), rauchAlarm: false, rauchOrte: [], ansageBis: 0, rauchGemeldet: false, fehlalarmUm: null, herdVorher: false, wasser: false,
+    wasserGefragt: null,        // seit wann Claudia vom Wasser weiß und noch nicht geantwortet hat
     morgenTag: ort !== 'bett' && start % TAG >= ZEITEN.morgen[0] ? Math.floor(start / TAG) : -1, // ist sie schon auf, war die Ansage schon
   };
   const fristen = new Map();
@@ -121,6 +122,12 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     halte('balkon', s.balkonSeit !== null && !s.balkonGemeldet && st >= 2, (s.balkonSeit ?? 0) + ZEITEN.balkon, () => {
       s.balkonGemeldet = true;
       meldung('Claudia', 'balkon', 'Deine Mutter ist vielleicht noch nicht vom Balkon zurück. Drinnen bewegt sich seit 45 Minuten niemand. Ruf am besten kurz an.');
+    });
+    // Reagiert Claudia nicht und ist es noch nass, bekommt Ingrid eine Nachricht. „Alles aus“ beendet das Warten.
+    if (st === 0) s.wasserGefragt = null;
+    halte('wasserIngrid', s.wasserGefragt !== null, (s.wasserGefragt ?? 0) + ZEITEN.wasserIngrid, () => {
+      s.wasserGefragt = null;
+      meldung('Ingrid M.', 'wasser', 'Bei Frau Brenner läuft im Bad das Wasser über. Claudia hat nicht reagiert. Können Sie es bitte abdrehen?');
     });
 
     const kuecheRuhig = !(s.ort === 'kueche' && s.aktiv);
@@ -427,7 +434,14 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       pruefe();
     },
 
-    claudiaKuemmert() { if (s.notfall && !s.notfall.wer) { loesche('notfall'); s.notfall.wer = 'Claudia'; protokoll('Claudia kümmert sich. Sonst wird niemand mehr gerufen.', 'gut'); pruefe(); } },
+    // Ein Knopf für alles, was gerade auf Claudia wartet
+    claudiaKuemmert() {
+      const notfall = s.notfall && !s.notfall.wer;
+      if (!notfall && s.wasserGefragt === null) return;
+      if (notfall) { loesche('notfall'); s.notfall.wer = 'Claudia'; }
+      s.wasserGefragt = null;
+      protokoll('Claudia kümmert sich. Sonst wird niemand mehr gerufen.', 'gut'); pruefe();
+    },
     ingridKommt() { if (s.notfall?.stufe === 3) { loesche('notfall'); s.notfall.wer = 'Ingrid M.'; protokoll('Ingrid M. geht hin. Sonst wird niemand mehr gerufen.', 'gut'); pruefe(); } },
     ingridKommtNichtRein() { if (s.notfall?.stufe === 3) { protokoll('Ingrid M. kommt nicht rein.', 'warn'); s.notfall.wer = null; zentrale(); pruefe(); } },
     notfallErledigt() { if (s.notfall) { s.ort = 'bad'; s.aktiv = true; beendeNotfall('Margarete ist versorgt.'); reagiert('bad'); pruefe(); } },
@@ -500,7 +514,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       for (const k in s.letzte) s.letzte[k] += um;
       if (s.zuletzt) s.zuletzt.zeit += um;
       if (s.tuerAlarm) s.tuerAlarm.beginn += um;
-      for (const k of ['balkonSeit', 'tuerSeit', 'tuerGingAuf', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis']) if (s[k] !== null) s[k] += um;
+      for (const k of ['balkonSeit', 'tuerSeit', 'tuerGingAuf', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis', 'wasserGefragt']) if (s[k] !== null) s[k] += um;
       s.zeit = ziel;
       if (Math.floor(ziel / TAG) !== tag) neuerTag();
       for (const f of taegliche.values()) f();
@@ -607,13 +621,14 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
           if (stufe() === 0) return;
           ansage('Bitte geh nicht ins Bad, da ist es rutschig.');
           meldung('Claudia', 'wasser', 'Im Bad läuft seit 2 Minuten das Wasser über. Kannst du vorbeifahren und es abdrehen?');
+          s.wasserGefragt = s.zeit;
         });
       }
       pruefe();
     },
     wasserAus() {
       if (!s.wasser) return;
-      s.wasser = false; loesche('wasser');
+      s.wasser = false; s.wasserGefragt = null; loesche('wasser');
       protokoll('Der Wassermelder ist wieder trocken.', 'gut');
       pruefe();
     },

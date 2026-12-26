@@ -1,5 +1,5 @@
 // Messhilfe für die Figur: fährt die echte Seite mit scrollTo ab und schreibt je Bild mit, was der Körper macht.
-import { FILM } from '../js/sim/film.js?v=1aed809e8e';
+import { FILM } from '../js/sim/film.js?v=171e6b2ddc';
 export function neuerMesser(f = window) {
   const w = f.wohnung, fig = w.simulation.figur, k = fig.koerper, K = k.knochen, V = w.kamera.position.constructor;
   let T = f.performance.now(), saat = 5;

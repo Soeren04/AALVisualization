@@ -20,9 +20,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js?v=1aed809e8e';
-import { eckenPass } from './ecken.js?v=1aed809e8e';
-import { filmPass } from './film.js?v=1aed809e8e';
+import { neuerBodenspiegel } from './boden.js?v=171e6b2ddc';
+import { eckenPass } from './ecken.js?v=171e6b2ddc';
+import { filmPass } from './film.js?v=171e6b2ddc';
 
 const ORT = new URL('./', import.meta.url).href;
 const BODEN = /^MAT_(Boden|Balkonfliese|Parkett|Bodenfliese)/;

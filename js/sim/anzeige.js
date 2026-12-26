@@ -1,5 +1,5 @@
 // Was Leiste und Handys zeigen, ohne Bildschirm und 3D. So lässt es sich in test/ablaeufe.js prüfen.
-import { uhr } from './logik.js?v=1aed809e8e';
+import { uhr } from './logik.js?v=171e6b2ddc';
 
 const LICHT = { schlafzimmer: 'Schlafzimmer', flur: 'Flur', bad: 'Bad' };
 
@@ -27,6 +27,7 @@ export function antworten(m, s) {
     if (m.an === 'Claudia' && s.notfall.stufe >= 2 && !s.notfall.wer) a.push(['Ich kümmere mich', (x) => x.claudiaKuemmert()]);
     if (m.an === 'Ingrid M.' && s.notfall.stufe === 3) { if (!s.notfall.wer) a.push(['Ich gehe hin', (x) => x.ingridKommt()]); a.push(['Ich komme nicht hinein', (x) => x.ingridKommtNichtRein()]); }
   }
+  if (m.thema === 'wasser' && m.an === 'Claudia' && s.wasserGefragt !== null) a.push(['Ich kümmere mich', (x) => x.claudiaKuemmert()]);
   if (m.thema === 'herd' && s.sperreBis !== null) a.push(['Herd freigeben', (x) => x.herdFreigeben()]);
   if (m.thema === 'besuch' && s.anfrage) a.push(['Bestätigen', (x) => x.besuchBestaetigen()], ['Ablehnen', (x) => x.besuchAblehnen()]);
   return a;
