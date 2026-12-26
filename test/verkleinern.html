@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<meta charset="utf-8">
+<title>Modell verkleinern</title>
+<h1>Modell verkleinern</h1>
+<p>Speichert die Bilder in modell/wohnung.glb als WebP. Nach jedem neuen Export einmal öffnen, die Datei herunterladen, an ihre Stelle legen und die Größe in index.html bei GROESSE eintragen. Mit ?guete=0.8 lässt sich die Güte ändern.</p>
+<p id="stand">läuft</p>
+<script type="module">
+const guete = Number(new URLSearchParams(location.search).get('guete') ?? 0.82), stand = document.querySelector('#stand');
+const alt = await (await fetch('../modell/wohnung.glb')).arrayBuffer(), laenge = new DataView(alt).getUint32(12, true);
+const j = JSON.parse(new TextDecoder().decode(new Uint8Array(alt, 20, laenge))), ab = 20 + laenge + 8;
+const stuecke = j.bufferViews.map((v) => new Uint8Array(alt, ab + (v.byteOffset ?? 0), v.byteLength)), kleiner = new Set();
+let vorher = 0, nachher = 0;
+for (const [i, b] of j.images.entries()) {
+  const roh = stuecke[b.bufferView];
+  vorher += roh.length;
+  if (b.mimeType !== 'image/webp') {
+    const bild = await createImageBitmap(new Blob([roh], { type: b.mimeType }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = new OffscreenCanvas(bild.width, bild.height);
+    c.getContext('2d').drawImage(bild, 0, 0); bild.close();
+    const neu = new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: guete })).arrayBuffer());
+    if (neu.length < roh.length * 0.95) { stuecke[b.bufferView] = neu; b.mimeType = 'image/webp'; kleiner.add(i); }
+  }
+  nachher += stuecke[b.bufferView].length;
+}
+for (const t of j.textures) if (kleiner.has(t.source)) { t.extensions = { ...t.extensions, EXT_texture_webp: { source: t.source } }; delete t.source; }
+for (const art of ['extensionsUsed', 'extensionsRequired']) j[art] = [...new Set([...(j[art] ?? []), 'EXT_texture_webp'])];
+let ort = 0;
+const teile = [];
+stuecke.forEach((s, i) => { j.bufferViews[i].byteOffset = ort; const rest = (4 - (s.length % 4)) % 4; j.bufferViews[i].byteLength = s.length; teile.push(s, new Uint8Array(rest)); ort += s.length + rest; });
+j.buffers[0].byteLength = ort;
+let text = new TextEncoder().encode(JSON.stringify(j));
+const fuell = new Uint8Array((4 - (text.length % 4)) % 4).fill(32), jl = text.length + fuell.length, kopf = new DataView(new ArrayBuffer(20)), mitte = new DataView(new ArrayBuffer(8));
+[0x46546c67, 2, 28 + jl + ort, jl, 0x4e4f534a].forEach((x, i) => kopf.setUint32(i * 4, x, true));
+mitte.setUint32(0, ort, true); mitte.setUint32(4, 0x004e4942, true);
+window.fertig = new Blob([kopf, text, fuell, mitte, ...teile], { type: 'model/gltf-binary' });
+stand.textContent = `${j.images.length} Bilder: ${vorher} Byte vorher, ${nachher} Byte nachher. Datei: ${alt.byteLength} Byte vorher, ${window.fertig.size} Byte nachher. `;
+stand.append(Object.assign(document.createElement('a'), { href: URL.createObjectURL(window.fertig), download: 'wohnung.glb', textContent: 'Herunterladen' }));
+</script>
+</html>

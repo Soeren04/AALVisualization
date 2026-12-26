@@ -1,8 +1,8 @@
 // Was Margarete beim Hinunterscrollen tut, als feste Spur: Weg und Blick alle 1/60 Sekunde, dazu die Bewegungen in ihrer natürlichen Länge.
 // Die Szene (film.js) zählt Sekunden der Wohnung, dort vergehen in einem Bild Minuten. Hier zählt, wie lange ein Mensch dafür braucht: ihre eigene Zeit t.
 // Beides ist fest verbunden. Das Scrollen gibt vor, wie weit sie sein soll, und sie geht dorthin, statt zu springen. Zurück läuft dieselbe Spur rückwärts.
-import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=ef94b1ac3d';
-import { STAND, zug } from './handgriff.js?v=ef94b1ac3d';
+import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=127e9cd517';
+import { STAND, zug } from './handgriff.js?v=127e9cd517';
 
 const FEIN = 60, WARTET = 0.35, SCHLEIFE = 1.6; // Stützstellen je Sekunde. Pausen und Schleifen dauern in ihrer Zeit nicht länger
 const vomBlick = (grad) => Math.PI - (grad * Math.PI) / 180;

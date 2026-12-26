@@ -7,9 +7,9 @@
 //   brand.einfach                            // 1: Es brennt das einfache Feuer, 0: der Brand. Dazwischen lösen sie sich weich ab.
 //   brand.vorBild();                         // vor jedem Bild, wenn alle Teile an ihrem Platz stehen
 //   brand.loesche();  brand.zurueck(sofort);  brand.qualitaet('hoch');
-import { neueHaut, neueFeuerstelle } from './brand.js?v=ef94b1ac3d';
-import { neueTeile } from './teile.js?v=ef94b1ac3d';
-import { neuerWaechter } from './waechter.js?v=ef94b1ac3d';
+import { neueHaut, neueFeuerstelle } from './brand.js?v=127e9cd517';
+import { neueTeile } from './teile.js?v=127e9cd517';
+import { neuerWaechter } from './waechter.js?v=127e9cd517';
 
 // schattenNeu(): zeichnet die Schatten der ganzen Wohnung neu, wenn etwas fällt oder verschwindet. lichter(): alle Punktlichter oder null, solange sie noch nicht stehen. haengt(o, mitte): Hängt das Teil an einer Wand? ferne: Materialien der Landschaft, sie brennen nicht
 export function neuerAnschluss({ szene, kamera, renderer, daten, netze, bewegung, dinge, leuchten, stil, ferne = new Set(), ruhig, handy, haengt, lichter, aussehen, schattenNeu }) {
