@@ -59,6 +59,7 @@ flowchart LR
 | `daten/` | Grundriss als JSON, Grundlage für Modell, Kollision und Wege |
 | `modell/` | Wohnung, Figur und ihre Gegenstände als glTF |
 | `test/` | Prüfseiten, die im Browser laufen |
+| `funk/` | Eigene Seite: Reichweite und Laufzeit des Funknetzes in der Wohnung |
 
 Drei Entscheidungen prägen den Code:
 
