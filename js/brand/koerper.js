@@ -1,7 +1,7 @@
 // Starre Körper für alles, was im Brand kippt, fällt oder rutscht. Jedes Teil ist ein Quader mit einigen Punkten auf der Oberfläche.
 // Die Punkte stoßen an Boden, Wände, stehende Möbel und an den Träger, von dem etwas herunterrutscht. Umkippen, Aufprall und
 // Nachfedern ergeben sich daraus, nichts davon ist eine fertige Kurve. Gerechnet wird in Weltkoordinaten (y nach oben, z = -Grundriss).
-import { Z, X0, Y0, NX, NY } from './feld.js?v=21f9cb56fc';
+import { Z, X0, Y0, NX, NY } from './feld.js?v=2b46968c2a';
 
 const G = 9.81, FUGE = 0.003, FEDERN = 0.24, MAXPUNKTE = 48;
 export const TEILSCHRITT = 1 / 120;

@@ -1,5 +1,5 @@
 // Was Leiste und Handys zeigen, ohne Bildschirm und 3D. So lässt es sich in test/ablaeufe.js prüfen.
-import { uhr } from './logik.js?v=21f9cb56fc';
+import { uhr } from './logik.js?v=2b46968c2a';
 
 const LICHT = { schlafzimmer: 'Schlafzimmer', flur: 'Flur', bad: 'Bad' };
 

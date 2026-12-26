@@ -2,7 +2,7 @@
 // Welcher Knoten zu welcher Bewegung gehört und was dafür in der Wohnung verschwindet, sagt die Datei selbst (scene.userData.clips und .statt). In .ohne stehen Netze der Figur, die dabei fehlen: Im Bett bleiben die Schuhe davor stehen.
 // Eine neue Fassung mit weiteren Dingen wirkt ohne Änderung hier.
 import * as THREE from 'three';
-import { ungeschnitten } from './effekte.js?v=21f9cb56fc';
+import { ungeschnitten } from './effekte.js?v=2b46968c2a';
 
 // wohnung: Szene mit den Möbeln, bett: Lage von allem, was zum Bett gehört, neu: wird gerufen, wenn sich ein Ding zeigt oder verschwindet
 export function neueHanddinge(gltf, { wohnung, bett, neu = () => {} }) {

@@ -44,7 +44,7 @@ const TEILE = [async () => {
   pruef(await bis(() => s().ort === 'draussen' && p.x < 0, 60) !== null, 'Margarete geht aus der Wohnung');
   sim.legeFeuer(5.4, 0.7, 0.7, 'Gaestezimmer'); pruef(sim.rauch.orte.size === 2, 'es brennt an zwei Stellen');
   const n = await bis(() => /an Claudia: .*Es brennt.*ging die Wohnungstür auf, vielleicht ist sie draußen/.test(texte()), 120);
-  pruef(n !== null, `Claudia liest, dass die Wohnungstür aufging: ${sim.protokoll.findLast((x) => /an Claudia/.test(x.text))?.text}`);
+  pruef(n !== null && n < 20, `Claudia liest nach ${n?.toFixed(0)} s, dass die Wohnungstür aufging: ${sim.protokoll.findLast((x) => /an Claudia/.test(x.text))?.text}`);
   knopf('Feuer löschen').click();
   pruef(await bis(() => !sim.lebtMit, 90) !== null && s().ort !== 'draussen' && !s().rauchAlarm && !s().tuerOffen && s().herdStrom, 'nach der Entwarnung kommt sie zurück');
   pruef(s().rauch.size === 0, 'danach blinkt kein Rauchmelder mehr');

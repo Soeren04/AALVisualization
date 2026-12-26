@@ -2,12 +2,12 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=21f9cb56fc';
-import { neueHanddinge } from './handdinge.js?v=21f9cb56fc';
-import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=21f9cb56fc';
-import { neuerFilmplan } from './filmplan.js?v=21f9cb56fc';
-import { STAND, zug } from './handgriff.js?v=21f9cb56fc';
-import { neueWegsuche } from './wegsuche.js?v=21f9cb56fc';
+import { neuerKoerper } from './koerper.js?v=2b46968c2a';
+import { neueHanddinge } from './handdinge.js?v=2b46968c2a';
+import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=2b46968c2a';
+import { neuerFilmplan } from './filmplan.js?v=2b46968c2a';
+import { STAND, zug } from './handgriff.js?v=2b46968c2a';
+import { neueWegsuche } from './wegsuche.js?v=2b46968c2a';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 

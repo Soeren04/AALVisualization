@@ -1,19 +1,19 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=21f9cb56fc';
-import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=21f9cb56fc';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=21f9cb56fc';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=21f9cb56fc';
-import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=21f9cb56fc';
-import { neuerKnopfgang } from './knopf.js?v=21f9cb56fc';
-import { antworten } from './anzeige.js?v=21f9cb56fc';
-import { neuerRauch } from './rauch.js?v=21f9cb56fc';
-import { neueMargarete, SITZE } from './margarete.js?v=21f9cb56fc';
-import { neueTueren } from './tueren.js?v=21f9cb56fc';
-import { neueGriffe } from './griffe.js?v=21f9cb56fc';
-import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=21f9cb56fc';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=21f9cb56fc';
+import { neueLogik, STD, TAG } from './logik.js?v=2b46968c2a';
+import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=2b46968c2a';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=2b46968c2a';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=2b46968c2a';
+import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=2b46968c2a';
+import { neuerKnopfgang } from './knopf.js?v=2b46968c2a';
+import { antworten } from './anzeige.js?v=2b46968c2a';
+import { neuerRauch } from './rauch.js?v=2b46968c2a';
+import { neueMargarete, SITZE } from './margarete.js?v=2b46968c2a';
+import { neueTueren } from './tueren.js?v=2b46968c2a';
+import { neueGriffe } from './griffe.js?v=2b46968c2a';
+import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=2b46968c2a';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=2b46968c2a';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -32,7 +32,7 @@ const LIEGT = { bett: 0, bad: Math.PI / 2 }; // wohin der Kopf zeigt, Winkel im 
 const STURZ = [7.5, 1.95, 90]; // wo im Bad Platz zum Hinfallen ist, und wohin sie dabei schaut
 const RAUM = { bett: 'Schlafzimmer', bettkante: 'Schlafzimmer', schlafzimmer: 'Schlafzimmer', flur: 'Flur', kueche: 'Kueche', bad: 'Bad', wohnzimmer: 'Wohnzimmer', gaestezimmer: 'Gaestezimmer', balkon: 'Balkon' };
 const RAUMORT = { Schlafzimmer: 'schlafzimmer', Flur: 'flur', Kueche: 'kueche', Bad: 'bad', Wohnzimmer: 'wohnzimmer', Gaestezimmer: 'gaestezimmer', Balkon: 'balkon' };
-const EILIG = /^(bad|herdAnsage|herdAus|notfall|tuer|wasser|ausfall-.+)$/; // Fristen, auf die man beim Zusehen wartet. Der Balkon läuft in Echtzeit
+const EILIG = /^(rauchNachricht|bad|herdAnsage|herdAus|notfall|tuer|wasser|ausfall-.+)$/; // Fristen, auf die man beim Zusehen wartet. Der Balkon läuft in Echtzeit
 const el = (tag, mehr = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), mehr); e.append(...kinder.filter((k) => k !== null && k !== undefined)); return e; };
 const knopf = (text, tun, klasse = '') => { const b = el('button', { type: 'button', textContent: text, className: klasse }); b.addEventListener('click', tun); return b; };
 
