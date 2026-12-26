@@ -1,11 +1,11 @@
-import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=6dbffac555';
-import { antworten, systemstand } from '../js/sim/anzeige.js?v=6dbffac555';
-import { SZENARIEN } from '../js/sim/szenarien.js?v=6dbffac555';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=6dbffac555';
-import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=6dbffac555';
-import { neuerRauch } from '../js/sim/rauch.js?v=6dbffac555';
-import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=6dbffac555';
-import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=6dbffac555';
+import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=b622c64f30';
+import { antworten, systemstand } from '../js/sim/anzeige.js?v=b622c64f30';
+import { SZENARIEN } from '../js/sim/szenarien.js?v=b622c64f30';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=b622c64f30';
+import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=b622c64f30';
+import { neuerRauch } from '../js/sim/rauch.js?v=b622c64f30';
+import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=b622c64f30';
+import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=b622c64f30';
 
 const gruppen = [];
 let jetzt, nr = 0;

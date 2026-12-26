@@ -11,9 +11,9 @@
 // überblendet zwischen den letzten beiden Zuständen und dann noch geglättet, damit der Rand nicht in Zellen vorrückt.
 // Solange der Boden trocken ist, steigt der Shader nach einem Vergleich aus.
 import * as THREE from 'three';
-import { neuerZusatz, rauschwuerfel } from '../oberflaeche.js?v=6dbffac555';
-import { lage } from '../bewegungsart.js?v=6dbffac555';
-import { WAND, TEPPICH } from './karte.js?v=6dbffac555';
+import { neuerZusatz, rauschwuerfel } from '../oberflaeche.js?v=b622c64f30';
+import { lage } from '../bewegungsart.js?v=b622c64f30';
+import { WAND, TEPPICH } from './karte.js?v=b622c64f30';
 
 const wert = (value) => ({ value }), HOCH = 0.008;                            // volle Skala der Wassertiefe
 const JE_SEKUNDE = [8, 10, 14, 20, 30, 30], WEG = 1.1;                           // Sekunden bis zum trockenen Bild beim Zurücksetzen

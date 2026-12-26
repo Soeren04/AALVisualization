@@ -181,3 +181,15 @@ body:not(.bereit) .knopf { visibility: hidden; }
 .ohne3d #buehne, .ohne3d #oben, .ohne3d .tafel .sagt, .ohne3d .tafel .nachricht, .ohne3d .tafel .knopf { display: none; }
 .ohne3d #film { padding: 12vh 0; }
 .ohne3d .tafel { position: static; height: auto; width: auto; margin: 0 var(--rand) 12vh; opacity: 1; visibility: visible; }
+
+/* ---------- iPhone und iPad: Bildfolge statt 3D-Ansicht, siehe js/handyfilm.js ---------- */
+.handyfilm #buehne { height: 100vh; height: 100svh; background: var(--flaeche); transition: background-color .5s; }
+.handyfilm #bild { inset: 0 0 auto auto; width: min(62vw, 87.3svh); height: 100%; object-fit: contain; -webkit-mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent); }
+.handyfilm .tafel { width: min(35vw, 640px); }
+@media (max-aspect-ratio: 4/5) {
+  .handyfilm #bild { inset: 0 auto auto 50%; translate: -50%; width: min(100%, 52.4svh); height: 60svh; }
+  .handyfilm .tafel { width: auto; }
+}
+@media (max-aspect-ratio: 4/5) and (max-width: 599px) {
+  .handyfilm #bild { width: 100%; object-fit: cover; object-position: 50% 85%; -webkit-mask-image: linear-gradient(#000 84%, transparent 96%); mask-image: linear-gradient(#000 84%, transparent 96%); }
+}

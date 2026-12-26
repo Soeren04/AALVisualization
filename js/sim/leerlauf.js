@@ -3,7 +3,7 @@
 // Gezählt wird in echten Sekunden, nicht in Simulationszeit. Koordinaten wie im Grundriss.
 // platz: wo sie steht. blick: 0 zum Balkon, 90 nach rechts. hand: Ziel der Hände [x, y, z]. pose: Bewegung der Figur (#206).
 // teil: Schranktür oder Schublade, die sie öffnet und wieder schließt, hahn: Wasserhahn. Wo sie dafür steht, sagt handgriff.js. Beides bewegt sich erst, wenn ihre Hand am Griff ist.
-import { STAND } from './handgriff.js?v=6dbffac555';
+import { STAND } from './handgriff.js?v=b622c64f30';
 const oeffne = (id, teil, dauer) => ({ id, teil, dauer, platz: STAND[teil].platz, blick: STAND[teil].blick, pose: STAND[teil].pose });
 export const TAETIGKEITEN = {
   bad: {

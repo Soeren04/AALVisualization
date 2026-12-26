@@ -2,7 +2,7 @@
 // Farbe, Rauheit, Metall, Leuchten und Bild bekommt jedes Teil einzeln mit, die Bilder liegen dafür in Stapeln. Der Baum des Modells bleibt, wie er ist, und gibt weiter vor, was wo
 // steht und was zu sehen ist. Angeklickt werden die echten Teile, gezeichnet wird das Bündel.
 import * as THREE from 'three';
-import { gepackt, mitBild } from './sparbild.js?v=6dbffac555';
+import { gepackt, mitBild } from './sparbild.js?v=b622c64f30';
 
 const EINZELN = 1, IM_BUENDEL = 2, IN_HAND = 4; // Masken der Ebenen 0, 1 und 2
 const WEISS = new THREE.Color(1, 1, 1);
