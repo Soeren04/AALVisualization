@@ -1,32 +1,47 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=0f9548775a';
-import { SPIEL } from './film.js?v=0f9548775a';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=0f9548775a';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=0f9548775a';
-import { neuerKnopfgang } from './knopf.js?v=0f9548775a';
-import { antworten } from './anzeige.js?v=0f9548775a';
-import { neuerRauch } from './rauch.js?v=0f9548775a';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=0f9548775a';
+import { neueLogik, STD, TAG } from './logik.js?v=5dfe50b9b7';
+import { SPIEL } from './film.js?v=5dfe50b9b7';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=5dfe50b9b7';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=5dfe50b9b7';
+import { neuerKnopfgang } from './knopf.js?v=5dfe50b9b7';
+import { antworten } from './anzeige.js?v=5dfe50b9b7';
+import { neuerRauch } from './rauch.js?v=5dfe50b9b7';
+import { neueMargarete, SITZE } from './margarete.js?v=5dfe50b9b7';
+import { neueTueren } from './tueren.js?v=5dfe50b9b7';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=5dfe50b9b7';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
   bett: 'GERAET_X4_Bettsensor', tuer: 'GERAET_19_Kontakt_Wohnungstuer', schrank: 'GERAET_14_Kontakt_Medikamente', kamera: 'GERAET_13_Kamera_Medikamente',
   taster: 'GERAET_06_Taster_Abbruch', knopf: 'GERAET_X5_Besuchsknopf',
   rauchFlur: 'GERAET_11_Rauch_Flur', rauchSchlafzimmer: 'GERAET_11_Rauch_Schlafzimmer', rauchGaestezimmer: 'GERAET_X10_Rauch_Gaestezimmer',
+  rauchWohnzimmer: 'GERAET_X3_Rauch_Wohnzimmer', wohnzimmer: 'GERAET_X1_Radar_Wohnzimmer', balkon: 'GERAET_X11_Kontakt_Balkontuer',
   wasser: 'GERAET_12_Wasser_Bad',
 };
 const LAUTSPRECHER = { flur: 'GERAET_20_Lautsprecher_Flur', schlafzimmer: 'GERAET_21_Lautsprecher_Schlafzimmer' };
 // Brandherd: Möbelstück und Höhe
 const HERD = { Kueche: ['MOEBEL_Kueche_Topf', 1.0], Wohnzimmer: ['MOEBEL_Wohnzimmer_Ohrensessel', 0.5], Schlafzimmer: ['MOEBEL_Nachttisch', 0.56], Gaestezimmer: ['MOEBEL_Gaestezimmer_Schreibtisch', 0.76], Flur: ['MOEBEL_Kommode', 0.82], Bad: ['MOEBEL_Bad_Waeschekorb', 0.45] };
-const PLATZ = { bett: [7.55, 7.3, 0.62], bettkante: [7.35, 6.3], schlafzimmer: [6.9, 5.7], flur: [2.5, 3.9], kueche: [1.1, 1.9], bad: [7.55, 1.55], wohnzimmer: [3.2, 6.9], gaestezimmer: [5.2, 2.2], balkon: [3.65, 9.45], draussen: [-0.75, 3.95] };
+const PLATZ = { bett: [7.55, 7.3, 0.62], bettkante: [7.76, 6.5], schlafzimmer: [6.9, 5.7], flur: [2.5, 3.9], kueche: [1.1, 1.9], bad: [7.55, 1.55], wohnzimmer: [3.2, 6.9], gaestezimmer: [5.2, 2.2], balkon: [3.41, 9.68], draussen: [-0.75, 3.95] };
 const LIEGT = { bett: 0, bad: 1.2 }; // wohin der Kopf zeigt, Winkel im Grundriss
 const RAUM = { bett: 'Schlafzimmer', bettkante: 'Schlafzimmer', schlafzimmer: 'Schlafzimmer', flur: 'Flur', kueche: 'Kueche', bad: 'Bad', wohnzimmer: 'Wohnzimmer', gaestezimmer: 'Gaestezimmer', balkon: 'Balkon' };
 const RAUMORT = { Schlafzimmer: 'schlafzimmer', Flur: 'flur', Kueche: 'kueche', Bad: 'bad', Wohnzimmer: 'wohnzimmer', Gaestezimmer: 'gaestezimmer', Balkon: 'balkon' };
 const EILIG = /^(bad|herdAnsage|herdAus|notfall|tuer|wasser|ausfall-.+)$/; // Fristen, auf die man beim Zusehen wartet. Der Balkon läuft in Echtzeit
 const el = (tag, mehr = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), mehr); e.append(...kinder.filter((k) => k !== null && k !== undefined)); return e; };
 const knopf = (text, tun, klasse = '') => { const b = el('button', { type: 'button', textContent: text, className: klasse }); b.addEventListener('click', tun); return b; };
+
+// Was im Ablauf von Hand geschieht: wo sie dafür steht, wohin sie schaut und wo die Hand hinfasst. Die Wirkung kommt erst mit dem Griff.
+const GRIFFE = {
+  schrankAuf: { ort: 'wohnzimmer', platz: [3.98, 6.05], blick: 90, pose: 'greifen_hoch', hand: [4.53, 6.03, 1.6], an: 'MOEBEL_Medikamentenschrank_Tuer' },
+  nimmTabletten: { ort: 'wohnzimmer', platz: [4.36, 6.22], blick: 90, pose: 'greifen_hoch', hand: [4.8, 6.27, 1.43] },
+  schrankZu: { ort: 'wohnzimmer', platz: [3.95, 6.25], blick: 20, pose: 'greifen_hoch', hand: [4.53, 6.03, 1.6], an: 'MOEBEL_Medikamentenschrank_Tuer' },
+  herdEin: { ort: 'kueche', platz: [0.95, 1.55], blick: 270, pose: 'greifen', hand: [0.525, 1.48, 0.93], danach: { ort: 'kueche', platz: [0.86, 1.36], blick: 270, pose: 'ruehren' } },
+  herdAus: { ort: 'kueche', platz: [0.95, 1.55], blick: 270, pose: 'greifen', hand: [0.525, 1.48, 0.93] },
+  besuchsknopf: { ort: 'flur', platz: [0.5, 3.68], blick: 180, pose: 'knopf_druecken', hand: [0.5, 3.25, 1.05] },
+  tuerAuf: { tuer: 'TUER_Wohnungstuer_Blatt', platz: [0.46, 4.36] },
+  tuerZu: { tuer: 'TUER_Wohnungstuer_Blatt', zu: true }, // erst, wenn sie nicht mehr in der Tür steht
+};
 
 export function neueSimulation(api) {
   const { szene, kamera, daten, geraete, welt, zustand, bewegung, wasser } = api;
@@ -38,7 +53,7 @@ export function neueSimulation(api) {
   const sichtbar = {}; // Handy -> Restzeit in Sekunden
 
   // ---------- 3D ----------
-  const signale = neueSignale(szene), markierung = neueMarkierung(api.figur), spur = neueSpur(), flammen = neueFlammen();
+  const tueren = neueTueren(daten, bewegung), signale = neueSignale(szene), markierung = neueMargarete(neueMarkierung(api.figur), { tueren: { ...tueren, oeffne(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = true; tueren.oeffne(n); }, schliesse(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = false; tueren.schliesse(n); } }, frei: api.frei }), spur = neueSpur(), flammen = neueFlammen();
   const rauchkoerper = neuerRauchkoerper(daten, 8);
   const feuerlicht = new THREE.PointLight(0xffa95e, 0, 7, 1.7);
   feuerlicht.shadow.mapSize.setScalar(512); feuerlicht.shadow.bias = -0.004; feuerlicht.shadow.normalBias = 0.03; feuerlicht.shadow.camera.near = 0.05;
@@ -77,18 +92,24 @@ export function neueSimulation(api) {
   const pulsiere = (sensor, farbe = 0x1fb5a8, wahlen) => { const o = ortVon(GERAET[sensor]); if (o) signale.ring(o, farbe, wahlen); };
 
   // Aus dem Bett steht sie neben dem Bett auf, nicht darin.
-  function steheAuf() { if (kern.y > 0.3) { kern.copy(welt(...PLATZ.bettkante, 0.03)); markierung.gruppe.position.copy(kern); spur.leere(); } }
+  function steheAuf() { if (markierung.echt) { if (kern.y > 0.3) kern.copy(welt(...PLATZ.bettkante, 0.03)); return; } if (kern.y > 0.3) { kern.copy(welt(...PLATZ.bettkante, 0.03)); markierung.gruppe.position.copy(kern); spur.leere(); } }
   // Zu sehen ist sie ganz oder gar nicht. Wo der Ausschnitt der Wohnung aufhört, hört auch der Boden auf.
   function inDerAnsicht() {
-    const { x, z } = markierung.gruppe.position, [x0, y0, x1, y1] = api.schnitt(), r = 0.27;
+    const { x, z } = markierung.gruppe.position, [x0, y0, x1, y1] = api.schnitt(), r = markierung.echt ? 0.24 : 0.27;
     return x > x0 + r && x < x1 - r && -z > y0 + r && -z < y1 - r;
   }
   // stelle: genauer Platz [x, y] statt der Mitte des Raums
   function setzeMarke(ort, sofort = false, stelle = null) {
-    const [x, y, z = 0] = stelle ?? PLATZ[ort], m = markierung.gruppe;
+    const zumBett = ort === 'bett' && !sofort && markierung.echt, [x, y, z = 0] = stelle ?? PLATZ[zumBett ? 'bettkante' : ort], m = markierung.gruppe;
+    if (zumBett) markierung.schautDannNach(SITZE.bett.blick); else if (ort === 'balkon' && !stelle) markierung.schautDannNach(0);
     const ziel = welt(x, y, z + 0.03);
     puls = 5;
-    if (sofort) { markierung.zeige(false, true); m.position.copy(ziel); kern.copy(ziel); schwung = 0; spur.leere(); pfad = []; return; }
+    if (sofort) {
+      markierung.zeige(false, true); m.position.copy(ziel); kern.copy(ziel); schwung = 0; spur.leere(); pfad = [];
+      markierung.setze([x, y], stelle?.[3] ?? null, ort === 'bett' ? 'bett' : z < 0 ? 'wc' : null, z < 0);
+      return;
+    }
+    if (ort === 'bettkante' && markierung.sitzt) { pfad = []; return; } // aus dem Bett bleibt sie erst auf der Kante sitzen
     // Über die Rundgangspunkte, damit die Markierung durch die Türen läuft.
     if (ort !== 'bett') steheAuf();
     const von = [kern.x, -kern.z];
@@ -109,21 +130,46 @@ export function neueSimulation(api) {
     for (const d of durchgang) {
       const t = bewegung.teile.get(d.name);
       if (!t) continue;
-      const nah = geht && p.distanceTo(d.mitte) < 1.1;
+      const weit = p.distanceTo(d.mitte), nah = geht && (film ? weit < 1.1 : d.weg ? weit < 1.9 : d.offen && weit < 1.3); // offen bleibt sie, bis sie durch ist
       if (nah && t.soll < 1) { d.offen = true; bewegung.stelle(d.name, 1); } else if (!nah && d.offen) { d.offen = false; bewegung.stelle(d.name, 0); }
     }
+  }
+  // Welche Türen liegen auf ihrem Weg? Vor einer, die noch aufgeht, bleibt sie stehen, wo das Blatt sie nicht trifft.
+  // Ergebnis: Strecke bis dorthin, d.weg sagt, ob sie durch diese Tür geht.
+  const BLATT = 1.05; // so weit reicht es um die Bänder herum, mit ihrem halben Körper
+  function platzVorTuer() {
+    let frei = Infinity;
+    for (const d of durchgang) {
+      const t = bewegung.teile.get(d.name);
+      d.weg = false;
+      if (!t || kern.distanceToSquared(d.mitte) > 6.3) continue;
+      if (!d.angel) d.angel = t.o.getWorldPosition(new THREE.Vector3());
+      let lang = 0, bis = Infinity;
+      for (let i = 0; i < pfad.length; i++) {
+        const a = i ? pfad[i - 1] : kern, b = pfad[i], x = b.x - a.x, z = b.z - a.z, l = Math.hypot(x, z) || 1e-6;
+        const f = Math.max(0, Math.min(1, ((d.mitte.x - a.x) * x + (d.mitte.z - a.z) * z) / (l * l)));
+        const u = a.x - d.angel.x, v = a.z - d.angel.z, h = (u * x + v * z) / l, w = h * h - (u * u + v * v - BLATT * BLATT);
+        if (bis === Infinity && w > 0 && -h + Math.sqrt(w) > 0 && -h - Math.sqrt(w) < l) bis = lang + Math.max(0, -h - Math.sqrt(w));
+        if ((i || f > 0) && Math.hypot(a.x + x * f - d.mitte.x, a.z + z * f - d.mitte.z) < 0.3) { d.weg = true; break; }
+        lang += l;
+      }
+      if (d.weg && t.lauf.x < 0.8 && kern.distanceTo(d.mitte) > 0.5) frei = Math.min(frei, bis);
+    }
+    return frei;
   }
   // Sie geht los, wird schneller und bremst vor dem Ziel. kern läuft genau auf dem Weg, der Punkt folgt ihm weich und rundet so die Ecken.
   const kern = new THREE.Vector3();
   let schwung = 0;
   function bewegeMarke(dt) {
+    if (markierung.echt) return fuehreFigur(dt);
     const vonAllein = vonSelbst(), gemuetlich = vonAllein || pfad === zimmerweg || (knopfgang.phase && imBad), p = markierung.gruppe.position;
+    const platz = vonAllein ? Infinity : platzVorTuer();
     if (!vonAllein) oeffneFuerMarke(p); // im Raum bleiben geschlossene Türen zu
     if (pfad.length && kern.y < 0) kern.y = 0.03; // erst aufstehen, dann gehen
     let rest = 0;
     pfad.forEach((q, i) => { rest += q.distanceTo(i ? pfad[i - 1] : kern); });
     const kraft = gemuetlich ? 1.6 : 4.5, hoechstens = gemuetlich ? GEHTEMPO : Math.min(4, Math.max(1.8, 1.4 + rest * 0.3));
-    const soll = rest > 0 ? Math.min(hoechstens, Math.sqrt(2 * kraft * rest) + 0.04) : 0;
+    const soll = rest > 0 && platz > 0 ? Math.min(hoechstens, Math.sqrt(2 * kraft * Math.min(rest, platz)) + 0.04) : 0;
     schwung = soll < schwung ? Math.max(soll, schwung - kraft * 2 * dt) : Math.min(soll, schwung + kraft * dt);
     let weg = schwung * dt;
     while (pfad.length && weg > 0) {
@@ -134,6 +180,32 @@ export function neueSimulation(api) {
     p.lerp(kern, 1 - Math.exp(-dt * 11));
     return true;
   }
+  // Die richtige Figur geht selbst: Weg, Türen und Hinsetzen stehen in margarete.js.
+  function fuehreFigur(dt) {
+    const gemuetlich = vonSelbst() || pfad === zimmerweg || knopfgang.phase || (taetig && !pfad.length), reglos = szenario.id === 'bad' && !l.s.aktiv && !pfad.length;
+    const hoert = !!spricht && !knopfgang.phase && l.s.aktiv && l.s.ort !== 'bett';
+    const geht = markierung.fuehre(dt, { pfad, eilig: !gemuetlich, hoert, haelt: hoert && gehoert < 3.5, schliesst: !l.s.notfall && !l.s.rauchAlarm && !simApi.brennt(), ort: l.s.ort === 'bett' && !pfad.length ? 'bett' : reglos ? 'boden' : null, richtung: LIEGT.bad });
+    gehoert = hoert ? gehoert + dt : 0;
+    if (l.s.ort === 'bett' && !pfad.length && markierung.frei) markierung.setzeSich('bett');
+    if (!pfad.length && markierung.frei && markierung.koerper.oben().name === 'gang' && l.s.aktiv) {
+      const p = markierung.gruppe.position;
+      if (!gerochen && feuerOrt && rauch.dicke[api.raumBei(p.x, -p.z, daten)] > 0.1) { gerochen = true; markierung.dann(Math.atan2(feuerOrt.x - p.x, p.z - feuerOrt.z) * 180 / Math.PI, () => markierung.tue('rauch_entdecken')); } // sieht hin und hält sich die Hand vor den Mund
+      else if (l.s.ort === 'balkon' && Math.hypot(p.x - PLATZ.balkon[0], p.z + PLATZ.balkon[1]) < 0.1) markierung.tue('gelaender');
+    }
+    if (!markierung.sitzt) kern.copy(markierung.gruppe.position);
+    if (!film && !vonSelbst()) schliesseHinterIhr();
+    return geht;
+  }
+  // Zimmertüren, die sie selbst geöffnet hat, macht sie hinter sich wieder zu. Kommt etwas dazwischen, fallen sie allein zu.
+  function schliesseHinterIhr() {
+    const eilt = l.s.notfall || l.s.rauchAlarm || simApi.brennt(); // dann lässt sie die Türen offen stehen
+    for (const d of durchgang) {
+      if (eilt) { d.offen = false; continue; }
+      const t = bewegung.teile.get(d.name), weit = markierung.gruppe.position.distanceTo(d.mitte);
+      if (d.offen && weit > 1.3 && t.ist === t.soll && t.soll > 0) { d.offen = false; bewegung.stelle(d.name, 0); }
+    }
+  }
+  let gehoert = 0, gerochen = false;
   // Ein Sensor meldet sich im Bild erst, wenn sie bei ihm ankommt. Die Logik weiß es schon vorher.
   let ringe = [];
   const RAUMSENSOR = new Set(['bad', 'kueche', 'flur', 'bettkante', 'bett', 'wohnzimmer']);
@@ -148,12 +220,52 @@ export function neueSimulation(api) {
 
   // ---------- Leerlauf ----------
   const teilOffen = (n) => { const t = bewegung.teile.get(n); return t ? t.soll > 0.5 : undefined; };
+  // Eine Tätigkeit aus leerlauf.js: Die Hand fasst zu, wenn etwas auf- oder zugeht, und bleibt so lange am Griff, wie der Arm reicht.
+  let taetig = null;
+  function neueHandgriffe({ pose, hand, teile = [], dauer }) {
+    const o = teile.length ? bewegung.teile.get(teile[0][0])?.o : null, info = markierung.koerper.info[pose], fasst = info?.haelt?.[0] ?? 0;
+    const punkt = o && o.worldToLocal(welt(...hand)), ziel = o ? () => { o.updateWorldMatrix(true, false); return o.localToWorld(griffort.copy(punkt)); } : hand;
+    const wann = !info || info.schleife || !fasst ? [0] : o ? [teile[0][1] - fasst, Math.min(dauer - markierung.koerper.dauer(pose) + 0.6, teile[0][2] - fasst)] : [0, Math.max(3.6, dauer - markierung.koerper.dauer(pose))];
+    // Ist es lange genug offen, greift sie dazwischen hinein.
+    const lang = o && fasst ? markierung.koerper.dauer(pose) : 0, mitte = lang && !/^FENSTER/.test(o.name) && (wann[0] + wann[1] + fasst) / 2 + 0.2, hinein = mitte && wann[1] - mitte > lang - 0.4 ? mitte : null;
+    if (hinein) wann.splice(1, 0, hinein);
+    let t = 0;
+    return (dt) => {
+      while (wann.length && t >= wann[0]) { const von = wann.shift(), innen = von === hinein; if (pose !== 'stehen') markierung.tue(pose, { hand: innen ? hand : ziel, teil: innen ? null : o, ab: Math.max(0, t - von) }); }
+      t += dt;
+    };
+  }
+  // Etwas holen, sich damit hinsetzen und es zurückbringen. Jeder Schritt beginnt, wenn der davor zu Ende ist.
+  function neueFolge({ pose, platz, blick, folge: { weg, sitz, dort, zurueck } }) {
+    const sitzt = () => markierung.sitzt === 'sitzt', steht = () => markierung.frei && markierung.koerper.oben().name === 'gang';
+    const schritte = [[() => markierung.tue(pose), steht], [() => markierung.geheHin(weg), steht], [() => markierung.setzeSich(sitz), sitzt], [() => {}, () => t > dort], [() => markierung.steheAuf(), steht],
+      [() => markierung.geheHin([...weg].reverse().concat([ort]), blick), steht], [() => markierung.tue(zurueck), steht]];
+    const p = markierung.gruppe.position, ort = [p.x, -p.z];
+    markierung.ablage = { weg, platz: ort, blick, clip: zurueck, nah: () => api.raumBei(p.x, -p.z, daten) === 'Wohnzimmer' };
+    let t = 0, los = false;
+    const weiter = (dt) => {
+      if (!schritte.length) return;
+      if (!los) { los = true; t = 0; schritte[0][0](); return; }
+      t += dt;
+      if (t > 0.1 && schritte[0][1]()) { schritte.shift(); los = false; }
+    };
+    weiter.laeuft = () => schritte.length > 0;
+    return weiter;
+  }
+  const griffort = new THREE.Vector3();
   let eigenerPfad = null; // so bleibt ein Weg, den ein Klick vorgibt, unberührt
   let zimmerweg = null; // von selbst in ein anderes Zimmer: gemächlich, die Türen gehen dabei auf
   const vonSelbst = () => pfad === eigenerPfad && pfad.length > 0;
   const leerlauf = neuerLeerlauf({
-    geh(punkte) { pfad = eigenerPfad = punkte.map(([x, y]) => welt(x, y, 0.03)); },
+    geh(punkte, tat) {
+      const platz = tat.hand ? markierung.platzFuer(tat) : tat.platz;
+      pfad = eigenerPfad = [...punkte.slice(0, -1), platz].map(([x, y]) => welt(x, y, 0.03));
+      if (markierung.echt) markierung.schautDannNach(tat.blick ?? null);
+    },
+    tue(tat) { taetig = !markierung.echt || tat.sitz ? null : tat.folge ? neueFolge(tat) : neueHandgriffe(tat); if (tat.sitz && markierung.echt) markierung.setzeSich(tat.sitz); },
+    lass() { taetig = null; if (markierung.echt) { markierung.lass(); markierung.steheAuf(); } },
     wechsle(ort) { l.geh(ort); nachTat(); zimmerweg = pfad; },
+    nochDabei: () => !!taetig?.laeuft?.(),
     da: () => !pfad.length, halt() { if (vonSelbst()) pfad = []; },
     zeige(ort) { if (GERAET[ort] && l.lebt(ort)) pulsiere(ort); }, // nur der Ring, die Logik erfährt davon nichts
     offen: teilOffen, stelle: (n, an) => bewegung.stelle(n, an ? 1 : 0),
@@ -161,8 +273,9 @@ export function neueSimulation(api) {
     hahnAn: teilOffen, hahn(n, an) { if (teilOffen(n) !== an) wasser.klick(n); },
   });
   function lebe(dt) {
+    taetig?.(dt);
     leerlauf.schritt(dt, l.s.ort, darfLeerlauf(l.s, {
-      pause: !laeuft || sprung !== null, gesteuert: alsMargarete(), handlung: warter.length > 0 || !!knopfgang.phase || (pfad.length > 0 && !vonSelbst()),
+      pause: !laeuft || sprung !== null, gesteuert: alsMargarete(), handlung: warter.length > 0 || griffe.length > 0 || !!knopfgang.phase || (pfad.length > 0 && !vonSelbst()),
       brennt: simApi.brennt(), nass: simApi.nass() || !!wasser?.laeuftUeber,
     }), l.nachts(), darfWandern(l.s, { frei: szenario === FREI && !schrankInHand && !api.schnittTeil(), nachts: l.nachts(), hahnAuf: simApi.hahnAuf() }));
   }
@@ -223,16 +336,52 @@ export function neueSimulation(api) {
     const mein = lauf;
     leerlauf.stoere();
     laeuft = true;
-    const warte = async (sek) => { nachTat(); await wartend(sek); if (mein !== lauf) throw new Error('abgebrochen'); };
-    try { await f(l, warte, wahl, simApi); } catch (e) { if (e.message !== 'abgebrochen') throw e; return; }
+    const weiter = () => { if (mein !== lauf) throw new Error('abgebrochen'); };
+    const warte = async (sek) => { nachTat(); if (griffe.length) { await new Promise((ok) => { nachGriff.push(ok); }); weiter(); } await wartend(sek); weiter(); };
+    try { await f(vonHand(l), warte, wahl, simApi); } catch (e) { if (e.message !== 'abgebrochen') throw e; return; }
     if (mein === lauf) nachTat();
   }
+  // ---------- Handgriffe im Ablauf ----------
+  let griffe = [], nachGriff = [];
+  const griffpunkte = {}; // auf dem beweglichen Teil, gemessen solange alles zu ist
+  for (const { an, hand } of Object.values(GRIFFE)) { const o = an && bewegung.teile.get(an)?.o; if (o) { o.updateWorldMatrix(true, false); griffpunkte[an] = o.worldToLocal(welt(...hand)); } }
+  // Dieselbe Logik, nur dass Margarete vorher hingeht und zufasst.
+  function vonHand(x) {
+    if (!markierung.echt || alsMargarete()) return x;
+    return new Proxy(x, { get(o, n) {
+      const g = GRIFFE[n], f = o[n];
+      if (typeof f !== 'function') return f;
+      if (!g || (g.ort && g.ort !== o.s.ort) || !o.s.aktiv) return f.bind(o);
+      return (...a) => { nachTat(); griffe.push({ ...g, t: 0, tun: () => f.apply(o, a) }); };
+    } });
+  }
+  function fertigGegriffen() { griffe = []; for (const ok of nachGriff.splice(0)) ok(); }
+  function greifWeiter(dt) {
+    const g = griffe[0];
+    if (!g) return;
+    const wirkt = () => { griffe.shift(); g.tun?.(); if (g.danach && szenario !== FREI && l.s.herdTeile.has('Zone_1')) griffe.push({ ...g.danach, t: 0 }); nachTat(); if (!griffe.length) fertigGegriffen(); };
+    g.t += dt;
+    if (g.t > 45 || (g.ort && g.ort !== l.s.ort)) { wirkt(); return; }
+    if (g.lauf) { if (g.lauf.t >= (markierung.koerper.info[g.pose].haelt ?? markierung.koerper.info[g.pose].gedrueckt)[0]) wirkt(); return; }
+    if (g.los && g.tuer) return; // sie ist auf dem Weg zur Klinke
+    if (pfad.length || markierung.beschaeftigt) return;
+    if (g.tuer) { g.los = true; if (!(g.zu ? kern.x > 0 && markierung.macheZu(g.tuer, wirkt) : markierung.macheAuf(g.tuer, wirkt, kern.x > 0 ? g.platz : null))) wirkt(); return; }
+    if (!g.los) {
+      const t = g.an && bewegung.teile.get(g.an).o, p = t && (t.updateWorldMatrix(true, false), t.localToWorld(griffort.copy(griffpunkte[g.an])));
+      g.los = true; pfad = [welt(...markierung.platzFuer(p ? { ...g, hand: [p.x, -p.z, p.y] } : g), 0.03)]; markierung.schautDannNach(g.blick);
+      return;
+    }
+    const o = g.an && bewegung.teile.get(g.an)?.o, punkt = griffpunkte[g.an];
+    g.lauf = markierung.tue(g.pose, { hand: o ? () => { o.updateWorldMatrix(true, false); return o.localToWorld(griffort.copy(punkt)); } : g.hand, teil: o });
+    if (!g.tun || !g.lauf) wirkt(); // Rühren geht weiter, bis sie weggeht
+  }
+
   // ---------- Knopf im Bad ----------
   let kappe = null, kappeRuhe = 0, kappeUnten = false, imBad = false;
   geraete.get(GERAET.taster)?.objekt.traverse((o) => { if (o.isMesh && /Petrol/.test([o.material].flat()[0].name)) { kappe = o; kappeRuhe = o.position.z; } });
   const knopfgang = neuerKnopfgang({
-    geh([x, y]) { imBad = l.s.ort === 'bad'; if (kern.y >= 0) geheZu('Bad', x, y, true); nachTat(); }, // im Sitzen reicht sie vom Platz aus hin,
-    da: () => l.s.ort === 'bad' && !pfad.length && markierung.gruppe.position.distanceTo(kern) < 0.02,
+    geh([x, y]) { imBad = l.s.ort === 'bad'; if (!markierung.sitzt && kern.y >= 0) geheZu('Bad', x, y, true); nachTat(); }, // im Sitzen reicht sie vom Platz aus hin,
+    da: () => l.s.ort === 'bad' && !pfad.length && (markierung.echt || markierung.gruppe.position.distanceTo(kern) < 0.02),
     pose: (name, ziel) => markierung.pose(name, ziel?.hand ? { ...ziel, blick: Math.atan2(ziel.hand[0] - kern.x, ziel.hand[1] + kern.z) * 180 / Math.PI } : ziel),
     taste(an) { kappeUnten = an; api.leuchte('Taster_Abbruch', an ? 0x35e0c8 : null); if (an) pulsiere('taster', 0x1fb5a8, { groesse: 0.4 }); },
     druecke() {
@@ -264,7 +413,7 @@ export function neueSimulation(api) {
   let markenOrt = null, markenStelle = null;
   function nachTat() {
     if (markenOrt !== l.s.ort || markenStelle) { markenOrt = l.s.ort; setzeMarke(l.s.ort, false, markenStelle); markenStelle = null; }
-    if (szenario.id === 'medikamente' && l.s.schrankOffen) pfad = [welt(4.1, 6.3, 0.03)];
+    if (szenario.id === 'medikamente' && l.s.schrankOffen && !markierung.echt) pfad = [welt(4.1, 6.3, 0.03)];
     gleicheAb(); zeigeStand(); zeigeHandys();
   }
 
@@ -359,13 +508,13 @@ export function neueSimulation(api) {
     lauf++;
     l = neueLogik(neu);
     l.hoere(empfange);
-    knopfgang.vergiss();
+    knopfgang.vergiss(); fertigGegriffen();
     leerlauf.vergiss(); ringe = []; gang = 1; nachrichten = []; protokoll = []; warteschlange = []; spricht = null; warter = []; sprung = null; bremse = 0; hier = null; film = null; eile = null; markenStelle = null; pfad = [];
     for (const w in sichtbar) delete sichtbar[w];
     sprechblase.hidden = true; signale.leere();
     tempo = tempoNeu; laeuft = true; lauf++;
     rauch = neuerRauch(daten);
-    feuerOrt = null;
+    feuerOrt = null; gerochen = false;
     bewegung.zurueck(); wasser?.zurueck();
     zeigeFaecher(true);
   }
@@ -426,7 +575,8 @@ export function neueSimulation(api) {
   // Auto: Echtzeit, und sobald eine Frist läuft, so schnell, dass sie in etwa zehn Sekunden da ist.
   function schnelle() {
     if (knopfgang.phase) return 0.2; // der Weg zum Knopf soll nicht an der Frist scheitern
-    if (tempo !== 'auto') return tempo;
+    if (griffe.length || (markierung.echt && !vonSelbst() && (pfad.length || markierung.beschaeftigt && markierung.sitzt))) return 1; // Sie geht so schnell wie ein Mensch, die Uhr wartet auf sie.
+    if (tempo !== 'auto') return markierung.echt && /^ruehren/.test(markierung.koerper.oben().name) ? Math.min(12, tempo) : tempo; // so sieht man sie auch kochen
     const w = leerlauf.hahnOffen ? null : wasser?.bisVoll(), liste = l.fristen().filter((x) => EILIG.test(x.name));
     if (w) liste.push({ name: `wasser-${w.becken}`, wann: l.s.zeit + w.rest });
     const f = liste.sort((a, b) => a.wann - b.wann)[0];
@@ -457,9 +607,9 @@ export function neueSimulation(api) {
   function zeigeFilm(v, sek) {
     const neu = film !== v, weiter = neu && !!film && (v.szene.folgt === film.szene.id || film.szene.folgt === v.szene.id);
     if (neu) {
-      lauf++; warter = []; warteschlange = []; spricht = null; sprechblase.hidden = true; nachrichten = []; ringe = []; pfad = []; sprung = null;
+      lauf++; warter = []; fertigGegriffen(); warteschlange = []; spricht = null; sprechblase.hidden = true; nachrichten = []; ringe = []; pfad = []; sprung = null;
       for (const w in sichtbar) delete sichtbar[w];
-      zeigeHandys(); signale.leere(); knopfgang.vergiss(); leerlauf.vergiss(); wasser?.zurueck();
+      zeigeHandys(); signale.leere(); knopfgang.vergiss(); leerlauf.vergiss(); wasser?.zurueck(true);
       if (!weiter) bewegung.zurueck();
       film = v; filmSpiegel = '';
       feuerOrt = null;
@@ -471,6 +621,7 @@ export function neueSimulation(api) {
       if (e.art === 'sensor') pulsiere(e.sensor, e.sensor.startsWith('rauch') ? 0xff3b30 : 0x1fb5a8);
       if (e.art === 'ansage') for (const o of e.orte) for (const warte of [0, 0.45, 0.9]) { const p = ortVon(LAUTSPRECHER[o]); if (p) signale.ring(p, 0xffb648, { groesse: 0.75, dauer: 1.3, warte }); }
     }
+    filmNeu ||= neu && !weiter;
     const [x, y, liegt = 0] = v.platz(), ziel = welt(x, y, liegt && l.s.ort === 'bett' ? 0.65 : 0.03);
     kern.copy(ziel);
     if (markierung.lege(liegt > 0.5, LIEGT[l.s.ort])) { markierung.gruppe.position.copy(ziel); spur.leere(); }
@@ -486,7 +637,13 @@ export function neueSimulation(api) {
     if (zustand.nacht === l.hellDraussen()) api.setzeLicht(!l.hellDraussen());
     api.zeichne();
   }
+  let filmNeu = false;
   function schrittFilm(dt) {
+    if (markierung.echt) {
+      const neu = filmNeu, geht = markierung.filme(dt, { szene: film.szene, sek: film.sek, ort: l.s.ort === 'bett' || film.szene.id === 'nachtlicht' ? 'bett' : 'boden', richtung: LIEGT.bad, neu });
+      filmNeu = false;
+      return geht;
+    }
     const p = markierung.gruppe.position, weit = p.distanceTo(kern);
     p.lerp(kern, 1 - Math.exp(-dt * 11));
     oeffneFuerMarke(p, weit > 0.01);
@@ -514,6 +671,7 @@ export function neueSimulation(api) {
     }
     if (!film) {
       lebe(dt);
+      greifWeiter(dt);
       folgeKamera();
       raeumeHandys(dt);
       if ((standUhr -= dt) <= 0) { standUhr = 0.25; zeigeStand(); }
@@ -524,15 +682,16 @@ export function neueSimulation(api) {
     const ruck = Math.min(0.05, dt), geht = film ? schrittFilm(ruck) : bewegeMarke(ruck), drueckt = knopfgang.schritt(ruck, fragt()) | bewegeKappe(ruck);
     zeigeRinge(ruck);
     puls = Math.max(0, puls - dt);
-    if (!film) {
+    if (!film && !markierung.echt) {
       if (l.s.ort === 'bett' && pfad.length === 1 && !markierung.liegt && kern.distanceTo(pfad[0]) < 1.1) { markierung.lege(true, LIEGT.bett); markierung.gruppe.position.copy(kern.copy(pfad.shift())); }
       const liegt = !pfad.length && (l.s.ort === 'bett' || (szenario.id === 'bad' && !l.s.aktiv));
       if (markierung.lege(liegt, LIEGT[l.s.ort]) && !liegt) steheAuf();
     }
     const da = !alsMargarete() && inDerAnsicht();
     markierung.zeige(da, alsMargarete()); markierung.gruppe.visible = da;
-    const spurt = spur.schritt(ruck, markierung.gruppe.position, geht && markierung.gruppe.visible && !api.ruhig.matches);
+    const spurt = spur.schritt(ruck, markierung.gruppe.position, geht && !markierung.echt && markierung.gruppe.visible && !api.ruhig.matches);
     const faerbt = markierung.schritt(echt, l.s.aktiv || l.s.ort === 'draussen', puls > 0 && !api.ruhig.matches, ruck);
+    if (markierung.bewegt && api.koerperschatten()) api.figurschatten();
     const signal = signale.schritt(dt, kamera);
     flammen.schritt(echt, rauch.glut, zustand.innen);
     rauchkoerper.schritt(echt, rauch, feuerOrt, kamera, zustand.nacht ? 0.32 : 1, zustand.innen);
@@ -616,6 +775,14 @@ export function neueSimulation(api) {
     },
     qualitaet(q) { rauchkoerper.baue({ hoch: 28, mittel: 16, niedrig: 8 }[q]); api.zeichne(); },
     get logik() { return l; }, get rauch() { return rauch; }, get szenario() { return szenario; }, get leerlauf() { return leerlauf; }, get protokoll() { return protokoll; }, figur: markierung, get film() { return film; }, springe, pulsiere,
+    // Die Figur löst den Platzhalter ab und steht, sitzt oder liegt gleich richtig.
+    nimmFigur() {
+      markierung.nimm();
+      if (film) { filmNeu = true; return; }
+      const { x, y, z } = kern;
+      if (l.s.ort === 'bett') setzeMarke('bett', true); else if (y < 0) setzeMarke('bad', true, szenario.ab); else markierung.setze([x, -z]);
+      if (l.s.ort === 'bettkante') kern.copy(markierung.gruppe.position);
+    },
     pause(an) { laeuft = !an; },
     halteSchrank(an) { schrankInHand = an; laeuft = !an; if (!an) { gleicheAb(); nachTat(); } }, tempo(t) { tempo = t; },
   };

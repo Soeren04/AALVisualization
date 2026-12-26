@@ -7,7 +7,7 @@ const EINZELN = 1, IM_BUENDEL = 2, IN_HAND = 4; // Masken der Ebenen 0, 1 und 2
 const WEISS = new THREE.Color(1, 1, 1);
 
 // Alles, was das Aussehen bestimmt, außer der Farbe.
-function fingerabdruck(m) {
+export function fingerabdruck(m) {
   const t = [m.type, !!m.userData.boden]; // der Fußboden spiegelt
   for (const [k, v] of Object.entries(m)) {
     if (['uuid', 'name', 'color', 'userData', 'version', '_listeners'].includes(k)) continue;

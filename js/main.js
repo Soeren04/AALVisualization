@@ -2,25 +2,26 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=0f9548775a';
-import { GERAETE } from './geraete.js?v=0f9548775a';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=0f9548775a';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=0f9548775a';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=0f9548775a';
-import { neueFigur } from './figur.js?v=0f9548775a';
-import { FILM, WEITERE } from './sim/film.js?v=0f9548775a';
-import { standflaechen, nachWand } from './zerlegen.js?v=0f9548775a';
-import { neueBewegung } from './bewegung.js?v=0f9548775a';
-import { neueLeuchten } from './leuchten.js?v=0f9548775a';
-import { neueDinge } from './dinge.js?v=0f9548775a';
-import { klang } from './klang.js?v=0f9548775a';
-import { neuesAnfassen } from './anfassen.js?v=0f9548775a';
-import { neueBuendel } from './buendeln.js?v=0f9548775a';
-import { neuerSchrank } from './ki/schrank.js?v=0f9548775a';
-import { neueSimulation } from './sim/simulation.js?v=0f9548775a';
-import { neuesWasser } from './wasser/wasser.js?v=0f9548775a';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=0f9548775a';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=0f9548775a';
+import { platzhalter } from './platzhalter.js?v=5dfe50b9b7';
+import { GERAETE } from './geraete.js?v=5dfe50b9b7';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=5dfe50b9b7';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=5dfe50b9b7';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=5dfe50b9b7';
+import { neueFigur } from './figur.js?v=5dfe50b9b7';
+import { FILM, WEITERE } from './sim/film.js?v=5dfe50b9b7';
+import { standflaechen, nachWand } from './zerlegen.js?v=5dfe50b9b7';
+import { neueBewegung } from './bewegung.js?v=5dfe50b9b7';
+import { neueLeuchten } from './leuchten.js?v=5dfe50b9b7';
+import { neueDinge } from './dinge.js?v=5dfe50b9b7';
+import { klang } from './klang.js?v=5dfe50b9b7';
+import { neuesAnfassen } from './anfassen.js?v=5dfe50b9b7';
+import { neueBuendel } from './buendeln.js?v=5dfe50b9b7';
+import { neuerSchrank } from './ki/schrank.js?v=5dfe50b9b7';
+import { neueSimulation } from './sim/simulation.js?v=5dfe50b9b7';
+import { neueSchattenkarte } from './schattenkarte.js?v=5dfe50b9b7';
+import { neuesWasser } from './wasser/wasser.js?v=5dfe50b9b7';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=5dfe50b9b7';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=5dfe50b9b7';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -99,12 +100,14 @@ szene.add(himmel, sonne, sonne.target);
 
 let neuZeichnen = true;
 const zeichne = () => { neuZeichnen = true; };
-const schattenNeu = () => { renderer.shadowMap.needsUpdate = true; zeichne(); };
+const schattenkarte = neueSchattenkarte(renderer, () => simulation?.figur.bild, () => simulation.figur.gruppe.position);
+const schattenNeu = () => { schattenkarte.ganz(); zeichne(); };
+const figurschatten = () => { schattenkarte.figur(); zeichne(); }; // nur Margarete hat sich bewegt
 orbit.addEventListener('change', zeichne);
 
 // ---------- Wohnung laden ----------
 
-const daten = await (await fetch('daten/wohnung.json?v=9b73170b40')).json();
+const daten = await (await fetch('daten/wohnung.json?v=e7a9672385')).json();
 const sperren = hindernisse(daten);
 
 // Handys schließen eine Seite, die zu viel Speicher braucht. Dort reichen halb so große Bilder.
@@ -278,7 +281,8 @@ function baueAuf(modell) {
 }
 
 // Woran ein Gegenstand hängt. Neue Teile sagen es selbst, ältere verraten es über den Namen.
-const platz = (o) => (o.userData.decke ? 'decke' : o.userData.wand ? 'wand' : null) ?? (/Deckenleuchte|Pendelleuchte/.test(o.name) ? 'decke'
+// Der Stützgriff bleibt stehen, wenn die Wand wegfällt: Vorn sitzt der Knopf darauf.
+const platz = (o) => (/Bad_Klappgriff/.test(o.name) ? 'boden' : o.userData.decke ? 'decke' : o.userData.wand ? 'wand' : null) ?? (/Deckenleuchte|Pendelleuchte/.test(o.name) ? 'decke'
   : /Bild|Vorhang|Fensterdeko|Fensterbank|Spiegel|Lichtschalter|Uhr|Oberschraenke|Unterbauleuchte|Bad_Handtuch|_Heizkoerper/.test(o.name) ? 'wand' : 'boden');
 // Blumen auf der Fensterbank stehen in der Nische und versinken mit ihrer Wand.
 const inNische = ({ x, z }) => daten.fenster.some(({ rechteck: [x0, y0, x1, y1] }) => x > x0 && x < x1 && -z > y0 && -z < y1);
@@ -1065,10 +1069,13 @@ function raumVon(t) {
 }
 // Der Medikamentenschrank geht groß auf, außer in den anderen Beispielen.
 const zumSchrank = (t) => !!schrank && ['frei', 'medikamente'].includes(simulation.szenario.id) && zustand.geraete !== 'hervor' && (t?.geraet === 'GERAET_13_Kamera_Medikamente' || (!!t?.teil && !t.teil.lampen && schrank.gehoert(t.teil.ding?.o ?? t.teil.o)));
+// Ein Knopf, der etwas anderes auslöst, geht hinein und kommt wieder heraus.
+function druecke(taste) { bewegung.stelle(taste.name, 1); setTimeout(() => bewegung.stelle(taste.name, 0), 220); }
 function fasseAn(t) {
   const raum = raumVon(t), o = t.ding?.o ?? t.o ?? t.lampen?.[0].o, [x, y] = o ? [_box.setFromObject(o).getCenter(_hilf).x, -_hilf.z] : [0, 0];
   if (raum) simulation.beruehre(raum, x, y);
   if (t.ding) {
+    if (t.taste) druecke(t.taste);
     dinge.klick(t.ding);
     if (dinge.inHand) { orbit.enabled = false; bild.classList.add('haelt'); $('#hinweis').classList.add('weg'); schattenNeu(); }
   } else if (t.lampen) { leuchten.schalte(t.lampen); klang.spiele('schalter'); }
@@ -1256,6 +1263,7 @@ function bildschritt(jetzt) {
   if (simulation.schritt(echt)) zeichne();
   if (neuZeichnen) messe(echt);
   if (schrank?.phase) simulation.figur.gruppe.visible = false; // sie stünde im Bild
+  simulation.figur.bild.visible = !schrank?.phase;
   const bewegt = Math.max(schrank?.schritt(fluss) ?? 0, bewegung.schritt(fluss), dinge.schritt(echt, simulation.logik.s.zeit), leuchten.schritt(fluss));
   if (!dinge.inHand && bild.classList.contains('haelt')) { bild.classList.remove('haelt'); if (zustand.modus === 'ansicht' && !zustand.fahrt) orbit.enabled = zustand.ort === 'frei'; }
   if (bewegt === 2) schattenNeu(); else if (bewegt) zeichne();
@@ -1313,30 +1321,37 @@ function messe(dt) {
 }
 
 baueAuf(await ladeModell());
-bewegung = neueBewegung(szene);
+bewegung = neueBewegung(szene, { ruhig: () => ruhig.matches });
+netze.push(...bewegung.netze);
 leuchten = neueLeuchten({ szene, kamera, bewegung, welt, raumVon: (x, y) => raumBei(x, y, daten), raeume: { ...daten.raeume, Balkon: daten.balkon } });
 dinge = neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon: (x, y) => raumBei(x, y, daten) });
 // Der Bildstil. Fehlt das Modul, bleibt die Wohnung ohne Nachbearbeitung.
 try {
   stil = await neuerStil({ renderer, szene, kamera, fuell: himmel, ausblicke, handy: amHandy.matches, grundlicht, gezeichnet: gezeichnetes, neuZeichnen: zeichne });
 } catch (fehler) { console.warn('Der Bildstil lässt sich nicht laden.', fehler); }
+// Ergänzt die Materialien am Boden, deshalb nach dem Bildstil und vor dem Bündeln.
+const wassermelder = geraete.get('GERAET_12_Wasser_Bad')?.mitte;
+wasser = neuesWasser({
+  szene, kamera, renderer, bewegung, daten, netze, ferne: new Set(stil?.ferne ?? []), ruhig: () => ruhig.matches,
+  melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null, zielbild: () => stil?.effekte?.ziel ?? null,
+});
 buendel = neueBuendel({ szene, netze, eigene: new Set([...(stil?.ferne ?? []), ...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
 buendel.baue();
 szene.traverse((o) => { const z = /Kochfeld_Sensortasten_(Zone_\d)$/.exec(o.name)?.[1]; if (z) platten.push([z, new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())]); });
-const wassermelder = geraete.get('GERAET_12_Wasser_Bad')?.mitte;
-wasser = neuesWasser({ szene, kamera, renderer, bewegung, melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null, zielbild: () => stil?.effekte?.ziel ?? null });
 anfassen = neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasser, imBild });
 bewegung.melde.gehalten = (o) => !!dinge.inHand && inZweig(dinge.inHand.o, o);
-bewegung.melde.zu = (t) => { if (t.dauer > 0.5) klang.spiele(t.tuer ? 'tuer' : 'schrank'); };
+bewegung.melde.laut = (t, was, kraft) => klang.teil(t.art, was, kraft);
 szene.add(leuchten.gruppe);
 simulation = neueSimulation({
-  szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, punktlichter, bewegung, wasser, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
+  szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, figurschatten, punktlichter, bewegung, wasser, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
   setzeNachtlichter(n) {
     if (Object.keys(n).every((r) => !!zustand.nachtlichter[r] === n[r])) return;
     zustand.nachtlichter = n;
     zeigeNachtlichter(); faerbeGeraete();
   },
   leuchte(name, farbe) { if (zustand.leuchten[name] === farbe) return; zustand.leuchten[name] = farbe; faerbeGeraete(); },
+  frei(x, z) { const p = { x, y: -z }; schiebe(p, sperren); return [p.x, -p.y]; },
+  koerperschatten: () => zustand.qualitaet !== 'niedrig',
   karteNeu, blende, ruhig, figur, sage, schnitt: () => jetzt.schnitt, schnittTeil: () => !zustand.innen && jetzt.schnitt !== GANZ,
   weite() { if (zustand.modus === 'ansicht') { zustand.ansicht = 'uebersicht'; fahre(lageZu('uebersicht')); } },
   naeher(id) { if (!amHandy.matches) this.fahreZu({ id }); }, // auf dem Handy bleibt neben der Schrift kein Platz dafür
@@ -1437,5 +1452,31 @@ renderer.setAnimationLoop(bildschritt);
 gestartet = true;
 setTimeout(() => stelleLichterEin(zustand.qualitaet), 400); // die Fassungen mit Lampen entstehen, während man schon liest
 
+// Margarete kommt erst, wenn die Wohnung schon steht, und zeigt sich, sobald die Grafikkarte sie kennt. Lädt sie nicht, bleibt der Platzhalter.
+const figurDa = (async () => {
+  try {
+    const gltf = await new GLTFLoader().loadAsync('modell/margarete.glb?v=9de38b84a6');
+    if (amHandy.matches) await macheKleiner(gltf.scene);
+    await new Promise((r) => { setTimeout(r, 450); }); await lichtlauf;
+    const stoffe = simulation.figur.bereite(gltf), uebersetze = () => renderer.compile(stoffe, kamera, szene);
+    if (stil) stil.fuerZiel(uebersetze); else uebersetze();
+    await uebersetzt();
+    await stelleLichterEin(zustand.qualitaet);
+    simulation.nimmFigur();
+    schattenNeu();
+    // Was sie in die Hand nimmt, kommt danach. Fehlt es, greift sie ins Leere, sonst ändert sich nichts.
+    const dazu = await new GLTFLoader().loadAsync('modell/margarete_dinge.glb?v=787278fe69').catch(() => null);
+    if (dazu) {
+      if (amHandy.matches) await macheKleiner(dazu.scene);
+      const d = simulation.figur.bereiteDinge(dazu, szene, () => { schattenNeu(); zeichne(); }), fertig = () => renderer.compile(d.gruppe, kamera, szene);
+      if (stil) stil.fuerZiel(fertig); else fertig();
+      await uebersetzt();
+      d.nimm();
+      await stelleLichterEin(zustand.qualitaet); // auch für das Licht der Lampen, sonst hakt es in der ersten Nacht
+    }
+    return true;
+  } catch (fehler) { console.warn('Margaretes Figur lässt sich nicht laden, der Platzhalter bleibt.', fehler); return false; }
+})();
+
 // Nur zum Prüfen in der Konsole.
-window.wohnung = { get schrank() { return schrank; }, bewegung, wasser, stil, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation, blaettern, betritt, zurueck, spiele, auge, lage: () => jetzt };
+window.wohnung = { figurDa, ganz: schattenNeu, get schrank() { return schrank; }, bewegung, wasser, stil, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation, blaettern, betritt, zurueck, spiele, auge, lage: () => jetzt };

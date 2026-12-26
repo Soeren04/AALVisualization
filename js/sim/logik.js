@@ -21,9 +21,9 @@ export const ORTE = {
 export const SENSOREN = {
   bad: 'Radar im Bad', wohnzimmer: 'Radar im Wohnzimmer', kueche: 'Bewegungsmelder Küche', flur: 'Bewegungsmelder Flur', bettkante: 'Melder am Bett',
   bett: 'Bettsensor', tuer: 'Kontakt Wohnungstür', balkon: 'Kontakt Balkontür', schrank: 'Kontakt Medikamentenschrank',
-  rauchFlur: 'Rauchmelder Flur', rauchSchlafzimmer: 'Rauchmelder Schlafzimmer', rauchGaestezimmer: 'Rauchmelder Gästezimmer', wasser: 'Wassermelder Bad',
+  rauchFlur: 'Rauchmelder Flur', rauchSchlafzimmer: 'Rauchmelder Schlafzimmer', rauchGaestezimmer: 'Rauchmelder Gästezimmer', rauchWohnzimmer: 'Rauchmelder Wohnzimmer', wasser: 'Wassermelder Bad',
 };
-const MELDERNAMEN = { Schlafzimmer: 'Schlafzimmer', Flur: 'Flur', Gaestezimmer: 'Gästezimmer' };
+const MELDERNAMEN = { Schlafzimmer: 'Schlafzimmer', Flur: 'Flur', Gaestezimmer: 'Gästezimmer', Wohnzimmer: 'Wohnzimmer' };
 const LICHTER = ['schlafzimmer', 'flur', 'bad'];
 const HERDTEIL = { ofen: 'den Backofen' }; // alles andere ist eine Kochplatte
 const BEREICH = { bett: 'schlafzimmer', bettkante: 'schlafzimmer', balkon: 'wohnzimmer' }; // Orte ohne Flur dazwischen

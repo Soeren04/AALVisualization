@@ -1,8 +1,8 @@
 // Der Medikamentenschrank zum Anfassen: Tabletten und Dosen herausnehmen, Tür zu, und das Netz sagt, was es auf dem Kamerabild erkennt.
 import * as THREE from 'three';
-import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=0f9548775a';
-import { neueSchrankkamera } from './kamera.js?v=0f9548775a';
-import { neueSchau } from './schau.js?v=0f9548775a';
+import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=5dfe50b9b7';
+import { neueSchrankkamera } from './kamera.js?v=5dfe50b9b7';
+import { neueSchau } from './schau.js?v=5dfe50b9b7';
 
 const DOSENX = [0.08, -0.062, -0.195], S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
 
@@ -65,7 +65,7 @@ export function neuerSchrank(api) {
     veraltet = probiert = true;
     titel.textContent = 'Die Kamera schaut nach.';
     d.da = !d.da;
-    if (!d.dose) klappe(d, !d.da);
+    if (!d.dose && !d.da) klappe(d, true);
     d.warte = d.dose || d.da ? 0 : 0.35; // erst geht die Klappe auf
     api.zeichne();
   }
@@ -173,10 +173,11 @@ export function neuerSchrank(api) {
       const [wort, art] = was === null ? ['unklar', 'unklar'] : { fach_voll: ['voll', 'da'], fach_leer: ['leer', 'weg'], platz_leer: ['fehlt', 'weg'] }[was] ?? [`Dose ${was}`, 'da'];
       stellen[platz(e)] = { name: name(e), wort, art };
     }
+    // Erkennt das Netz eine andere Dose an diesem Platz, steht deren Name da.
     const klassen = d.dose ? [s.was && s.was !== 'platz_leer' ? s.was : DOSE[d.i], 'platz_leer'] : ['fach_voll', 'fach_leer'], vorn = klassen.indexOf(s.was), drei = [0, Math.floor((n.spalten.length - 1) / 2), n.spalten.length - 1];
     schau.zeige({
       wahl: p, stellen, schichten: drei.map((i) => n.spalten[i].slice(0, 5)),
-      antwort: { worte: d.dose ? ['da', 'fehlt'] : ['voll', 'leer'], vorn, art: stellen[p].art, sicher: s.sicher, beitrag: vorn < 0 ? [0, 0, 0, 0, 0] : n.beitrag[k(klassen[vorn])].slice(0, 5) },
+      antwort: { worte: d.dose ? [klassen[0] === DOSE[d.i] ? 'da' : `Dose ${klassen[0]}`, 'fehlt'] : ['voll', 'leer'], vorn, art: stellen[p].art, sicherheiten: klassen.map((x) => s.alle[k(x)]), beitrag: vorn < 0 ? [0, 0, 0, 0, 0] : n.beitrag[k(klassen[vorn])].slice(0, 5) },
     }, () => {
       if (phase !== 'offen' || !probiert) return;
       const was = s.was === null ? 'ist unklar' : { fach_voll: 'ist voll', fach_leer: 'ist leer', platz_leer: 'fehlt' }[s.was] ?? (s.was === DOSE[d.i] ? 'ist da' : `steht falsch, hier ist Dose ${s.was}`);
@@ -201,6 +202,7 @@ export function neuerSchrank(api) {
         const weg = api.ruhig.matches ? 1 : dt / 0.45;
         d.t = d.t < soll ? Math.min(1, d.t + weg) : Math.max(0, d.t - weg);
         stelle(d);
+        if (d.t === 1 && !d.dose) klappe(d, false); // erst liegt alles drin, dann geht die Klappe zu
       }
       // Erst wenn alles ruhig liegt, gibt es ein neues Bild.
       if (phase === 'offen' && veraltet && !was && [...bewegung.teile.values()].every((t) => t.ist === t.soll || !t.name.startsWith(S))) werteAus();

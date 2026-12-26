@@ -20,9 +20,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { neuerBodenspiegel } from './boden.js?v=0f9548775a';
-import { eckenPass } from './ecken.js?v=0f9548775a';
-import { filmPass } from './film.js?v=0f9548775a';
+import { neuerBodenspiegel } from './boden.js?v=5dfe50b9b7';
+import { eckenPass } from './ecken.js?v=5dfe50b9b7';
+import { filmPass } from './film.js?v=5dfe50b9b7';
 
 const ORT = new URL('./', import.meta.url).href;
 const BODEN = /^MAT_(Boden|Balkonfliese|Parkett|Bodenfliese)/;
@@ -133,7 +133,7 @@ function neueEffekte(renderer, szene, kamera, n, q) {
 // ---------- alles zusammen ----------
 
 export async function neuerStil({ renderer, szene, kamera, fuell, ausblicke = [], handy = false, grundlicht = () => {}, gezeichnet = szene, neuZeichnen = () => {} }) {
-  const daten = await (await fetch(ORT + 'stile.json?v=026e24bae1')).json();
+  const daten = await (await fetch(ORT + 'stile.json?v=8fbd665998')).json();
   let q = STUFE[handy ? 'niedrig' : 'hoch'];
   const boden = neuerBodenspiegel(renderer, szene, { teiler: q.boden });
   const ferne = neueFerne(ausblicke);

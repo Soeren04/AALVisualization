@@ -7,6 +7,12 @@ const rgb = (f, a = 1) => `rgba(${f.join()},${a})`;
 // Zeiten in Sekunden: ab dem Auslösen, und ab dem Moment, in dem Licht ins Netz läuft
 const SUCHT = [0.12, 0.75], FLIESST = 0.3, SCHICHT = 0.2, ANTWORT = FLIESST + 3 * SCHICHT, ENDE = ANTWORT + 0.3;
 
+// Der Wert des Netzes mit einer Nachkommastelle. Ganz sicher ist es nie, deshalb steht statt 100,0 „über 99,9“ und statt 0,0 „unter 0,1“.
+export function prozent(p) {
+  const x = (p * 100).toFixed(1);
+  return `${x === '100.0' ? 'über 99,9' : x === '0.0' ? 'unter 0,1' : x.replace('.', ',')}\u00a0%`;
+}
+
 export function neueSchau(c, ruhig) {
   const g = c.getContext('2d'), foto = document.createElement('canvas');
   let ecken = null, daten = null, los = 0, netzAb = null, vorher = null, bild = 0, melde = null, aus = false;
@@ -65,8 +71,8 @@ export function neueSchau(c, ruhig) {
     g.restore();
 
     // ---------- Netz ----------
-    const wort = Math.min(klein ? 27 : 44, (h - fh) * 0.2), zeilen = 3, oben = fh + (h - fh) * 0.2, unten = h - wort * 1.75, r = Math.min((unten - oben) / 9, klein ? 8 : 12) + 1;
-    const y = (i) => mische(oben, unten, i / zeilen), x = (k) => b / 2 + (k - 2) * Math.min(b / 5.4, 104), xw = (k) => b / 2 + (k ? 1 : -1) * Math.min(b / 4.4, 130), yw = h - wort * 0.8;
+    const wort = Math.min(klein ? 27 : 44, (h - fh) * 0.2), zs = klein ? 16 : 20, yz = h - zs * 0.7, yw = yz - zs * 0.55 - wort * 0.5, zeilen = 3, oben = fh + (h - fh) * 0.14, unten = yw - wort * 0.95, r = Math.min((unten - oben) / 9, klein ? 8 : 12) + 1;
+    const y = (i) => mische(oben, unten, i / zeilen), x = (k) => b / 2 + (k - 2) * Math.min(b / 5.4, 104), xw = (k) => b / 2 + (k ? 1 : -1) * Math.min(b / 4.4, 130);
     const an = (i) => weich((n - FLIESST - i * SCHICHT) / 0.22), alt = 1 - weich(n < 0 ? t / 0.4 : 1);
     const wert = (i, k) => (daten && n > 0 ? daten.schichten[i][k] * an(i) : 0) || (vorher?.[i][k] ?? 0) * alt;
     const strich = (x0, y0, x1, y1, kraft, f, lauf) => {
@@ -104,7 +110,8 @@ export function neueSchau(c, ruhig) {
       g.shadowColor = `rgba(255,255,255,${da})`; g.shadowBlur = 22 * da * dichte;
       g.fillStyle = da ? rgb(fw, 0.3 + 0.7 * da) : rgb(TINTE, 0.32);
       g.fillText(w, xw(a), yw); g.shadowBlur = 0;
-      if (da) { g.font = `400 ${klein ? 12 : 15}px Hanken, sans-serif`; g.fillStyle = rgb(TINTE, 0.8 * da); g.fillText(`${Math.min(99, Math.round(daten.antwort.sicher * 100))} % sicher`, xw(a), yw + wort * 0.5 + (klein ? 4 : 6)); }
+      // Jede Antwort bekommt ihre Zahl, auch wenn keine davon reicht. Der Rest auf 100 gehört den Klassen, die hier nicht stehen.
+      if (leuchtet) { g.font = `${da ? 600 : 400} ${zs}px Hanken, sans-serif`; g.fillStyle = rgb(TINTE, 0.85 * leuchtet); g.fillText(prozent(daten.antwort.sicherheiten[a]), xw(a), yz); }
     });
     if (n >= ANTWORT && melde) { const m = melde; melde = null; m(); }
     if (t < SUCHT[1] || (!daten && !aus) || (daten && n < ENDE)) weiter();
@@ -121,7 +128,7 @@ export function neueSchau(c, ruhig) {
     // Das Ergebnis zu diesem Bild. fertig: sobald die Antwort leuchtet
     zeige(neu, fertig) {
       daten = neu; melde = fertig;
-      c.setAttribute('aria-label', `Bild der Schrankkamera. ${Object.values(neu.stellen).map((s) => `${s.name}: ${s.wort}`).join(', ')}`);
+      c.setAttribute('aria-label', `Bild der Schrankkamera. ${Object.values(neu.stellen).map((s) => `${s.name}: ${s.wort}`).join(', ')}. ${neu.stellen[neu.wahl].name}: ${neu.antwort.worte.map((w, i) => `${w} ${prozent(neu.antwort.sicherheiten[i])}`).join(', ')}`);
       if (document.hidden && melde) { melde(); melde = null; }
       weiter();
     },

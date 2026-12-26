@@ -8,8 +8,8 @@ const G = 9.81;
 const STUFEN = {
   hoch: { abzug: 1, schritte: 6, ringe: 8, tropfen: 260, takt: 1 / 120, fein: 1 },
   mittel: { abzug: 1, schritte: 4, ringe: 5, tropfen: 120, takt: 1 / 90, fein: 0 },
-  niedrig: { abzug: 0, schritte: 0, ringe: 3, tropfen: 50, takt: 1 / 60, fein: 0 },
-};
+  niedrig: { abzug: 0, schritte: 0, ringe: 3, tropfen: 50, takt: 1 / 90, fein: 0 },
+}; // takt: Bei 1 cm Raster und 3,4 cm Tiefe schaukeln sich die Wellen ab etwa 1/80 Sekunde auf
 const NUR_ALPHA = { blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor };
 const BODEN = [[6.38, 0, 8.6, 3.1], [6.6, 3.1, 7.4, 3.22], [0, 3.22, 8.6, 4.72]], SPERREN = [[6.9, 0, 8.6, 0.75], [6.42, 1.45, 6.82, 1.95]];
 
@@ -401,6 +401,7 @@ function neueWellen({ nx, ny, zelle, x0, y0, grund }) {
   return {
     u: { uWelle: wert(welle.bild), uKrumm: wert(krumm.bild) },
     get kraft() { return kraft; },
+    neuerTakt() { bei = -1; },                                              // die Wellen laufen weiter, nur in anderen Schritten
     stelle(spiegel, TAKT) {
       if (Math.abs(spiegel - bei) < 0.0015) return;
       bei = spiegel;
@@ -954,7 +955,7 @@ function neuerUeberlauf(szene, eigene, b, stellen, teilen) {
       netz,
       get da() { return da; },
       // stelle(x, y, stark) wird für jede Stelle gerufen, an der Wasser unten ankommt, kante(…) für die Lippe
-      schritt(dt, lippe, fuss) {
+      schritt(dt, lippe, fuss, staerke = 1) {
         da = false;
         for (let k = 0; k < m; k++) {
           const s = liste[k], q = Math.max(0, s.fluss);
@@ -978,7 +979,7 @@ function neuerUeberlauf(szene, eigene, b, stellen, teilen) {
         if (!da && !netz.visible) return;
         netz.visible = da;
         const R = fluss.roh, bei = (f, k) => f[klemme(k, 0, m - 1)];
-        for (let k = 0; k < m; k++) { R[4 * k] = (bei(c, k - 1) + 2 * c[k] + bei(c, k + 1)) / 4; R[4 * k + 1] = Math.max(vorn[k], (bei(vorn, k - 1) + bei(vorn, k + 1)) / 2 - 0.05); R[4 * k + 2] = riss[k]; }
+        for (let k = 0; k < m; k++) { R[4 * k] = ((bei(c, k - 1) + 2 * c[k] + bei(c, k + 1)) / 4) * staerke; R[4 * k + 1] = Math.max(vorn[k], (bei(vorn, k - 1) + bei(vorn, k + 1)) / 2 - 0.05); R[4 * k + 2] = riss[k]; }
         fluss.frisch();
       },
       leere() { c.fill(0); vorn.fill(-0.08); riss.fill(-0.1); da = false; netz.visible = false; },
@@ -1105,7 +1106,7 @@ function neuePfuetze(teilen, boden, sperren, hoehen, ringzahl) {
 
 // ---------- Zusammenbau ----------
 
-export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, boden = BODEN, sperren = SPERREN, zielbild = () => null }) {
+export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, boden = BODEN, sperren = SPERREN, zielbild = () => null, mitPfuetze = true }) {
   const gruppe = new THREE.Group();
   gruppe.name = 'Wasser';
   let stufe = STUFEN.hoch, zeit = 0, abzugBild = -1, puls = 0, linear = false, bereit = false, kopie = null;
@@ -1170,7 +1171,7 @@ export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, bo
   nimm(tropfen.netz);
   const hoehen = sperren.map((r) => { const b = Object.values(becken).find((k) => drin(r, ...k.abfluss)); return b ? b.rand_z : 0.42; });
   const pfuetze = neuePfuetze(teilen, boden, sperren, hoehen, () => stufe.ringe);
-  nimm(pfuetze.netz);
+  if (mitPfuetze) nimm(pfuetze.netz);
   function mulde(n) {
     if (mulden[n]) return mulden[n];
     szene.updateMatrixWorld();
@@ -1250,7 +1251,7 @@ export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, bo
       auf.z += (stark * weich(0.002, 0.02, dort) - auf.z) * (hier ? 1 : 1 - Math.exp(-dt * 6));
       const sprung = (0.030 + 0.38 * auslassmenge(n)) * Math.sqrt(Math.max(stark, 0.05)), ziel = Math.max(reichweite(m.form, liter), hier ? sprung * 1.75 : 0);
       m.reich += (ziel - m.reich) * (1 - Math.exp(-dt * (ziel > m.reich ? 3 : 1.6)));
-      quelle.z = m.reich; quelle.w = sprung;
+      quelle.z = Math.min(m.reich, lage.reich ?? Infinity); quelle.w = sprung;
 
       // Der Film gehört zum blanken Boden, die Fläche übernimmt ab ein paar Millimetern.
       const duenn = 1 - weich(0.004, 0.012, dort), film = m.film.visible = duenn > 0.01 && m.reich > 0.02 && (hier || liter > 0);
@@ -1282,7 +1283,7 @@ export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, bo
     for (const [n, liste] of Object.entries(ueberlauf)) for (const k of liste) {
       const lippe = becken[n].rand_z - 0.042;
       k.schritt(dt, (x, y, nx, ny) => tropfen.neu(x + nx * 0.001, y + ny * 0.001, lippe, nx * 0.03 + um0() * 0.02, ny * 0.03 + um0() * 0.02, -0.05, 0.0014 + 0.0009 * wurf()),
-        (x, y, nx, ny, c) => { pfuetze.ring(x + nx * 0.02, y + ny * 0.02, 0.035 * c); if (wurf() < 0.4) tropfen.neu(x + nx * 0.01, y + ny * 0.01, 0.006, nx * 0.25 * wurf() + um0() * 0.15, ny * 0.25 * wurf() + um0() * 0.15, 0.3 + 0.4 * wurf(), 0.0007); });
+        (x, y, nx, ny, c) => { pfuetze.ring(x + nx * 0.02, y + ny * 0.02, 0.035 * c); if (wurf() < 0.4) tropfen.neu(x + nx * 0.01, y + ny * 0.01, 0.006, nx * 0.25 * wurf() + um0() * 0.15, ny * 0.25 * wurf() + um0() * 0.15, 0.3 + 0.4 * wurf(), 0.0007); }, stand.becken[n].band);
       if (k.da) bewegt = true;
     }
     if (pfuetze.schritt(dt, stand.pfuetze)) bewegt = true;
@@ -1311,12 +1312,13 @@ export function neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, bo
 
   return {
     gruppe, schritt, passe,
-    qualitaet(q) { stufe = STUFEN[q] ?? STUFEN.hoch; tropfen.grenze = stufe.tropfen; stoffe.forEach(richte); uebersetze(); for (const m of Object.values(mulden)) m.wellen.stelle(-9, stufe.takt); },
-    leere() {
-      for (const s of Object.values(strahlen)) s.ruhe();
-      for (const m of Object.values(mulden)) { m.wellen.ruhe(); m.flaeche.visible = m.film.visible = m.marke.visible = false; m.reich = m.u.uRege.value = 0; m.u.uAuf.value.z = m.u.uAb.value.z = m.u.uAb.value.w = 0; }
-      for (const k of Object.values(ueberlauf).flat()) k.leere();
-      tropfen.leere(); pfuetze.leere();
+    qualitaet(q) { stufe = STUFEN[q] ?? STUFEN.hoch; tropfen.grenze = stufe.tropfen; stoffe.forEach(richte); uebersetze(); for (const m of Object.values(mulden)) m.wellen.neuerTakt(); },
+    // nur: leert ein einzelnes Becken
+    leere(nur = null) {
+      for (const [n, s] of Object.entries(strahlen)) if (!nur || auslaesse[n].becken === nur) s.ruhe();
+      for (const [n, m] of Object.entries(mulden)) { if (nur && n !== nur) continue; m.wellen.ruhe(); m.flaeche.visible = m.film.visible = m.marke.visible = false; m.reich = m.u.uRege.value = 0; m.u.uAuf.value.z = m.u.uAb.value.z = m.u.uAb.value.w = 0; }
+      for (const [n, liste] of Object.entries(ueberlauf)) if (!nur || n === nur) for (const k of liste) k.leere();
+      if (!nur) { tropfen.leere(); pfuetze.leere(); }
     },
   };
 }

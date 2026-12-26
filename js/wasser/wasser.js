@@ -1,22 +1,28 @@
 // Verbindet das Wasser mit der Wohnung: Hähne, Stöpsel und Becken stehen als Eigenschaften im Modell.
-// Gerechnet wird in hydraulik.js mit der Uhr der Simulation, gezeichnet in bild_a.js in Echtzeit.
+// Gerechnet wird in hydraulik.js mit der Uhr der Simulation, gezeichnet in Echtzeit: die Becken in bild_a.js, geglättet in wanne.js,
+// der nasse Boden der ganzen Wohnung in boden.js.
 import * as THREE from 'three';
-import { neueHydraulik } from './hydraulik.js?v=0f9548775a';
-import { neuesWasserbild } from './bild_a.js?v=0f9548775a';
-import { klang } from '../klang.js?v=0f9548775a';
+import { neueHydraulik } from './hydraulik.js?v=5dfe50b9b7';
+import { neuesWasserbild } from './bild_a.js?v=5dfe50b9b7';
+import { neueWannen } from './wanne.js?v=5dfe50b9b7';
+import { neuerBoden } from './boden.js?v=5dfe50b9b7';
+import { klang } from '../klang.js?v=5dfe50b9b7';
 
 const MENGE = { Wanne: 0.2, Waschbecken: 0.08, Spuele: 0.12 }; // Liter je Sekunde
 const LITER = { Wanne: 180, Waschbecken: 6, Spuele: 14, WC: 3 };   // bis zur Kante
-const BODEN = [[6.38, 0, 8.6, 3.1], [6.6, 3.1, 7.4, 3.22], [0, 3.22, 8.6, 4.72]]; // Bad, Türöffnung, Flur
-const KOERPER = [[6.9, 0, 8.6, 0.75], [6.42, 1.45, 6.82, 1.95]];                  // Wanne und Waschtisch, daran läuft es herunter
+const WASCHTISCH = [-0.17, -0.25, 0.23, 0.25]; // der Kasten, an dem es herunterläuft, gemessen vom Abfluss
 const SIEB = 0.25; // Der Siebkorb der Spüle hebt sich nur ein Stück, wenn er offen ist
 const ORT = { Wanne: 'die Badewanne', Waschbecken: 'das Waschbecken', Spuele: 'die Spüle' };
 
-export function neuesWasser({ szene, kamera, renderer, bewegung, melder, zielbild }) {
+const oberstes = (o) => { let r = o; for (; o; o = o.parent) if (/^MOEBEL_/.test(o.name)) r = o; return r; };
+
+export function neuesWasser({ szene, kamera, renderer, bewegung, melder, zielbild, daten, netze, ferne = new Set(), ruhig = () => false }) {
   const becken = {}, auslaesse = {}, griffe = new Map(), stopfen = new Map(), spuelung = new Set(), v = new THREE.Vector3();
+  const kaesten = {};
   szene.updateMatrixWorld(true);
   szene.traverse((o) => {
     const u = o.userData;
+    if (u.wasser === 'becken') kaesten[o.name.replace(/^.*_/, '')] = o;
     if (u.wasser === 'becken') becken[o.name.replace(/^.*_/, '')] = { umriss: u.umriss, boden_z: u.boden_z, rand_z: u.rand_z, abfluss: u.abfluss, liter: LITER[o.name.replace(/^.*_/, '')] ?? 10 };
     if (u.wasser === 'auslass') { o.getWorldPosition(v); auslaesse[o.name] = { becken: u.becken, ort: [v.x, -v.z, v.y], menge: MENGE[u.becken] ?? 0.1 }; }
     if (!bewegung.teile.has(o.name)) return;
@@ -31,12 +37,17 @@ export function neuesWasser({ szene, kamera, renderer, bewegung, melder, zielbil
   if (becken.Waschbecken && bewegung.teile.has('MOEBEL_Waschbecken_Stopfen')) stopfen.set('MOEBEL_Waschbecken_Stopfen', { becken: 'Waschbecken', offen: 1, zu: 0 });
   if (becken.Wanne && bewegung.teile.has('MOEBEL_Wanne_Ueberlaufgriff')) stopfen.set('MOEBEL_Wanne_Ueberlaufgriff', { becken: 'Wanne', offen: 1, zu: 0 });
 
-  const h = neueHydraulik({ becken, auslaesse, boden: BODEN, sperren: KOERPER, melder });
-  const bild = neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, boden: BODEN, sperren: KOERPER, zielbild });
+  // Bad, Türöffnung und Flur, dazu Wanne und Waschtisch, an denen es herunterläuft
+  const rund = (x) => Math.round(x * 100) / 100, flaechen = [daten.raeume.Bad, daten.tueren.find(([n]) => n === 'T_Bad').slice(1), daten.raeume.Flur], koerper = [];
+  if (becken.Wanne) { const { min, max } = new THREE.Box3().setFromObject(oberstes(kaesten.Wanne)); koerper.push([min.x, -max.z, max.x, -min.z].map(rund)); }
+  if (becken.Waschbecken) koerper.push(WASCHTISCH.map((w, i) => rund(w + becken.Waschbecken.abfluss[i % 2])));
+
+  const h = neueHydraulik({ becken, auslaesse, boden: flaechen, sperren: koerper, melder }), stand = h.stand, hoerer = [];
+  const boden = neuerBoden({ szene, renderer, daten, netze, ferne, bewegung, stand, melder, ruhig });
+  const bild = neuesWasserbild({ szene, kamera, renderer, becken, auslaesse, boden: flaechen, sperren: koerper, zielbild, mitPfuetze: false }), wannen = neueWannen({ stand, bild, becken, auslaesse });
   szene.add(bild.gruppe);
-  const stand = h.stand, hoerer = [];
   let wach = false, reste = 0;
-  h.hoere((e) => { for (const f of hoerer) f(e); });
+  h.hoere((e) => { if (e.art === 'trocken') boden.zurueck(); for (const f of hoerer) f(e); });
 
   const inhalt = (b) => becken[b].liter;
   // So stehen die Stöpsel: Wanne zu, Waschbecken und Spüle offen.
@@ -51,7 +62,7 @@ export function neuesWasser({ szene, kamera, renderer, bewegung, melder, zielbil
   const griffAn = (auslass) => [...griffe].some(([n, a]) => a === auslass && bewegung.teile.get(n).soll > 0.5);
 
   return {
-    stand, laeuft, hoere: (f) => hoerer.push(f),
+    stand, boden, laeuft, hoere: (f) => hoerer.push(f),
     gehoert: (name) => griffe.has(name) || stopfen.has(name) || spuelung.has(name),
     text(name) {
       if (spuelung.has(name)) return 'Spülen';
@@ -81,7 +92,7 @@ export function neuesWasser({ szene, kamera, renderer, bewegung, melder, zielbil
       return `Der Stöpsel ist ${stand.becken[b].stoepsel ? 'drin' : 'gezogen'}.`;
     },
     alleZu() { for (const [n, a] of griffe) { bewegung.stelle(n, 0); h.hahn(a, false); } wecke(); },
-    wische() { h.wische(); wecke(); },
+    wische() { h.wische(); boden.zurueck(ruhig()); wecke(); },
     get nass() { return (stand.pfuetze?.menge ?? 0) > 0; },
     // Randvoll oder schon auf dem Boden, und es läuft weiter
     get laeuftUeber() { return ['Wanne', 'Waschbecken'].some((b) => stand.becken[b]?.zulauf > 0 && stand.becken[b].liter > inhalt(b) - 0.5); },
@@ -99,19 +110,26 @@ export function neuesWasser({ szene, kamera, renderer, bewegung, melder, zielbil
       return best;
     },
     // Rechnet mit der Uhr der Simulation weiter.
-    rechne(dt) { if (laeuft() || reste > 0) { reste = laeuft() ? 3 : reste - dt; h.schritt(dt); } },
+    rechne(dt) { if (laeuft() || reste > 0) { reste = laeuft() ? 3 : reste - dt; h.schritt(dt); } boden.rechne(dt); },
     // Zeichnet in Echtzeit. Ergebnis: bewegt sich etwas?
     schritt(dt) {
-      if (!wach) return false;
-      const an = bild.schritt(dt, stand);
+      if (!wach) { boden.bereite(); return false; }
+      const regt = wannen.schritt(dt), an = boden.schritt(dt) || regt;
       let fluss = 0, voll = 0;
       for (const [n, a] of Object.entries(stand.auslass)) { const b = auslaesse[n].becken; if (a.anteil > fluss) { fluss = a.anteil; voll = Math.min(1, stand.becken[b].liter / inhalt(b)); } }
       if (fluss > 0) klang.dauer('wasser', true)?.regle(fluss, voll); else klang.dauer('wasser', false);
-      wach = an || laeuft();
+      wach = an || laeuft() || boden.rege;
       return an;
     },
-    qualitaet: (q) => bild.qualitaet(q),
+    qualitaet(q) { bild.qualitaet(q); boden.qualitaet(q); },
     passe: () => bild.passe(), // nach einem Stilwechsel
-    zurueck() { h.zurueck(); bild.leere(); klang.dauer('wasser', false); wach = false; reste = 0; for (const b in becken) stelleStopfen(b, true); },
+    // Alles wieder trocken. Sofort nur, wenn das Bild ohnehin wechselt, sonst läuft das Wasser sichtbar ab.
+    zurueck(sofort = false) {
+      const gleich = sofort || ruhig();
+      wannen.merke(); h.zurueck(); wannen.zurueck(gleich); boden.zurueck(gleich);
+      klang.dauer('wasser', false); reste = 0;
+      if (gleich) wach = false;
+      for (const b in becken) stelleStopfen(b, true);
+    },
   };
 }

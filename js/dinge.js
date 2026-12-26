@@ -1,11 +1,12 @@
 // Dinge mit eigenem Verhalten: Uhren, Pendel, Gardinen, Fernseher, Klänge, laufende Teile
 // und alles, was man in die Hand nehmen kann. Was ein Ding ist, sagen seine Eigenschaften im Modell.
 import * as THREE from 'three';
-import { klang } from './klang.js?v=0f9548775a';
+import { klang } from './klang.js?v=5dfe50b9b7';
+import { dauerVon, neuerLauf, plane, geh } from './bewegungsart.js?v=5dfe50b9b7';
 
 const ACHSEN = { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] };
 const HAND = 2; // eigene Ebene: Was man in der Hand hält, wird zuletzt und über allem gezeichnet
-const weich = (t) => t * t * (3 - 2 * t);
+const GREIFEN = { auf: 0.5, zu: 0.42 }; // Sekunden bis in die Hand und zurück
 const TAG = 86400;
 
 export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) {
@@ -121,9 +122,10 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
   function neuerVorhang(o, u) {
     const a = { x: 'x', y: 'z', z: 'y' }[u.achse] ?? 'x', fest = o.parent.worldToLocal(welt(...u.fest))[a];
     const p0 = o.position[a], s0 = o.scale[a], zu = u.weite_zu ?? 1, offen = u.weite_offen ?? 1, start = u.zustand === 'zu' ? 0 : 1;
+    const art = a === 'y' ? 'rollladen' : 'vorhang';
     return {
-      an: start === 1, ist: start, rollt: a === 'y',
-      stelle(t) { const w = zu + (offen - zu) * weich(t); o.scale[a] = s0 * w; o.position[a] = fest + (p0 - fest) * w; },
+      an: start === 1, ist: start, rollt: a === 'y', bewegungsart: art, dauern: dauerVon(art), lauf: neuerLauf(start),
+      stelle(t) { const w = zu + (offen - zu) * t; o.scale[a] = s0 * w; o.position[a] = fest + (p0 - fest) * w; },
     };
   }
 
@@ -186,7 +188,7 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
   function nimm(d) {
     if (hand) return false;
     const o = d.o, mitte = _k.setFromObject(o).getCenter(new THREE.Vector3()), radius = Math.max(0.012, _k.getSize(_a).length() / 2);
-    const h = hand = { d, eltern: o.parent, platz: o.parent.children.indexOf(o), p0: o.position.clone(), q0: o.quaternion.clone(), s0: o.scale.clone(), radius, t: 0, soll: 1, weit: 1, dreh: new THREE.Quaternion() };
+    const h = hand = { d, eltern: o.parent, platz: o.parent.children.indexOf(o), p0: o.position.clone(), q0: o.quaternion.clone(), s0: o.scale.clone(), radius, t: 0, lauf: neuerLauf(0), soll: 1, weit: 1, dreh: new THREE.Quaternion() };
     szene.attach(o);
     h.p = o.position.clone(); h.q = o.quaternion.clone();
     h.versatz = mitte.sub(h.p).applyQuaternion(_q.copy(h.q).invert()).clone();
@@ -226,9 +228,11 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
   }
   function halte(dt) {
     const h = hand, war = h.t;
-    h.t = h.soll > h.t ? Math.min(1, h.t + dt / 0.5) : Math.max(0, h.t - dt / 0.42);
+    if (h.lauf.ziel !== h.soll) plane(h.lauf, 'hand', GREIFEN, h.soll);
+    geh(h.lauf, dt);
+    h.t = h.lauf.x;
     if (h.t === 0 && h.soll === 0) { zurueck(); return 2; }
-    const t = weich(h.t), winkel = Math.tan((kamera.fov * Math.PI) / 360) * Math.min(1, kamera.aspect * 1.15);
+    const { t } = h, winkel = Math.tan((kamera.fov * Math.PI) / 360) * Math.min(1, kamera.aspect * 1.15);
     const weit = Math.max(h.radius + kamera.near * 1.6, (h.radius / (winkel * 0.56)) * h.weit);
     _q.copy(kamera.quaternion).multiply(h.dreh).multiply(h.rel);                       // Ziel: Drehung
     _a.set(0, h.radius * 0.18, -weit).applyQuaternion(kamera.quaternion).add(kamera.position).sub(_b.copy(h.versatz).applyQuaternion(_q)); // Ziel: Ort
@@ -291,7 +295,9 @@ export function neueDinge({ szene, kamera, bewegung, leuchten, welt, raumVon }) 
         if (d.art === 'vorhang') {
           const soll = d.an ? 1 : 0;
           if (d.ist === soll) continue;
-          d.ist = d.ist < soll ? Math.min(soll, d.ist + dt / 1.6) : Math.max(soll, d.ist - dt / 1.6);
+          if (d.lauf.ziel !== soll) plane(d.lauf, d.bewegungsart, d.dauern, soll);
+          geh(d.lauf, Math.min(0.1, dt));
+          d.ist = d.lauf.x;
           d.stelle(d.ist);
           was = 2;
         } else if (d.art === 'laeuft') {

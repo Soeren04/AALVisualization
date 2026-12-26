@@ -1,7 +1,7 @@
 // Vereinfachte Rauchausbreitung zur Anschauung, keine Brandberechnung.
 // Je Raum gibt es eine Schicht unter der Decke. Erst wenn sie bis unter den Türsturz reicht, zieht Rauch in den Nachbarraum.
 
-export const MELDERRAEUME = ['Flur', 'Schlafzimmer', 'Gaestezimmer']; // Küche und Bad bekommen keinen, dort löst er durch Dunst falsch aus
+export const MELDERRAEUME = ['Flur', 'Schlafzimmer', 'Gaestezimmer', 'Wohnzimmer']; // Küche und Bad bekommen keinen, dort löst er durch Dunst falsch aus
 const AUSLOESEN = 0.07, KLAR = 0.02; // Schichtdicke in Metern
 
 export function neuerRauch(daten) {

@@ -6,13 +6,13 @@
 const TUER = (nr) => `MOEBEL_Bad_Spiegelschrank_Tuer_${nr}`;
 export const TAETIGKEITEN = {
   bad: {
-    mitte: [7.5, 1.9], gaenge: [[7.45, 1.35], [7.4, 2.4], [7.9, 2.1]],
+    mitte: [7.5, 1.9], gaenge: [[7.45, 1.35], [7.4, 2.4], [7.7, 2.1]],
     liste: [
       { id: 'haende', platz: [7.12, 1.7], blick: 270, dauer: 10, pose: 'waschen', hand: [6.62, 1.7, 0.95], hahn: ['DETAIL_Bad_Waschtischarmatur_Hebel', 1.5, 7.5], nachts: true },
       { id: 'spiegelschrank', platz: [7.12, 1.62], blick: 270, dauer: 10, pose: 'greifen_hoch', hand: [6.5, 1.55, 1.45], teile: [[TUER(1), 1, 8.5]] },
       { id: 'hochschrank', platz: [7.35, 2.5], blick: 270, dauer: 11, pose: 'greifen_hoch', hand: [6.7, 2.55, 1.35], teile: [['MOEBEL_Bad_Hochschrank_Tuer_Oben', 1, 9.5]] },
-      { id: 'handtuch', platz: [8.0, 1.85], blick: 100, dauer: 7, pose: 'greifen', hand: [8.53, 1.75, 1.1], nachts: true },
-      { id: 'waschmittel', platz: [7.52, 1.2], blick: 90, dauer: 9, pose: 'greifen', hand: [8.0, 1.29, 0.76], teile: [['MOEBEL_Waschmaschine_Fach', 1.5, 7.5]] },
+      { id: 'handtuch', platz: [8.0, 2.75], blick: 100, dauer: 7, pose: 'greifen', hand: [8.53, 2.65, 1.1], nachts: true },
+      { id: 'waschmittel', platz: [7.52, 2.05], blick: 90, dauer: 9, pose: 'greifen', hand: [8.0, 2.14, 0.76], teile: [['MOEBEL_Waschmaschine_Fach', 1.5, 7.5]] },
     ],
   },
   kueche: {
@@ -32,6 +32,8 @@ export const TAETIGKEITEN = {
       { id: 'schreibfach', platz: [1.2, 7.65], blick: 270, dauer: 12, pose: 'greifen', hand: [0.6, 7.65, 0.95], teile: [['MOEBEL_Wohnzimmer_Schrankwand_Klappe_schreibfach', 1, 10.5]] },
       { id: 'vitrine', platz: [1.0, 7.3], blick: 257, dauer: 9, pose: 'greifen_hoch', hand: [0.36, 7.15, 1.6], teile: [['MOEBEL_Wohnzimmer_Schrankwand_Tuer_vitrine_r', 1, 7.5]] },
       { id: 'veilchen', platz: [0.95, 8.15], blick: 5, dauer: 9, pose: 'greifen', hand: [0.98, 8.7, 1.05] },
+      { id: 'sessel', platz: [3.92, 7.22], blick: 270, dauer: 28, pose: 'stehen', sitz: 'sessel' },
+      { id: 'zeitung', platz: [0.94, 6.54], blick: 90, dauer: 3, pose: 'zeitung_nehmen', hand: [1.65, 6.44, 0.2], folge: { weg: [[0.94, 7.2], [2.4, 7.3], [3.5, 7.22]], sitz: 'zeitung', dort: 40, zurueck: 'zeitung_weglegen' } },
       { id: 'balkonblick', platz: [3.6, 8.1], blick: 0, dauer: 10, pose: 'stehen' },
     ],
   },
@@ -40,7 +42,7 @@ export const TAETIGKEITEN = {
     liste: [
       { id: 'kleiderschrank', platz: [6.2, 6.65], blick: 265, dauer: 12, pose: 'greifen_hoch', hand: [5.6, 6.55, 1.4], teile: [['MOEBEL_Kleiderschrank_Tuer_1', 1, 10.5]] },
       { id: 'frisierkommode', platz: [7.5, 5.8], blick: 90, dauer: 9, pose: 'greifen', hand: [7.95, 5.75, 0.72], teile: [['MOEBEL_Frisierkommode_Schublade_1', 1, 7.5]] },
-      { id: 'fenster', platz: [6.25, 8.3], blick: 50, dauer: 14, pose: 'greifen_hoch', hand: [6.83, 8.8, 1.5], teile: [['FENSTER_Schlafzimmer_Fluegel_2', 1.5, 12]] },
+      { id: 'fenster', platz: [6.25, 8.3], blick: 50, dauer: 14, pose: 'greifen_hoch', hand: [6.76, 8.8, 1.5], teile: [['FENSTER_Schlafzimmer_Fluegel_links', 1.5, 12]] },
     ],
   },
   bettkante: { // bleibt am Bett, sonst passt der Bewegungsmelder nicht mehr
@@ -76,10 +78,11 @@ export const darfLeerlauf = (s, lage = {}) => !!TAETIGKEITEN[s.ort] && s.aktiv &
   && !s.notfall && !s.rauchAlarm && !s.rauch.size && !s.schrankOffen && !s.tuerOffen && !s.tuerAlarm
   && !lage.pause && !lage.gesteuert && !lage.handlung && !lage.brennt && !lage.nass;
 
-// geh(punkte): schickt sie los. da(): ist sie angekommen? halt(): bleibt stehen.
+// geh(punkte, tat): schickt sie los. da(): ist sie angekommen? halt(): bleibt stehen. tue(tat): die Figur fängt damit an, lass(): sie hört auf.
+// nochDabei(): Eine Tätigkeit aus mehreren Schritten dauert, bis sie zu Ende ist.
 // wechsle(ort): schickt sie in ein anderes Zimmer, die Ablauflogik erfährt davon.
 // offen(name), stelle(name, an): bewegliche Teile. hahnFrei(name): zu, und das Wasser kann ablaufen. hahn(name, an)
-export function neuerLeerlauf({ geh, da, halt, wechsle = () => {}, zeige = () => {}, offen, stelle, hahnFrei, hahnAn, hahn, zufall = Math.random }) {
+export function neuerLeerlauf({ geh, da, halt, wechsle = () => {}, zeige = () => {}, tue = () => {}, lass = () => {}, nochDabei = () => false, offen, stelle, hahnFrei, hahnAn, hahn, zufall = Math.random }) {
   let phase = 'ruhe', rest = 1.5, t = 0, jetzt = null, letzte = null, ort = null, gang = true, meins = [], getan = 0, soll = 1, reihe = [];
   const pause = (nachts) => (nachts ? 8 : 4) + zufall() * 4;
   const zimmer = (o) => (o === 'bettkante' ? 'schlafzimmer' : o);
@@ -100,6 +103,7 @@ export function neuerLeerlauf({ geh, da, halt, wechsle = () => {}, zeige = () =>
   }
   function ende(sek) {
     if (phase === 'gehen') halt();
+    if (phase === 'tun') lass();
     raeumeAuf();
     phase = 'ruhe'; rest = sek; jetzt = null;
   }
@@ -141,15 +145,15 @@ export function neuerLeerlauf({ geh, da, halt, wechsle = () => {}, zeige = () =>
         const w = waehle(nachts), { mitte } = TAETIGKEITEN[ort];
         jetzt = { ...w, fertig: null }; letzte = w.id === 'schritte' ? letzte : w.id;
         phase = 'gehen';
-        geh(mitte ? [mitte, w.platz] : [w.platz]);
+        geh(mitte ? [mitte, w.platz] : [w.platz], jetzt);
       } else if (phase === 'gehen') {
         if (!da()) return;
-        phase = 'tun'; t = 0; zeige(ort);
+        phase = 'tun'; t = 0; zeige(ort); tue(jetzt);
       } else {
         t += dt;
         for (const x of jetzt.teile ?? []) schalte('teil', x, stelle);
         if (jetzt.hahn) schalte('hahn', jetzt.hahn, hahn);
-        if (t >= jetzt.dauer) { if (jetzt.id !== 'schritte') getan++; ende(pause(nachts)); }
+        if (t >= jetzt.dauer && !nochDabei()) { if (jetzt.id !== 'schritte') getan++; ende(pause(nachts)); }
       }
     },
   };

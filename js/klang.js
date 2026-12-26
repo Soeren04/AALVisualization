@@ -1,5 +1,6 @@
 // Klänge ohne Dateien, alles wird im Browser erzeugt. Ton gibt es nur nach einem Klick auf etwas, das klingt.
 let ac = null, summe = null, stumm = false;
+const zuletzt = {}; // Teilgeräusch -> Zeit
 const laufend = new Map(); // Name -> { stopp }
 
 function anlage() {
@@ -55,8 +56,32 @@ const EINMAL = {
   spieluhr(t) { let n = 0; for (const h of [0, 4, 7, 12, 7, 4, 9, 7, 5, 4, 2, 0]) schlag(summe, 1046.5 * 2 ** (h / 12), t + n++ * 0.28, 0.14, 0.9, [[1, 1, 1], [3.9, 0.2, 0.2]]); },
   // Kleine Geräusche beim Anfassen
   schalter(t) { klacks(t, 2600, 0.12, 0.018); klacks(t + 0.02, 1700, 0.07, 0.02); },
-  tuer(t) { klacks(t, 420, 0.3, 0.07); klacks(t + 0.045, 260, 0.2, 0.09); },
-  schrank(t) { klacks(t, 620, 0.14, 0.04); },
+};
+// Leises Schleifen, solange etwas gleitet
+function schleife(t, f, kraft, dauer) {
+  const q = rausche(), filter = ac.createBiquadFilter(), g = ac.createGain();
+  filter.type = 'lowpass'; filter.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(kraft, t + dauer * 0.35);
+  g.gain.linearRampToValueAtTime(0.0001, t + dauer);
+  q.connect(filter).connect(g).connect(summe);
+  q.start(t, Math.random() * 2);
+  q.stop(t + dauer + 0.02);
+}
+// Türen, Schubladen, Knöpfe: art aus bewegungsart.js, was und wann meldet bewegung.js. k: Schwung, kleine Wege klingen leiser.
+const TEILE = {
+  zimmertuer: { griff: (t) => { klacks(t, 1500, 0.05, 0.02); klacks(t + 0.09, 950, 0.05, 0.03); }, zu: (t, k) => { klacks(t, 420, 0.3 * k, 0.07); klacks(t + 0.045, 260, 0.2 * k, 0.09); klacks(t + 0.09, 1300, 0.05, 0.02); } },
+  fenster: { griff: (t) => klacks(t + 0.12, 800, 0.07, 0.04), zu: (t, k) => { klacks(t, 320, 0.22 * k, 0.08); klacks(t + 0.16, 800, 0.07, 0.04); } },
+  schranktuer: { los: (t) => klacks(t, 1100, 0.05, 0.02), zu: (t, k) => klacks(t, 620, 0.14 * k, 0.04) },
+  kuehlschrank: { los: (t) => { klacks(t, 230, 0.16, 0.09); klacks(t + 0.02, 800, 0.03, 0.05); }, zu: (t, k) => klacks(t, 180, 0.24 * k, 0.12) },
+  bullauge: { los: (t) => klacks(t, 1300, 0.1, 0.025), zu: (t, k) => { klacks(t, 380, 0.18 * k, 0.05); klacks(t + 0.03, 1500, 0.08, 0.02); } },
+  schublade: { griff: (t, k) => schleife(t, 420, 0.035 * k, 0.6), gleitet: (t, k) => schleife(t, 420, 0.035 * k, 0.6), anschlag: (t, k) => klacks(t, 340, 0.08 * k, 0.05), zu: (t, k) => klacks(t, 430, 0.15 * k, 0.06) },
+  klappe: { los: (t) => klacks(t, 900, 0.05, 0.025), zu: (t, k) => klacks(t, 460, 0.16 * k, 0.06) },
+  deckel: { zu: (t, k) => klacks(t, 540, 0.1 * k, 0.05) },
+  fach: { los: (t) => klacks(t, 2600, 0.06, 0.012), zu: (t, k) => klacks(t, 2100, 0.08 * k, 0.015) },
+  waehler: { anschlag: (t) => klacks(t, 1900, 0.05, 0.015), zu: (t) => klacks(t, 1900, 0.05, 0.015) },
+  taste: { anschlag: (t) => klacks(t, 1800, 0.06, 0.018) },
+  heben: { zu: (t, k) => klacks(t, 760, 0.05 * k, 0.03) },
 };
 function klacks(t, f, kraft, dauer) {
   const q = rausche(), filter = ac.createBiquadFilter(), g = ac.createGain();
@@ -133,6 +158,15 @@ export const klang = {
   spiele(name) {
     if (!EINMAL[name] || stumm || !anlage()) return;
     EINMAL[name](ac.currentTime + 0.02);
+  },
+  // Geräusch eines beweglichen Teils. Gehen viele zugleich, klingt jede Art nur einmal.
+  teil(art, was, kraft = 1) {
+    const ton = TEILE[art]?.[was];
+    if (!ton || stumm || !anlage()) return;
+    const jetzt = ac.currentTime, wort = art + was;
+    if (jetzt - (zuletzt[wort] ?? -1) < 0.05) return;
+    zuletzt[wort] = jetzt;
+    ton(jetzt + 0.005, Math.max(0.15, kraft));
   },
   // Startet oder beendet einen Dauerklang. wer unterscheidet mehrere Quellen gleicher Art.
   dauer(name, an, wer = name) {

@@ -1,10 +1,11 @@
 // Die Szenen zum Hinunterscrollen. Jede stellt nur die Ausgangslage und sagt, was Margarete tut. Was die Wohnung daraus macht, entscheidet logik.js.
 // Eine Stelle im Film ist ein Zeitpunkt in Sekunden. Rückwärts rechnet die Szene von vorn bis dorthin, so ist sie vor und zurück gleich.
-import { neueLogik, STD, MIN } from './logik.js?v=0f9548775a';
-import { neuerRauch } from './rauch.js?v=0f9548775a';
+import { neueLogik, STD, MIN } from './logik.js?v=5dfe50b9b7';
+import { neuerRauch } from './rauch.js?v=5dfe50b9b7';
 
 // schnitt: Ausschnitt der Wohnung [x0, y0, x1, y1], alles andere ist weggeschnitten, mit fünfter Zahl auch alles unter dieser Höhe. rahmen: was ins Bild passen muss, sonst der Schnitt.
 // tun: [Sekunde, Handlung]. weg: wo Margarete ist, [Sekunde, x, y, liegt 0 bis 1]. zeit: [Anteil am Teil, Sekunde], je Teil eine Liste.
+// tut: was sie dabei mit Händen und Körper macht, [von, bis, Bewegung, { blick: wohin sie schaut, hand: Ort [x, y, z], tuer: Türblatt, tempo }].
 // folgt: Die Szene schließt an die davor an, Schranktür und Margarete bleiben, wie sie sind.
 // ohne: Möbel, die an einer weggeschnittenen Wand hängen, und was vor einer Türöffnung im Weg wäre (WAND_19 sind die 20 cm links neben der Badtür). tuer: von wann bis wann die Wohnungstür aufgeht. vor: wie lange die Szene vor dem ersten Text schon läuft.
 const NACHT_OHNE = ['MOEBEL_Waschbecken', 'MOEBEL_Bad_Hochschrank', 'MOEBEL_Bad_Spiegelschrank', 'MOEBEL_Bad_Seifenspender', 'MOEBEL_Bad_Zahnputzbecher', 'MOEBEL_Bad_Waeschekorb', 'TUER_Bad_Blatt', 'WAND_19'];
@@ -13,21 +14,24 @@ export const FILM = [
     id: 'bad', start: 9 * STD, ort: 'bad',
     schnitt: [6.27, -0.31, 8.597, 3.8], azimut: 24, neigung: 44, vor: 1.2, ohne: ['MOEBEL_Flur_Einbauschrank'],
     tun: [[14, (l) => l.bewegt(false)]],
-    weg: [[0, 7.0, 3.5], [1.5, 7.0, 3.5], [5, 7.0, 2.7], [8, 7.1, 1.75], [12, 7.1, 1.75], [13.9, 7.25, 1.9], [14, 7.25, 1.95, 1]],
+    weg: [[0, 7.0, 3.5], [1.5, 7.0, 3.5], [5, 7.0, 2.7], [8, 7.12, 1.71], [12, 7.12, 1.71], [13.9, 7.25, 1.9], [14, 7.25, 1.95, 1]],
+    tut: [[7.8, 11.8, 'waschen', { blick: 270, hand: [6.62, 1.71, 0.95] }]],
     zeit: [[[0, 0], [0.2, 8], [0.26, 12], [0.3, 15], [0.42, 15], [0.52, 615]], [[0, 615], [0.5, 915]]],
   },
   {
     id: 'herd', start: 12 * STD, ort: 'kueche',
     schnitt: [-0.31, -0.31, 3.04, 3.03], azimut: 118, neigung: 34,
-    tun: [[4, (l) => l.herdEin('Zone_4')], [60, (l) => l.geh('wohnzimmer')]],
-    weg: [[0, 1.0, 1.9], [50, 1.0, 1.9], [56, 2.45, 2.5], [60, 2.5, 3.6], [64, 4.0, 4.0], [70, 4.0, 5.6]],
+    tun: [[4, (l) => l.herdEin()], [60, (l) => l.geh('wohnzimmer')]],
+    weg: [[0, 0.95, 1.55], [6, 0.95, 1.55], [7.5, 0.86, 1.36], [50, 0.86, 1.36], [56, 2.45, 2.5], [60, 2.5, 3.6], [64, 4.0, 4.0], [70, 4.0, 5.6]],
+    tut: [[2.8, 6, 'greifen', { blick: 270, hand: [0.525, 1.48, 0.93] }], [7.6, 48.5, 'ruehren', { blick: 270 }]],
     zeit: [[[0, 0], [0.1, 48], [0.5, 70], [0.8, 1261]], [[0, 1261], [0.45, 1861]]],
   },
   {
     id: 'medikamente', start: 10 * STD - 20, ort: 'wohnzimmer',
     schnitt: [2.7, 5.75, 5.03, 9.05], azimut: -50, neigung: 28,
     tun: [[60, (l) => l.schrankAuf()], [80, (l) => l.nimmTabletten()]], // offen bleibt er für die nächste Szene
-    weg: [[0, 3.05, 7.6], [40, 3.05, 7.6], [56, 4.05, 6.35], [84, 4.05, 6.35], [100, 3.05, 7.6]],
+    weg: [[0, 3.05, 7.6], [40, 3.05, 7.6], [56, 3.98, 6.1], [70, 3.98, 6.1], [73, 4.36, 6.22], [84, 4.36, 6.22], [100, 3.05, 7.6]],
+    tut: [[58.8, 62.2, 'greifen_hoch', { blick: 90, hand: [4.53, 6.03, 1.6] }], [78.8, 82.2, 'greifen_hoch', { blick: 90, hand: [4.8, 6.27, 1.43] }]],
     zeit: [[[0, 0], [0.5, 21]], [[0, 21], [0.3, 60], [0.5, 80], [0.85, 101]]],
   },
   {
@@ -41,14 +45,17 @@ export const FILM = [
     id: 'nachtlicht', start: 1.5 * STD, ort: 'bett',
     schnitt: [6.385, 0.78, 8.91, 8.5], azimut: -50, neigung: 36, ohne: NACHT_OHNE,
     tun: [[10, (l) => l.geh('bettkante')], [18, (l) => l.geh('bad')], [60, (l) => l.geh('bett')]],
-    weg: [[0, 7.6, 7.3, 1], [10, 7.6, 7.3, 1], [10.01, 7.3, 6.3], [14, 7.3, 6.3], [17, 7.05, 5.6], [17.8, 7.05, 5.15], [19, 6.83, 4.5], [20.8, 6.68, 3.7], [21.5, 7.12, 3.35], [22, 7.12, 3.1], [23, 7.05, 2.7], [28, 7.5, 1.6], [50, 7.5, 1.6], [53, 7.05, 2.7], [53.6, 7.12, 3.1], [54, 7.12, 3.35], [54.6, 6.68, 3.7], [56, 6.83, 4.5], [57, 7.05, 5.15], [57.5, 7.05, 5.6], [59, 7.3, 6.3], [60, 7.3, 6.3], [60.01, 7.6, 7.3, 1]],
-    zeit: [[[0.2, 0], [0.7, 12]], [[0, 12], [0.55, 28], [0.65, 50], [1, 63]]],
+    weg: [[0, 7.6, 7.3, 1], [10, 7.6, 7.3, 1], [10.01, 7.76, 6.5], [16.6, 7.76, 6.5], [17.5, 7.05, 5.6], [18, 7.05, 5.15], [19, 6.83, 4.5], [20.8, 6.68, 3.7], [21.5, 7.12, 3.35], [22, 7.12, 3.1], [23, 7.05, 2.7], [28, 7.5, 1.6], [50, 7.5, 1.6], [53, 7.05, 2.7], [53.6, 7.12, 3.1], [54, 7.12, 3.35], [54.6, 6.68, 3.7], [56, 6.83, 4.5], [57, 7.05, 5.15], [57.5, 7.05, 5.6], [59, 7.76, 6.5], [68.6, 7.76, 6.5], [68.61, 7.6, 7.3, 1], [77, 7.6, 7.3, 1]],
+    tut: [[0, 1.5, 'bett_ruecken_schlaeft'], [1.5, 2, 'bett_ruecken_wach'], [2, 6, 'bett_aufdecken', { tempo: 1.25 }], [6, 10.32, 'bett_aufrichten', { tempo: 1.25 }], [10.32, 13.39, 'bett_decke_zurueck', { tempo: 1.5 }], [13.39, 14, 'bettkante_sitzen'], [14, 16.6, 'bettkante_aufstehen', { tempo: 1.2 }],
+      [59.4, 62.4, 'bettkante_hinsetzen', { tempo: 1.2 }], [62.4, 63, 'bettkante_sitzen'], [63, 66.68, 'bett_decke_heben', { tempo: 1.25 }], [66.68, 71.16, 'bett_hinlegen', { tempo: 1.25 }], [71.16, 75.16, 'bett_zudecken', { tempo: 1.25 }], [75.16, 99, 'bett_ruecken_wach']],
+    zeit: [[[0.2, 0], [0.7, 12]], [[0, 12], [0.45, 28], [0.52, 50], [0.68, 59], [1, 76.5]]],
   },
   {
     id: 'tuer', start: 3.25 * STD, ort: 'flur',
-    schnitt: [-1.3, 3.11, 1.93, 4.665], azimut: 116, neigung: 28, tuer: [12, 14],
+    schnitt: [-1.3, 3.11, 1.93, 4.715], azimut: 116, neigung: 28, tuer: [12, 14],
     tun: [[12, (l) => l.tuerAuf()], [19, (l) => l.geh('draussen')]],
-    weg: [[0, 1.6, 3.92], [8, 0.95, 3.92], [15, 0.95, 3.92], [21, -0.8, 3.92]],
+    weg: [[0, 1.6, 3.92], [5, 0.95, 4.1], [8, 0.46, 4.36], [15, 0.46, 4.36], [17, 0.62, 3.95], [21, -0.8, 3.92]],
+    tut: [[10.84, 14.8, 'tuer_ziehen_l', { blick: 270, tuer: 'TUER_Wohnungstuer_Blatt', tempo: 0.73 }]],
     zeit: [[[0, 0], [0.3, 8], [0.4, 12], [0.6, 14.5]], [[0, 14.5], [0.8, 21]]],
   },
   {
@@ -64,7 +71,7 @@ export const FILM = [
 const bild = (id) => FILM.find((s) => s.id === id), BAD = bild('bad');
 export const WEITERE = [
   { id: 'badlang', schnitt: BAD.schnitt, azimut: BAD.azimut, neigung: BAD.neigung, ohne: BAD.ohne },
-  { id: 'badknopf', schnitt: BAD.schnitt, rahmen: [6.5, 1.1, 8.6, 3.2], azimut: BAD.azimut, neigung: 30, ohne: BAD.ohne }, // nah, während sie den Knopf drückt
+  { id: 'badknopf', schnitt: BAD.schnitt, rahmen: [6.5, 0.1, 8.6, 2.2], azimut: BAD.azimut, neigung: 30, ohne: BAD.ohne }, // nah, während sie den Knopf drückt
   { id: 'balkon', schnitt: [1.13, 9.05, 5.0, 10.6], azimut: 150, neigung: 30 },
   { id: 'morgen', schnitt: bild('nachtlicht').schnitt, azimut: -50, neigung: 36, ohne: NACHT_OHNE },
   { id: 'besuch', schnitt: bild('tuer').schnitt, azimut: 116, neigung: 28 },
@@ -119,7 +126,7 @@ export function neueVorstellung(szene, daten) {
 // Dieselben Szenen in der freien Ansicht: Was Margarete von selbst tut, wenn man den Ort antippt. warte: Sekunden der Uhr in der Wohnung.
 export const SPIEL = {
   bad: async (l, warte) => { await warte(8); l.bewegt(false); },
-  herd: async (l, warte) => { l.herdEin('Zone_4'); await warte(MIN); l.geh('wohnzimmer'); },
+  herd: async (l, warte) => { l.herdEin(); await warte(MIN); l.geh('wohnzimmer'); },
   medikamente: async (l, warte) => { await warte(12 * MIN); l.schrankAuf(); await warte(20); l.nimmTabletten(); await warte(15); l.schrankZu(); },
   nachtlicht: async (l, warte) => { await warte(20); l.geh('bettkante'); await warte(8); l.geh('bad'); await warte(100); l.geh('bett'); },
   tuer: async (l, warte) => { await warte(12); l.tuerAuf(); await warte(8); l.geh('draussen'); await warte(70); l.geh('flur'); await warte(8); l.tuerZu(); await warte(5); l.bewegt(true); await warte(20); l.geh('bett'); },

@@ -33,7 +33,7 @@ export function neuesAnfassen({ netze, bewegung, leuchten, dinge, buendel, wasse
     let t = null;
     for (; o; o = o.parent) {
       const ding = dinge.vonObjekt.get(o);
-      if (ding && (!t || ding.art === 'heben')) t = { ding, o: ding.o };
+      if (ding && (!t || ding.art === 'heben')) t = { ding, o: ding.o, taste: o === ding.o ? null : bewegung.vonObjekt.get(o) };
       if (t) continue;
       const lampen = leuchten.vonObjekt.get(o), blatt = /^(TUER_.+)_Zarge/.exec(o.name)?.[1];
       if (lampen) t = { lampen };

@@ -1,7 +1,7 @@
 // Margarete antwortet auf die Rückfrage im Bad: Sie hört zu, geht zum Knopf und drückt ihn.
 // Reine Zeitlogik ohne 3D wie leerlauf.js. Gezählt wird in echten Sekunden.
 // platz, blick, hand und pose haben dieselbe Bedeutung wie dort. Wie die Figur die Pose ausführt, entscheidet sie selbst.
-export const KNOPF = { id: 'knopf', platz: [7.79, 2.74], blick: 47, pose: 'druecken', hand: [8.15, 3.08, 0.85] };
+export const KNOPF = { id: 'knopf', platz: [7.5, 1.16], blick: 134, pose: 'druecken', hand: [7.855, 0.82, 0.85] };
 export const HOERT = 2.5, HAELT = 0.8, LAESST = 0.7, GEDULD = 15;
 
 // geh(platz): schickt sie los. da(): ist sie angekommen? pose(name, { blick, hand }): Ergebnis: Ist die Haltung erreicht?

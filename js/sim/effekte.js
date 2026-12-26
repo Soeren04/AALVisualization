@@ -314,7 +314,7 @@ export function neueSpur(zahl = 14) {
 
 // Margarete als schlichte Figur. Kommt sie später als eigenes Modell, wird nur koerper ersetzt.
 // Schnittebenen gelten für die Wohnung, nie für Margarete. Durchsichtig nur, damit sie weich kommen und gehen kann.
-function ungeschnitten(m) {
+export function ungeschnitten(m) {
   m.transparent = true;
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', ''); };
   m.customProgramCacheKey = () => 'ungeschnitten';

@@ -9,6 +9,7 @@ const MELDER = ['Sonoff SNZB-03P', '12,60 €', 'https://www.berrybase.de/sonoff
 const RAUCHMELDER = ['Heiman HS1SA-E, EN 14604', '24,99 €', 'https://www.domadoo.fr/de/geraete/6291-heiman-zigbee-30-smart-smoking-melder-zertifiziert-nach-en14604.html'];
 const STECKDOSE = ['Schaltbare Steckdose IKEA GRILLPLATS', '8,99 €', 'https://www.ikea.com/de/de/p/grillplats-steckdose-smart-60604238/'];
 const KONTAKT = ['IKEA MYGGBETT', '7,99 €', 'https://www.ikea.com/de/de/p/myggbett-tuer-fenstersensor-smart-00603864/'];
+const RADAR = ['Sonoff SNZB-06P', '14,30 €', 'https://www.berrybase.de/sonoff-snzb-06p-human-presence-sensor-mikrowellenradar-praesenz-sensor-zigbee'];
 const LAUTSPRECHER = ['Home Assistant Voice Preview Edition', '64,90 €', 'https://www.berrybase.de/home-assistant-voice-preview-edition'];
 const NACHTLICHT = [STECKDOSE, ['Orientierungslicht Müller-Licht Luna Switch', '5,55 €', 'https://www.reichelt.de/de/de/shop/produkt/led-nachtlicht_luna_switch_6_lm_weiss-368453']];
 
@@ -46,6 +47,9 @@ export const GERAETE = {
   GERAET_11_Rauch_Schlafzimmer: { name: 'Rauchmelder Schlafzimmer', aufgabe: RAUCH, teile: [RAUCHMELDER] },
   GERAET_11_Rauch_Flur: { name: 'Rauchmelder Flur', aufgabe: RAUCH, teile: [RAUCHMELDER] },
   GERAET_X10_Rauch_Gaestezimmer: { name: 'Rauchmelder Gästezimmer', aufgabe: RAUCH, teile: [RAUCHMELDER] },
+  GERAET_X3_Rauch_Wohnzimmer: { name: 'Rauchmelder Wohnzimmer', aufgabe: RAUCH, teile: [RAUCHMELDER] },
+  GERAET_X1_Radar_Wohnzimmer: { name: 'Radar im Wohnzimmer', aufgabe: 'Merkt ohne Kamera, ob jemand im Wohnzimmer ist, auch wenn Margarete still auf dem Sofa sitzt. So weiß das System, ob sie vom Balkon wieder drinnen ist.', teile: [RADAR] },
+  GERAET_X2_Radar_Kueche: { name: 'Radar in der Küche', aufgabe: 'Merkt ohne Kamera, ob jemand in der Küche ist. Springt ein, wenn der Bewegungsmelder dort nicht antwortet.', teile: [RADAR] },
   GERAET_12_Wasser_Bad: {
     name: 'Wassermelder',
     aufgabe: 'Meldet sich, sobald Wasser auf dem Boden steht, zum Beispiel wenn die Wanne überläuft.',
@@ -74,6 +78,11 @@ export const GERAETE = {
   GERAET_19_Kontakt_Wohnungstuer: {
     name: 'Türkontakt Wohnungstür',
     aufgabe: 'Merkt, wenn nachts die Wohnungstür aufgeht. Dann sagt Claudias Stimme, dass die Tür wieder zu soll, und Claudia wird geweckt. Abgeschlossen wird die Tür nie.',
+    teile: [KONTAKT],
+  },
+  GERAET_X11_Kontakt_Balkontuer: {
+    name: 'Türkontakt Balkontür',
+    aufgabe: 'Merkt, wenn die Balkontür aufgeht. Ist danach 45 Minuten lang niemand in der Wohnung zu erkennen, bekommt Claudia eine Nachricht.',
     teile: [KONTAKT],
   },
   GERAET_20_Lautsprecher_Flur: { name: 'Lautsprecher Flur', aufgabe: 'Hier kommen die Ansagen mit Claudias Stimme raus. Das Mikrofon ist fest ausgeschaltet, er hört nicht zu.', teile: [LAUTSPRECHER] },
