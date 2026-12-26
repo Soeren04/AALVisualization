@@ -1,6 +1,6 @@
 // Sucht Margarete einen Weg um Möbel, Wände und offene Türblätter herum. Gerechnet wird nur einmal, wenn sie losgeht.
 // Koordinaten wie in der Szene [x, z]. frei(x, z): der nächste Platz, an dem sie stehen kann. blaetter(): Rechtecke der Türblätter im Grundriss
-import { plane } from './gang.js?v=212f5724b6';
+import { plane } from './gang.js?v=01ffa0b280';
 const ZELLE = 0.06, ZU = 0.09, RAND = 0.35, ARM = 0.33, // so weit von der Mitte bleibt ein Türblatt weg, damit auch der schwingende Arm vorbeikommt
   SEITEN = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.415], [1, -1, 1.415], [-1, 1, 1.415], [-1, -1, 1.415]];
 const weit = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);

@@ -2,7 +2,7 @@
 // Wie schnell und wie weich, steht für jede Art in bewegungsart.js, hier hängt es am Modell.
 // Achse, Winkel und Zug stehen in userData und meinen die Achsen des Modells: z zeigt nach oben, y nach hinten.
 import * as THREE from 'three';
-import { artVon, dauerVon, neuerLauf, plane, halte, geh, lage, klinkeUnten, folge, ARTEN } from './bewegungsart.js?v=212f5724b6';
+import { artVon, dauerVon, neuerLauf, plane, halte, geh, lage, klinkeUnten, folge, ARTEN } from './bewegungsart.js?v=01ffa0b280';
 
 const TEIL = /^(MOEBEL|DETAIL|GERAET|TUER|FENSTER)_/;
 const ACHSEN = { x: [1, 0, 0], y: [0, 0, -1], z: [0, 1, 0] };

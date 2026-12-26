@@ -2,27 +2,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=212f5724b6';
-import { GERAETE } from './geraete.js?v=212f5724b6';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=212f5724b6';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=212f5724b6';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=212f5724b6';
-import { neueFigur } from './figur.js?v=212f5724b6';
-import { FILM, WEITERE } from './sim/film.js?v=212f5724b6';
-import { standflaechen, nachWand } from './zerlegen.js?v=212f5724b6';
-import { neueBewegung } from './bewegung.js?v=212f5724b6';
-import { neueLeuchten } from './leuchten.js?v=212f5724b6';
-import { neueDinge } from './dinge.js?v=212f5724b6';
-import { klang } from './klang.js?v=212f5724b6';
-import { neuesAnfassen } from './anfassen.js?v=212f5724b6';
-import { neueBuendel } from './buendeln.js?v=212f5724b6';
-import { neuerSchrank } from './ki/schrank.js?v=212f5724b6';
-import { neueSimulation } from './sim/simulation.js?v=212f5724b6';
-import { neueSchattenkarte } from './schattenkarte.js?v=212f5724b6';
-import { neuesWasser } from './wasser/wasser.js?v=212f5724b6';
-import { neuerAnschluss } from './brand/anschluss.js?v=212f5724b6';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=212f5724b6';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=212f5724b6';
+import { platzhalter } from './platzhalter.js?v=01ffa0b280';
+import { GERAETE } from './geraete.js?v=01ffa0b280';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=01ffa0b280';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=01ffa0b280';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=01ffa0b280';
+import { neueFigur } from './figur.js?v=01ffa0b280';
+import { FILM, WEITERE } from './sim/film.js?v=01ffa0b280';
+import { standflaechen, nachWand } from './zerlegen.js?v=01ffa0b280';
+import { neueBewegung } from './bewegung.js?v=01ffa0b280';
+import { neueLeuchten } from './leuchten.js?v=01ffa0b280';
+import { neueDinge } from './dinge.js?v=01ffa0b280';
+import { klang } from './klang.js?v=01ffa0b280';
+import { neuesAnfassen } from './anfassen.js?v=01ffa0b280';
+import { neueBuendel } from './buendeln.js?v=01ffa0b280';
+import { neuerSchrank } from './ki/schrank.js?v=01ffa0b280';
+import { neueSimulation } from './sim/simulation.js?v=01ffa0b280';
+import { neueSchattenkarte } from './schattenkarte.js?v=01ffa0b280';
+import { neuesWasser } from './wasser/wasser.js?v=01ffa0b280';
+import { neuerAnschluss } from './brand/anschluss.js?v=01ffa0b280';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=01ffa0b280';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=01ffa0b280';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -111,7 +111,7 @@ orbit.addEventListener('change', zeichne);
 
 // ---------- Wohnung laden ----------
 
-const daten = await (await fetch('daten/wohnung.json?v=e7a9672385')).json();
+const daten = await (await fetch('daten/wohnung.json?v=0053f79f03')).json();
 const sperren = hindernisse(daten);
 
 async function ladeModell() {

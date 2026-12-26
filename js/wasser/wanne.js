@@ -5,7 +5,7 @@
 //   const wannen = neueWannen({ stand: hydraulik.stand, bild, becken, auslaesse });
 //   wannen.schritt(echt);                      // einmal je Bild, zeichnet auch. Ergebnis: Bewegt sich etwas?
 //   wannen.merke(); hydraulik.zurueck(); wannen.zurueck(sofort);
-import { folge, lage } from '../bewegungsart.js?v=212f5724b6';
+import { folge, lage } from '../bewegungsart.js?v=01ffa0b280';
 
 const LEERT = 1.1;                                                            // Sekunden bis zum leeren Becken
 const enge = (x) => Math.max(0, Math.min(1, x));
