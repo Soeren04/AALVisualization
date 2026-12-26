@@ -1,8 +1,8 @@
 // Der Medikamentenschrank zum Anfassen: Tabletten und Dosen herausnehmen, Tür zu, und das Netz sagt, was es auf dem Kamerabild erkennt.
 import * as THREE from 'three';
-import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=5dfe50b9b7';
-import { neueSchrankkamera } from './kamera.js?v=5dfe50b9b7';
-import { neueSchau } from './schau.js?v=5dfe50b9b7';
+import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=f678e3491e';
+import { neueSchrankkamera } from './kamera.js?v=f678e3491e';
+import { neueSchau } from './schau.js?v=f678e3491e';
 
 const DOSENX = [0.08, -0.062, -0.195], S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
 

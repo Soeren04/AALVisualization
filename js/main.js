@@ -2,26 +2,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=5dfe50b9b7';
-import { GERAETE } from './geraete.js?v=5dfe50b9b7';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=5dfe50b9b7';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=5dfe50b9b7';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=5dfe50b9b7';
-import { neueFigur } from './figur.js?v=5dfe50b9b7';
-import { FILM, WEITERE } from './sim/film.js?v=5dfe50b9b7';
-import { standflaechen, nachWand } from './zerlegen.js?v=5dfe50b9b7';
-import { neueBewegung } from './bewegung.js?v=5dfe50b9b7';
-import { neueLeuchten } from './leuchten.js?v=5dfe50b9b7';
-import { neueDinge } from './dinge.js?v=5dfe50b9b7';
-import { klang } from './klang.js?v=5dfe50b9b7';
-import { neuesAnfassen } from './anfassen.js?v=5dfe50b9b7';
-import { neueBuendel } from './buendeln.js?v=5dfe50b9b7';
-import { neuerSchrank } from './ki/schrank.js?v=5dfe50b9b7';
-import { neueSimulation } from './sim/simulation.js?v=5dfe50b9b7';
-import { neueSchattenkarte } from './schattenkarte.js?v=5dfe50b9b7';
-import { neuesWasser } from './wasser/wasser.js?v=5dfe50b9b7';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=5dfe50b9b7';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=5dfe50b9b7';
+import { platzhalter } from './platzhalter.js?v=f678e3491e';
+import { GERAETE } from './geraete.js?v=f678e3491e';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE, TIPPSTELLEN } from './orte.js?v=f678e3491e';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=f678e3491e';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=f678e3491e';
+import { neueFigur } from './figur.js?v=f678e3491e';
+import { FILM, WEITERE } from './sim/film.js?v=f678e3491e';
+import { standflaechen, nachWand } from './zerlegen.js?v=f678e3491e';
+import { neueBewegung } from './bewegung.js?v=f678e3491e';
+import { neueLeuchten } from './leuchten.js?v=f678e3491e';
+import { neueDinge } from './dinge.js?v=f678e3491e';
+import { klang } from './klang.js?v=f678e3491e';
+import { neuesAnfassen } from './anfassen.js?v=f678e3491e';
+import { neueBuendel } from './buendeln.js?v=f678e3491e';
+import { neuerSchrank } from './ki/schrank.js?v=f678e3491e';
+import { neueSimulation } from './sim/simulation.js?v=f678e3491e';
+import { neueSchattenkarte } from './schattenkarte.js?v=f678e3491e';
+import { neuesWasser } from './wasser/wasser.js?v=f678e3491e';
+import { neuerAnschluss } from './brand/anschluss.js?v=f678e3491e';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=f678e3491e';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=f678e3491e';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -1278,6 +1279,7 @@ function bildschritt(jetzt) {
   zeigeRufe();
   pruefePunktlichter();
   buendel.gleicheAb();
+  brand.vorBild();
   stil?.innen(zustand.innen && raumBei(kamera.position.x, -kamera.position.z, daten) in daten.raeume);
   szene.matrixWorldAutoUpdate = false; // hat gleicheAb schon erledigt
   zeichneBild();
@@ -1287,7 +1289,7 @@ function bildschritt(jetzt) {
 
 // ---------- Grafikstufe ----------
 
-let schrank = null, simulation, blaettern, bewegung, leuchten, dinge, anfassen, buendel, wasser, stil = null;
+let schrank = null, simulation, blaettern, bewegung, leuchten, dinge, anfassen, buendel, wasser, brand, stil = null;
 const STUFEN = ['niedrig', 'mittel', 'hoch'];
 let gestartet = false; // Vor dem ersten Bild keine Lampenfassungen übersetzen, das hielte den Start um Sekunden auf
 // Wird es zäh, sinkt zuerst die Auflösung. Das sieht man kaum, und es bleibt flüssig.
@@ -1335,6 +1337,12 @@ wasser = neuesWasser({
   szene, kamera, renderer, bewegung, daten, netze, ferne: new Set(stil?.ferne ?? []), ruhig: () => ruhig.matches,
   melder: wassermelder ? [wassermelder.x, -wassermelder.z] : null, zielbild: () => stil?.effekte?.ziel ?? null,
 });
+// Hängt einen Zusatz an alle Materialien, deshalb wie das Wasser nach dem Bildstil und vor dem Bündeln.
+brand = neuerAnschluss({
+  szene, kamera, renderer, daten, netze, bewegung, dinge, leuchten, stil, ferne: new Set(stil?.ferne ?? []), ruhig: () => ruhig.matches, handy: amHandy.matches, schattenNeu,
+  haengt: (o, mitte) => platz(o) === 'wand' || inNische(mitte), lichter: () => (lichtstufe ? allePunktlichter() : null),
+  aussehen: (n) => { const e = buendel.vonNetz.get(n); return e ? { material: e.korb.netz.material, farbe: e.farbe } : null; },
+});
 buendel = neueBuendel({ szene, netze, eigene: new Set([...(stil?.ferne ?? []), ...[...geraete.values()].flatMap((g) => g.materialien.map(({ m }) => m)), ...leuchten.lampen.flatMap((l) => l.stoffe.map(({ m }) => m))]) });
 buendel.baue();
 szene.traverse((o) => { const z = /Kochfeld_Sensortasten_(Zone_\d)$/.exec(o.name)?.[1]; if (z) platten.push([z, new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())]); });
@@ -1343,7 +1351,7 @@ bewegung.melde.gehalten = (o) => !!dinge.inHand && inZweig(dinge.inHand.o, o);
 bewegung.melde.laut = (t, was, kraft) => klang.teil(t.art, was, kraft);
 szene.add(leuchten.gruppe);
 simulation = neueSimulation({
-  szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, figurschatten, punktlichter, bewegung, wasser, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
+  szene, kamera, daten, geraete, welt, zustand, zeichne, schattenNeu, figurschatten, punktlichter, bewegung, wasser, brand, weg, naechsterPunkt, raumBei, PUNKTE, RAUMNAMEN, setzeLicht,
   setzeNachtlichter(n) {
     if (Object.keys(n).every((r) => !!zustand.nachtlichter[r] === n[r])) return;
     zustand.nachtlichter = n;
@@ -1478,5 +1486,7 @@ const figurDa = (async () => {
   } catch (fehler) { console.warn('Margaretes Figur lässt sich nicht laden, der Platzhalter bleibt.', fehler); return false; }
 })();
 
+figurDa.then(() => brand.bereiteVor()); // damit der erste Brand nicht warten muss
+
 // Nur zum Prüfen in der Konsole.
-window.wohnung = { figurDa, ganz: schattenNeu, get schrank() { return schrank; }, bewegung, wasser, stil, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation, blaettern, betritt, zurueck, spiele, auge, lage: () => jetzt };
+window.wohnung = { figurDa, ganz: schattenNeu, get schrank() { return schrank; }, bewegung, wasser, brand, stil, leuchten, dinge, klang, anfassen, buendel, zustand, kamera, renderer, szene, teile, geraete, sperren, daten, orbit, schiebe, zeichne, bildschritt, simulation, blaettern, betritt, zurueck, spiele, auge, lage: () => jetzt };
