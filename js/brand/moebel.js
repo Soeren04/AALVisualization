@@ -5,10 +5,10 @@
 // Der Baum des Modells bleibt unberührt, bis etwas bricht. Erst dann hängt das Teil in einer eigenen Hülle, und seine Lage darin ändert
 // sich nicht. Beim Zurücksetzen kommt es einfach wieder an seinen Platz, es kann also nichts verrutschen.
 import * as THREE from 'three';
-import { neueKoerper, TEILSCHRITT } from './koerper.js?v=2dbea4fb4c';
-import { Z, X0, Y0, H0, NX, NH, NY, zelle } from './feld.js?v=2dbea4fb4c';
-import { zerlege, istGross } from './bruch.js?v=2dbea4fb4c';
-import { STUECKE } from './teile.js?v=2dbea4fb4c';
+import { neueKoerper, TEILSCHRITT } from './koerper.js?v=72cde6a83c';
+import { Z, X0, Y0, H0, NX, NH, NY, zelle } from './feld.js?v=72cde6a83c';
+import { zerlege, istGross } from './bruch.js?v=72cde6a83c';
+import { STUECKE } from './teile.js?v=72cde6a83c';
 
 const wurf = () => Math.random();
 const weich = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };

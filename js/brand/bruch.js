@@ -2,7 +2,7 @@
 // unregelmäßig. Alle Stücke stecken je Oberfläche in einem gemeinsamen Netz mit demselben Material wie vorher: Solange nichts bricht,
 // sieht man keinen Unterschied, und die Grafikkarte muss nichts neu übersetzen.
 import * as THREE from 'three';
-import { Z, X0, Y0, H0, NX, NH } from './feld.js?v=2dbea4fb4c';
+import { Z, X0, Y0, H0, NX, NH } from './feld.js?v=72cde6a83c';
 
 const REIHE = NX, EBENE = NX * NH, KANTE = 0.17;                               // längere Dreiecksseiten werden geteilt, damit Bruchkanten fein werden
 const wurf = () => Math.random();
