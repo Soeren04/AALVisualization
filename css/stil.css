@@ -93,6 +93,8 @@ body:not(.bereit) .knopf { visibility: hidden; }
 #menue > button:hover, #menue > button[aria-expanded=true] { background: #0e2a30; color: #fff; }
 #liste { position: absolute; left: 0; bottom: calc(100% + 10px); width: max-content; min-width: 250px; max-height: calc(100dvh - 190px); overflow: hidden auto; padding: 8px; border-radius: 20px; background: var(--blatt); color: var(--blatt-tinte); animation: rein .25s var(--weich); }
 #liste button { display: block; width: 100%; border: 0; border-radius: 13px; background: none; color: inherit; padding: 10px 16px 11px; font-size: 17px; line-height: 1.2; text-align: left; }
+#liste .neu { margin-top: 17px; position: relative; font-weight: 560; }
+#liste .neu::before { content: ""; position: absolute; left: 16px; right: 16px; top: -9px; border-top: 1px solid #0e2a3026; }
 #liste button:hover, #liste button:focus-visible { background: #e3edf0; }
 #karte:not([hidden]) ~ #menue, .schrank #menue, .haelt #menue { display: none; }
 .zuendelt #bild { cursor: crosshair; }

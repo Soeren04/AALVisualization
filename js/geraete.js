@@ -2,7 +2,7 @@
 // Geräte, die hier nicht stehen, zeigt die Seite nicht.
 
 const LICHT = 'Leuchtet nachts schwach und warm knapp über dem Boden. So findet Margarete ins Bad, ohne einen Schalter zu suchen. Aus geht es erst, wenn sie wieder im Bett liegt.';
-const RAUCH = 'Piept bei Rauch. Claudia und die Nachbarin Ingrid M. bekommen sofort eine Nachricht.';
+const RAUCH = 'Piept bei Rauch. Bleibt er eine Minute an, bekommen Claudia und die Nachbarin Ingrid M. eine Nachricht. Melden sich zwei, geht sie sofort raus.';
 
 // [Bezeichnung, Preis, Link]
 const MELDER = ['Sonoff SNZB-03P', '12,60 €', 'https://www.berrybase.de/sonoff-snzb-03p-motion-sensor-bewegungsmelder-zigbee'];
@@ -57,7 +57,7 @@ export const GERAETE = {
   },
   GERAET_13_Kamera_Medikamente: {
     name: 'Kamera im Medikamentenschrank',
-    aufgabe: 'Schaut, ob das Fach von heute leer ist. Sie nimmt nur auf, wenn der Schrank offen ist, und sieht nie ins Zimmer.',
+    aufgabe: 'Schaut, ob das Fach von heute leer ist. Sie nimmt nur auf, wenn der Schrank offen ist, und ist auf die Fächer gerichtet.',
     teile: [['Reolink E1 Pro', '59,99 €', 'https://reolink.com/de/product/e1-pro/']],
   },
   GERAET_14_Kontakt_Medikamente: {

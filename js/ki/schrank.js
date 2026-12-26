@@ -1,8 +1,8 @@
 // Der Medikamentenschrank zum Anfassen: Tabletten und Dosen herausnehmen, Tür zu, und das Netz sagt, was es auf dem Kamerabild erkennt.
 import * as THREE from 'three';
-import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=37ba08d990';
-import { neueSchrankkamera } from './kamera.js?v=37ba08d990';
-import { neueSchau } from './schau.js?v=37ba08d990';
+import { bildwert, DOSEN, FAECHER, ladeNetz } from './netz.js?v=21f9cb56fc';
+import { neueSchrankkamera } from './kamera.js?v=21f9cb56fc';
+import { neueSchau } from './schau.js?v=21f9cb56fc';
 
 const DOSENX = [0.08, -0.062, -0.195], S = 'MOEBEL_Medikamentenschrank', TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], DOSE = ['A', 'B', 'D'];
 
@@ -133,7 +133,7 @@ export function neuerSchrank(api) {
   function urteil(l) {
     const { wert, r } = ergebnis, tag = TAGE[heute], z = l.s.zeit % 86400;
     const weg = DOSE.filter((d) => r.dosen[d] === 'weg'), fehlt = weg.length ? ` ${weg.length > 1 ? 'Dosen' : 'Dose'} ${weg.join(' und ')} ${weg.length > 1 ? 'fehlen' : 'fehlt'}.` : '';
-    if (wert === 'leer') return [`${tag} ist leer.`, `Margarete hat ihre Tabletten genommen.${fehlt}`];
+    if (wert === 'leer') return [`${tag} ist leer.`, `Heute kommt keine Erinnerung.${fehlt}`];
     if (wert === 'voll') return [`${tag} ist noch voll.`, (z < 36000 ? 'Um zehn wird Margarete erinnert.' : z < 41400 ? 'Um halb zwölf bekommt Claudia eine Nachricht.' : 'Margarete hat ihre Tabletten noch nicht genommen.') + fehlt];
     if (wert === 'unklar') return [`${tag} ist unklar.`, `Beim nächsten Öffnen kommt ein neues Bild.${fehlt}`];
     const f = FAECHER.findIndex((p, i) => i > heute && r.faecher[p] === 'leer');

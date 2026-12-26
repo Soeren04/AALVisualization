@@ -27,7 +27,7 @@ const TEILE = [async () => {
   await erlebt('Sturz im Bad', 240, 'Rückfrage, Claudia, Ingrid, Hausnotruf, danach steht sie wieder', [/Ist alles okay/, /an Claudia: Bad/, /an Ingrid/, /an Hausnotruf/, /ist versorgt/]);
   await erlebt('Im Bad eingenickt', 90, 'sie wacht auf und drückt den Knopf', [/hat den Knopf gedrückt/]);
   await erlebt('Herd vergessen', 180, 'der Herd geht von selbst aus', [/an Claudia: .*Herd/]);
-  await erlebt('Sensor fällt aus', 60, 'Claudia erfährt davon', [/Sensor ausgefallen/]);
+  await erlebt('Sensor fällt aus', 60, 'Claudia erfährt davon', [/Ausgefallen: /]);
 }, async () => {
   await erlebt('Waschbecken läuft über', 180, 'der Wassermelder schlägt an', [/Bad läuft das Wasser über/, /an Claudia: Im Bad läuft/, /Der Boden ist wieder trocken/]);
   await erlebt('Lange auf dem Balkon', 120, 'Claudia bekommt eine Nachricht', [/an Claudia: .*Balkon/]);
@@ -43,12 +43,18 @@ const TEILE = [async () => {
   pruef(await bis(() => s().rauchAlarm, 60) !== null, 'der Rauchmelder schlägt an');
   pruef(await bis(() => s().ort === 'draussen' && p.x < 0, 60) !== null, 'Margarete geht aus der Wohnung');
   sim.legeFeuer(5.4, 0.7, 0.7, 'Gaestezimmer'); pruef(sim.rauch.orte.size === 2, 'es brennt an zwei Stellen');
+  const n = await bis(() => /an Claudia: .*Es brennt.*ging die Wohnungstür auf, vielleicht ist sie draußen/.test(texte()), 120);
+  pruef(n !== null, `Claudia liest, dass die Wohnungstür aufging: ${sim.protokoll.findLast((x) => /an Claudia/.test(x.text))?.text}`);
   knopf('Feuer löschen').click();
   pruef(await bis(() => !sim.lebtMit, 90) !== null && s().ort !== 'draussen' && !s().rauchAlarm && !s().tuerOffen && s().herdStrom, 'nach der Entwarnung kommt sie zurück');
+  pruef(s().rauch.size === 0, 'danach blinkt kein Rauchmelder mehr');
   pruef(sprung < 0.12, `dabei springt sie nicht (höchstens ${(sprung * 100).toFixed(0)} cm je Bild)`);
   await erlebt('Nachts ins Bad', 150, 'die Lichter gehen an und wieder aus', [/drei Lichter gehen an/, /liegt wieder im Bett/]);
   await erlebt('Nachts vor die Tür', 200, 'Claudia bekommt sofort Bescheid', [/an Claudia: Die Wohnungstür ist gerade aufgegangen/, /Entwarnung: Die Wohnungstür/]);
   await erlebt('Guten Morgen', 90, 'die Ansage kommt im Flur', [/Claudias Stimme: „Guten Morgen/]);
+  sim.legeFeuer(1.9, 7, 0.4, 'Wohnzimmer'); await bis(() => s().rauch.size > 0, 60); await bis(() => false, 5);
+  const ansicht = w.zustand.ansicht; waehle('Wohnung zurücksetzen'); await bis(() => false, 3);
+  pruef(!sim.lebtMit && !sim.brennt && !s().rauchAlarm && !s().rauch.size && !s().tuerOffen && s().herdStrom && s().ort !== 'draussen' && !d.querySelector('#handys').children.length && w.zustand.ansicht === ansicht, 'Wohnung zurücksetzen stellt mitten im Brand alles auf Anfang');
 }];
 for (const [i, t] of TEILE.entries()) if (!teil || teil === i + 1) await t();
 pruef(!fehler.length, `keine Fehler ${fehler.join()}`);

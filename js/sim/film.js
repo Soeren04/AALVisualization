@@ -1,8 +1,8 @@
 // Die Szenen zum Hinunterscrollen. Jede stellt nur die Ausgangslage und sagt, was Margarete tut. Was die Wohnung daraus macht, entscheidet logik.js.
 // Eine Stelle im Film ist ein Zeitpunkt in Sekunden. Rückwärts rechnet die Szene von vorn bis dorthin, so ist sie vor und zurück gleich.
-import { neueLogik, STD, MIN } from './logik.js?v=37ba08d990';
-import { neuerRauch } from './rauch.js?v=37ba08d990';
-import { STAND } from './handgriff.js?v=37ba08d990';
+import { neueLogik, STD, MIN } from './logik.js?v=21f9cb56fc';
+import { neuerRauch } from './rauch.js?v=21f9cb56fc';
+import { STAND } from './handgriff.js?v=21f9cb56fc';
 
 // schnitt: Ausschnitt der Wohnung [x0, y0, x1, y1], alles andere ist weggeschnitten, mit fünfter Zahl auch alles unter dieser Höhe. rahmen: was ins Bild passen muss, sonst der Schnitt.
 // tun: [Sekunde, Handlung]. weg: wo Margarete ist, [Sekunde, x, y, liegt 0 bis 1]. zeit: [Anteil am Teil, Sekunde], je Teil eine Liste.
@@ -70,7 +70,7 @@ export const FILM = [
     schnitt: null, rahmen: [-0.3, -0.3, 8.9, 9.04], azimut: 12, neigung: 44,
     tun: [[0, (l) => l.herdEin()]],
     weg: [[0, 7.55, 1.55]],
-    zeit: [[[0, 15], [0.55, 72]], [[0, 72], [1, 120]]],
+    zeit: [[[0, 15], [0.55, 72]], [[0, 72], [0.5, 126], [1, 133]]],
   },
 ];
 

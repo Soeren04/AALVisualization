@@ -2,27 +2,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=37ba08d990';
-import { GERAETE } from './geraete.js?v=37ba08d990';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=37ba08d990';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=37ba08d990';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=37ba08d990';
-import { neueFigur } from './figur.js?v=37ba08d990';
-import { FILM, WEITERE } from './sim/film.js?v=37ba08d990';
-import { standflaechen, nachWand } from './zerlegen.js?v=37ba08d990';
-import { neueBewegung } from './bewegung.js?v=37ba08d990';
-import { neueLeuchten } from './leuchten.js?v=37ba08d990';
-import { neueDinge } from './dinge.js?v=37ba08d990';
-import { klang } from './klang.js?v=37ba08d990';
-import { neuesAnfassen } from './anfassen.js?v=37ba08d990';
-import { neueBuendel } from './buendeln.js?v=37ba08d990';
-import { neuerSchrank } from './ki/schrank.js?v=37ba08d990';
-import { neueSimulation } from './sim/simulation.js?v=37ba08d990';
-import { neueSchattenkarte } from './schattenkarte.js?v=37ba08d990';
-import { neuesWasser } from './wasser/wasser.js?v=37ba08d990';
-import { neuerAnschluss } from './brand/anschluss.js?v=37ba08d990';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=37ba08d990';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=37ba08d990';
+import { platzhalter } from './platzhalter.js?v=21f9cb56fc';
+import { GERAETE } from './geraete.js?v=21f9cb56fc';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=21f9cb56fc';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=21f9cb56fc';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=21f9cb56fc';
+import { neueFigur } from './figur.js?v=21f9cb56fc';
+import { FILM, WEITERE } from './sim/film.js?v=21f9cb56fc';
+import { standflaechen, nachWand } from './zerlegen.js?v=21f9cb56fc';
+import { neueBewegung } from './bewegung.js?v=21f9cb56fc';
+import { neueLeuchten } from './leuchten.js?v=21f9cb56fc';
+import { neueDinge } from './dinge.js?v=21f9cb56fc';
+import { klang } from './klang.js?v=21f9cb56fc';
+import { neuesAnfassen } from './anfassen.js?v=21f9cb56fc';
+import { neueBuendel } from './buendeln.js?v=21f9cb56fc';
+import { neuerSchrank } from './ki/schrank.js?v=21f9cb56fc';
+import { neueSimulation } from './sim/simulation.js?v=21f9cb56fc';
+import { neueSchattenkarte } from './schattenkarte.js?v=21f9cb56fc';
+import { neuesWasser } from './wasser/wasser.js?v=21f9cb56fc';
+import { neuerAnschluss } from './brand/anschluss.js?v=21f9cb56fc';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=21f9cb56fc';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=21f9cb56fc';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -840,6 +840,9 @@ menue.addEventListener('click', () => {
     b.addEventListener('click', () => { menue.focus(); spiele(id); });
     return b;
   }));
+  const neu = Object.assign(document.createElement('button'), { type: 'button', className: 'neu', textContent: 'Wohnung zurücksetzen' });
+  neu.addEventListener('click', () => { menue.focus(); stelleZurueck(); });
+  liste.append(neu);
   liste.hidden = false; menue.setAttribute('aria-expanded', 'true');
 });
 schluss.addEventListener('click', () => { schluss.blur(); if (simulation.brennt) simulation.loesche(); else simulation.brichAb(); });
@@ -876,6 +879,12 @@ function zeigeRufe() {
     b.classList.toggle('links', ((_hilf.x + 1) / 2) * bild.clientWidth > bild.clientWidth - 180); // sonst ragt die Schrift aus dem Bild
     b.style.transform = `translate(${(((_hilf.x + 1) / 2) * bild.clientWidth).toFixed(1)}px, ${(((1 - _hilf.y) / 2) * bild.clientHeight).toFixed(1)}px)`;
   }
+}
+// Die Wohnung ist danach so wie beim Öffnen, die Ansicht bleibt.
+function stelleZurueck() {
+  schliesseKarte(); schliesseMenue(); dinge.lege(true);
+  simulation.stelleZurueck(); leuchten.aus();
+  sage('Die Wohnung ist zurückgesetzt.');
 }
 function spiele(id) {
   schliesseKarte(); schliesseMenue();

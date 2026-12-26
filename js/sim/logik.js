@@ -9,6 +9,7 @@ export const ZEITEN = {
   tablettenAnsage: 10 * STD, tablettenMeldung: 11.5 * STD,
   nachtlicht: [22 * STD, 6.5 * STD], tuer: [22 * STD, 6 * STD], tuerFrist: 3 * MIN,
   stufenDauer: 6 * STD, stufenNacht: [21 * STD, 8 * STD],
+  rauchNachricht: MIN, rauchErneut: 15 * MIN, // so lange warten die Nachrichten, so lange gilt neuer Rauch danach als ernst
   // Annahmen
   sensorausfall: 15 * MIN, rauchWiederholung: 30, rauchAnsageEnde: 10 * MIN, rauchEnde: 10 * MIN, tuerGang: 30, morgen: [6.5 * STD, 10 * STD],
 };
@@ -51,9 +52,9 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     herdAn: false, herdTeile: new Set(), herdStrom: true, herdRef: start, sperreBis: null, laengerBis: null,
     fach, schrankOffen: false, tabletten: 'offen', genommenUm: null, tablettenWarten: false,
     licht: Object.fromEntries(LICHTER.map((l) => [l, { selbst: false, wuensche: new Set() }])),
-    tuerOffen: false, tuerSeit: start, tuerAlarm: null, // { phase: 1|2, beginn, gebeten, ingrid }
+    tuerOffen: false, tuerSeit: start, tuerGingAuf: null, tuerAlarm: null, // { phase: 1|2, beginn, gebeten, ingrid }
     stufe: 3, stufeBis: null, kameraAusBis: null, anfrage: false,
-    rauch: new Set(), rauchAlarm: false, rauchOrte: [], ansageBis: 0, wasser: false,
+    rauch: new Set(), rauchAlarm: false, rauchOrte: [], ansageBis: 0, rauchGemeldet: false, fehlalarmUm: null, herdVorher: false, wasser: false,
     morgenTag: ort !== 'bett' && start % TAG >= ZEITEN.morgen[0] ? Math.floor(start / TAG) : -1, // ist sie schon auf, war die Ansage schon
   };
   const fristen = new Map();
@@ -96,10 +97,10 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
 
   // ---------- Sensoren ----------
   function reagiert(sensor) {
-    if (!lebt(sensor)) return;
+    if (!lebt(sensor) && sensor !== 'kueche') return; // in der Küche springt das Radar ein
     s.letzte[sensor] = s.zeit;
     if (stufe() > 0) s.zuletzt = { sensor, zeit: s.zeit };
-    melde('sensor', { sensor });
+    if (lebt(sensor)) melde('sensor', { sensor });
     if (s.balkonSeit !== null && s.ort !== 'balkon') { s.balkonSeit = null; s.balkonGemeldet = false; }
     if (sensor !== 'bad' && s.badBelegt && s.ort !== 'bad') { s.badBelegt = false; s.radarVerloren = false; if (s.notfall?.stufe === 1) beendeNotfall('Margarete ist nicht mehr im Bad.'); }
     if (sensor === 'bad') {
@@ -119,12 +120,12 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     halte('bad', badRuhig && st >= 1 && !s.notfall && !s.rauchAlarm, (s.letzte.bad ?? z) + ZEITEN.bad, badAnsage);
     halte('balkon', s.balkonSeit !== null && !s.balkonGemeldet && st >= 2, (s.balkonSeit ?? 0) + ZEITEN.balkon, () => {
       s.balkonGemeldet = true;
-      meldung('Claudia', 'balkon', 'Deine Mutter ist seit 45 Minuten nicht vom Balkon zurück. Ruf am besten kurz an.');
+      meldung('Claudia', 'balkon', 'Deine Mutter ist vielleicht noch nicht vom Balkon zurück. Drinnen bewegt sich seit 45 Minuten niemand. Ruf am besten kurz an.');
     });
 
-    const kuecheRuhig = lebt('kueche') && !(s.ort === 'kueche' && s.aktiv);
+    const kuecheRuhig = !(s.ort === 'kueche' && s.aktiv);
     const herdWache = s.herdAn && s.herdStrom && kuecheRuhig && st >= 1 && s.laengerBis === null;
-    halte('herdAnsage', herdWache && z < s.herdRef + ZEITEN.herdAnsage, s.herdRef + ZEITEN.herdAnsage, () => ansage('Der Herd ist noch an. Schau bitte kurz in die Küche.', { orte: ['flur'] }));
+    halte('herdAnsage', herdWache && z < s.herdRef + ZEITEN.herdAnsage, s.herdRef + ZEITEN.herdAnsage, () => ansage('Der Herd ist noch an. Schau bitte kurz in die Küche.'));
     halte('herdAus', herdWache, s.herdRef + ZEITEN.herdAus, () => sperreHerd('Der Herd war 30 Minuten unbeaufsichtigt an. Er ist jetzt aus.'));
 
     // Kamera war heute aus: Das System weiß nicht mehr, ob die Tabletten genommen wurden.
@@ -168,16 +169,20 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   }
 
   // ---------- 2 Herd ----------
-  function sperreHerd(grund) {
-    if (s.sperreBis !== null) return;
+  function nimmStrom() {
+    if (!s.herdStrom) return;
     const lief = s.herdAn;
     s.herdAn = false; s.herdTeile.clear(); s.herdStrom = false; s.laengerBis = null;
     loesche('laenger');
+    melde('aktor', { was: 'herd' });
+    protokoll(`Kochfeld und Backofen haben keinen Strom mehr${lief ? '' : ', der Herd war aber schon aus'}.`, 'warn');
+  }
+  function sperreHerd(grund) {
+    if (s.sperreBis !== null) return;
+    nimmStrom();
     s.sperreBis = s.zeit + ZEITEN.herdSperre;
     // Solange es brennt, bleibt der Herd aus. Eine abgelaufene Sperre endet dann mit dem Rauchalarm.
     frist('sperre', s.sperreBis, () => { if (!s.rauchAlarm) gibHerdFrei('Die 5 Stunden sind um.'); });
-    melde('aktor', { was: 'herd' });
-    protokoll(`Kochfeld und Backofen haben keinen Strom mehr${lief ? '' : ', der Herd war aber schon aus'}.`, 'warn');
     meldung('Claudia', 'herd', grund);
   }
   function gibHerdFrei(grund) {
@@ -195,7 +200,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     if (spaet) return meldung('Claudia', 'tabletten', 'Tabletten: Bis 11:30 Uhr keine Entnahme erkannt.');
     // Vielleicht nimmt sie die Tabletten gerade: erst sprechen, wenn der Schrank wieder zu ist.
     if (s.schrankOffen && lebt('schrank')) { s.tablettenWarten = true; return protokoll('Der Schrank ist offen, die Ansage wartet.'); }
-    ansage('Die Tabletten von heute liegen noch im Schrank.', { orte: ['flur'] });
+    ansage('Die Tabletten von heute liegen noch im Schrank.');
   }
 
   // ---------- 5 Wohnungstür ----------
@@ -233,7 +238,16 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
 
   // ---------- 7 Rauch ----------
   const melderNamen = () => s.rauchOrte.join(' und im ');
+  // Ging die Wohnungstür auf, und danach hat sie drinnen kein Sensor mehr erkannt? Der Gang durch den Flur zählt nicht.
+  function vielleichtDraussen() {
+    if (s.tuerGingAuf === null || !lebt('tuer')) return false;
+    return !s.zuletzt || s.zuletzt.zeit <= s.tuerGingAuf + (s.zuletzt.sensor === 'flur' ? MIN : 0);
+  }
   function standort() {
+    const ort = zuletztErkannt();
+    return vielleichtDraussen() ? `${ort}. Um ${uhr(s.tuerGingAuf)} Uhr ging die Wohnungstür auf, vielleicht ist sie draußen` : ort;
+  }
+  function zuletztErkannt() {
     if (!s.zuletzt) return 'Standort unbekannt';
     const { sensor, zeit } = s.zuletzt, m = Math.floor((s.zeit - zeit) / 60);
     return `zuletzt ${sensor === 'bettkante' ? 'am Bett' : ORTE[sensor]} erkannt, ${m < 1 ? 'gerade eben' : m === 1 ? 'vor 1 Minute' : `vor ${m} Minuten`} (${uhr(zeit)} Uhr)`;
@@ -252,9 +266,22 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
         if (s.zeit + ZEITEN.rauchWiederholung < s.ansageBis) frist('rauchAnsage', s.zeit + ZEITEN.rauchWiederholung, () => sprich(true), 'still');
       };
       sprich(false);
-      sperreHerd('Der Herd ist wegen des Rauchalarms aus und gesperrt.');
+      s.herdVorher = s.herdAn; s.rauchGemeldet = false;
+      nimmStrom();
+      // Eine Minute Zeit, den Melder auszumachen. Kam gerade erst ein Fehlalarm, wartet nichts mehr.
+      if (s.rauchOrte.length < 2 && (s.fehlalarmUm === null || s.zeit - s.fehlalarmUm >= ZEITEN.rauchErneut)) {
+        protokoll('Bleibt der Melder an, bekommen Claudia und Ingrid M. in einer Minute eine Nachricht.');
+        frist('rauchNachricht', s.zeit + ZEITEN.rauchNachricht, meldeRauch);
+        return;
+      }
     }
-    const vor = neu ? '' : 'Neuer Stand: ';
+    meldeRauch();
+  }
+  function meldeRauch() {
+    loesche('rauchNachricht');
+    const vor = s.rauchGemeldet ? 'Neuer Stand: ' : '';
+    s.rauchGemeldet = true;
+    sperreHerd('Der Herd ist wegen des Rauchalarms aus und gesperrt.');
     meldung('Claudia', 'rauch', `${vor}Es brennt, Rauchmelder im ${melderNamen()}. Deine Mutter: ${standort()}. Nicht selbst reingehen, sofort den Notruf wählen. Ingrid weiß auch Bescheid.`, { ton: 'laut', karte: true });
     meldung('Ingrid M.', 'rauch', `${vor}Es brennt nebenan, Rauchmelder im ${melderNamen()}. Frau Brenner: ${standort()}. Bitte nicht in die Wohnung gehen. Wählen Sie den Notruf.`, { ton: 'laut', karte: true });
     // Ohne Internet zusätzlich die Zentrale. Sie erfährt dann auch das Ende.
@@ -265,9 +292,15 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     }
   }
 
+  // In der ersten Minute war der Rauch wieder weg oder der Melder aus: Niemand erfährt vom Rauch.
+  function fehlalarm() {
+    s.fehlalarmUm = s.zeit;
+    beendeRauchalarm('Fehlalarm, der Melder ist in der ersten Minute ausgegangen.', s.herdVorher);
+  }
+
   // Der Alarm bleibt an, bis Claudia Entwarnung gibt oder jemand den Melder ausmacht.
-  function beendeRauchalarm(grund) {
-    loesche('rauchAnsage', 'rauchEnde');
+  function beendeRauchalarm(grund, sperre = false) {
+    loesche('rauchAnsage', 'rauchEnde', 'rauchNachricht');
     s.rauchAlarm = false; s.rauchOrte = [];
     if (s.rauchZentrale) meldung('Hausnotrufzentrale', 'rauch', 'Simulation, kein echter Notruf. Margarete Brenner: Entwarnung, der Rauchalarm ist beendet.', { ton: 'laut' });
     s.rauchZentrale = false;
@@ -276,6 +309,8 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     const da = RAUMSENSOR[s.ort];
     if (!da || !lebt(da) || s.zuletzt?.sensor !== da || s.zuletzt.zeit < s.zeit) s.zuletzt = null;
     protokoll(`Rauchalarm vorbei. ${grund} Das Licht ist wieder wie vorher.`, 'gut');
+    if (sperre) sperreHerd('Fehlalarm. Der Herd ist noch gesperrt.');
+    else if (s.sperreBis === null && !s.herdStrom) gibHerdFrei('Der Rauchalarm ist vorbei.');
     if (s.sperreBis !== null && s.sperreBis <= s.zeit) gibHerdFrei('Die 5 Stunden sind um.');
   }
 
@@ -465,7 +500,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       for (const k in s.letzte) s.letzte[k] += um;
       if (s.zuletzt) s.zuletzt.zeit += um;
       if (s.tuerAlarm) s.tuerAlarm.beginn += um;
-      for (const k of ['balkonSeit', 'tuerSeit', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis']) if (s[k] !== null) s[k] += um;
+      for (const k of ['balkonSeit', 'tuerSeit', 'tuerGingAuf', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis']) if (s[k] !== null) s[k] += um;
       s.zeit = ziel;
       if (Math.floor(ziel / TAG) !== tag) neuerTag();
       for (const f of taegliche.values()) f();
@@ -482,11 +517,14 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       s.tuerOffen = true; s.tuerSeit = s.zeit;
       melde('aktor', { was: 'tuer' });
       if (lebt('tuer')) {
-        s.balkonSeit = null; // sie war also in der Wohnung
+        const bekannt = vielleichtDraussen();
+        s.tuerGingAuf = s.zeit;
         melde('sensor', { sensor: 'tuer' });
         if (s.rauchAlarm) {
           protokoll('Die Wohnungstür ist offen. Wegen des Rauchalarms kommt dazu keine Ansage.');
-          if (imFenster(s.zeit, ZEITEN.tuer) && stufe() >= 2 && !s.tuerAlarm) meldung('Claudia', 'tuer', 'Die Wohnungstür ist während des Rauchalarms aufgegangen.', { ton: 'laut' });
+          // Kennen Claudia und Ingrid schon einen Ort, gilt der nicht mehr.
+          if (s.rauchGemeldet) { if (!bekannt) meldeRauch(); }
+          else if (imFenster(s.zeit, ZEITEN.tuer) && stufe() >= 2 && !s.tuerAlarm) meldung('Claudia', 'tuer', 'Die Wohnungstür ist während des Rauchalarms aufgegangen.', { ton: 'laut' });
         }
         else if (!imFenster(s.zeit, ZEITEN.tuer)) protokoll('Die Wohnungstür ist offen. Tagsüber passiert da nichts.');
         else if (s.tuerAlarm) protokoll('Die Wohnungstür ist offen.');
@@ -505,10 +543,11 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     sensorAus(sensor) {
       if (!lebt(sensor)) return;
       s.ausfall.add(sensor);
-      if (sensor === 'kueche' || sensor === 'bad') protokoll(`${SENSOREN[sensor]} antwortet nicht. Dort sieht das System gerade nichts.`, 'warn');
+      if (sensor === 'kueche') protokoll('Bewegungsmelder Küche antwortet nicht. Das Radar in der Küche springt ein.', 'warn');
+      else if (sensor === 'bad') protokoll(`${SENSOREN[sensor]} antwortet nicht. Dort sieht das System gerade nichts.`, 'warn');
       else protokoll(`${SENSOREN[sensor]} antwortet nicht.`, 'warn');
       frist(`ausfall-${sensor}`, s.zeit + ZEITEN.sensorausfall, () => {
-        if (stufe() >= 1) meldung('Claudia', 'geraet', `Sensor ausgefallen: ${SENSOREN[sensor]}. Der Schutz dort ist eingeschränkt.`);
+        if (stufe() >= 1) meldung('Claudia', 'geraet', `Ausgefallen: ${SENSOREN[sensor]}. Der Schutz dort ist eingeschränkt.`);
       });
       pruefe();
     },
@@ -537,7 +576,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     rauchAus(raum) {
       if (!s.rauch.delete(raum)) return;
       protokoll(`Rauchmelder ${raum === 'Gaestezimmer' ? 'Gästezimmer' : raum} meldet keinen Rauch mehr.`);
-      if (!s.rauch.size) loesche('rauchAnsage');
+      if (!s.rauch.size) { loesche('rauchAnsage'); if (s.rauchAlarm && !s.rauchGemeldet) fehlalarm(); }
       pruefe();
     },
 
@@ -548,6 +587,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       if (!s.rauchAlarm) return;
       s.rauch.clear(); loesche('rauchAnsage');
       protokoll('Jemand hat den Rauchmelder ausgemacht.', 'gut');
+      if (!s.rauchGemeldet) { fehlalarm(); pruefe(); return; }
       frist('rauchEnde', s.zeit + ZEITEN.rauchEnde, () => beendeRauchalarm('Der Melder ist aus, und seit 10 Minuten kam kein neuer Rauch.'));
       pruefe();
     },
@@ -623,7 +663,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   // Wer sich im Raum bewegt, wird laufend erkannt.
   function auffrischen() {
     const sensor = RAUMSENSOR[s.ort];
-    if (!sensor || !lebt(sensor) || (!s.aktiv && s.ort !== 'bett' && s.ort !== 'wohnzimmer') || (s.ort === 'bad' && s.radarVerloren)) return;
+    if (!sensor || (!lebt(sensor) && sensor !== 'kueche') || (!s.aktiv && s.ort !== 'bett' && s.ort !== 'wohnzimmer') || (s.ort === 'bad' && s.radarVerloren)) return;
     s.letzte[sensor] = s.zeit;
     if (stufe() > 0) s.zuletzt = { sensor, zeit: s.zeit };
     if (sensor === 'kueche') s.herdRef = s.zeit;

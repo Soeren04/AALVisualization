@@ -1,19 +1,19 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=37ba08d990';
-import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=37ba08d990';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=37ba08d990';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=37ba08d990';
-import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=37ba08d990';
-import { neuerKnopfgang } from './knopf.js?v=37ba08d990';
-import { antworten } from './anzeige.js?v=37ba08d990';
-import { neuerRauch } from './rauch.js?v=37ba08d990';
-import { neueMargarete, SITZE } from './margarete.js?v=37ba08d990';
-import { neueTueren } from './tueren.js?v=37ba08d990';
-import { neueGriffe } from './griffe.js?v=37ba08d990';
-import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=37ba08d990';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=37ba08d990';
+import { neueLogik, STD, TAG } from './logik.js?v=21f9cb56fc';
+import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=21f9cb56fc';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=21f9cb56fc';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=21f9cb56fc';
+import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=21f9cb56fc';
+import { neuerKnopfgang } from './knopf.js?v=21f9cb56fc';
+import { antworten } from './anzeige.js?v=21f9cb56fc';
+import { neuerRauch } from './rauch.js?v=21f9cb56fc';
+import { neueMargarete, SITZE } from './margarete.js?v=21f9cb56fc';
+import { neueTueren } from './tueren.js?v=21f9cb56fc';
+import { neueGriffe } from './griffe.js?v=21f9cb56fc';
+import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=21f9cb56fc';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=21f9cb56fc';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -457,7 +457,7 @@ export function neueSimulation(api) {
     hahnAuf: () => !!wasser?.offen && !leerlauf.hahnOffen, nass: () => !!wasser?.nass && !wasser.schwappt,
     hahnZu() { wasser.alleZu(); schreibe(l.s.zeit, 'Der Wasserhahn ist zu.', 'info'); },
     hahnAn(b) { const satz = wasser?.dreheAuf(b); if (satz) schreibe(l.s.zeit, satz, 'info'); }, schwappt: () => !!wasser?.schwappt || !!wasser?.laeuftUeber,
-    raeumeAuf() { api.blende(); brand?.zurueck(true); rauch = neuerRauch(daten); feuerOrt = null; gerochen = false; api.schattenNeu(); },
+    raeumeAuf() { api.blende(); brand?.zurueck(true); for (const r of [...l.s.rauch]) l.rauchAus(r); rauch = neuerRauch(daten); feuerOrt = null; gerochen = false; api.schattenNeu(); },
     wische() { wasser.wische(); l.wasserAus(); schreibe(l.s.zeit, 'Der Boden ist wieder trocken.', 'gut'); },
   };
 
@@ -544,6 +544,13 @@ export function neueSimulation(api) {
     zeigeAnfang();
   }
   function beende() { api.blende(); frei(l.s.zeit % TAG); }
+  // Alles wie beim Öffnen der Seite: Feuer, Wasser, Türen, Schränke, Geräte, Nachrichten und Margarete.
+  function stelleZurueck() {
+    if (!l || film) return;
+    api.blende(); frei();
+    brand?.zurueck(true); wasser?.zurueck(true); bewegung.zurueck(true);
+    gleicheAb(); api.schattenNeu();
+  }
   // zusaetze: 'zu', 'nachts', 'offline' beim Rauchalarm. Sie haben keinen Knopf mehr.
   function starte(id, zusaetze = []) {
     const neu = SZENARIEN.find((s) => s.id === id);
@@ -598,6 +605,7 @@ export function neueSimulation(api) {
     leerlauf.stoere(); laeuft = true;
     szenario = { ...(SZENARIEN.find((s) => s.id === id) ?? FREI), id, tempo: 'auto' };
     lebtMit = was;
+    if (id !== 'heim') { nachrichten = []; for (const w in sichtbar) delete sichtbar[w]; zeigeHandys(); } // die Nachrichten des vorigen Szenarios gelten nicht mehr
     const mein = lauf, noch = () => { if (mein !== lauf) throw new Error('abgebrochen'); }, nach = async (p) => { const r = await p; noch(); return r; };
     const steht = () => !pfad.length && !griffe.length && (!markierung.echt || (!markierung.beschaeftigt && (markierung.sitzt !== 'liegt' || l.s.ort === 'bett')));
     const h = {
@@ -887,7 +895,7 @@ export function neueSimulation(api) {
   }
 
   return {
-    schritt, starte, frei, beende, zeigeFilm, griff, gesperrt, bedienung, bediene, druecke, erlebe, legeFeuer, LIVE,
+    schritt, starte, frei, beende, stelleZurueck, zeigeFilm, griff, gesperrt, bedienung, bediene, druecke, erlebe, legeFeuer, LIVE,
     get lebtMit() { return lebtMit; }, get brennt() { return !!l && simApi.brennt(); }, get zufall() { return zufall; },
     loesche() { if (simApi.brennt()) simApi.loesche(); },
     // Schluss mit dem Szenario: Sie steht auf, der Herd geht aus, das Feuer ist weg.

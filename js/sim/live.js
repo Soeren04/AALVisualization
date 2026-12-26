@@ -105,7 +105,7 @@ export const LIVE = [
     h.l.setzeStufe(3); // danach ist alles wieder an
   } },
   { id: 'ausfall', name: 'Sensor fällt aus', satz: 'Das Radar im Bad antwortet nicht mehr.', async tu(h) {
-    h.l.sensorAus('bad'); await h.bis(() => h.gemeldet('Sensor ausgefallen'), 40);
+    h.l.sensorAus('bad'); await h.bis(() => h.gemeldet('Ausgefallen: '), 40);
     await h.pause(10); h.l.sensorAn('bad'); await h.pause(3);
   } },
   { id: 'schlafen', satz: 'Margarete geht schlafen.', leise: 'abend', async tu(h) { await h.inBett(); await h.pause(5); } },
