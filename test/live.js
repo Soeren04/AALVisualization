@@ -39,6 +39,7 @@ const TEILE = [async () => {
 }, async () => {
   waehle('Feuer legen'); pruef(d.body.classList.contains('zuendelt'), 'das Menü fragt nach der Stelle');
   d.querySelector('#zurueck').click(); pruef(!d.body.classList.contains('zuendelt') && w.zustand.ort === 'frei', 'das X bricht das ab');
+  for (let i = 0; i < 2000 && !w.brand.brand; i++) { await bis(() => false, 0.04); await warte(5); } // der Brand baut sich im Leerlauf auf
   sprung = 0; blendet(); pruef(sim.legeFeuer(1.9, 7, 0.4, 'Wohnzimmer') === 'Wohnzimmer', 'im Wohnzimmer brennt es');
   pruef(await bis(() => s().rauchAlarm, 60) !== null, 'der Rauchmelder schlägt an');
   pruef(await bis(() => s().ort === 'draussen' && p.x < 0, 60) !== null, 'Margarete geht aus der Wohnung');
@@ -46,7 +47,9 @@ const TEILE = [async () => {
   const n = await bis(() => /an Claudia: .*Es brennt.*ging die Wohnungstür auf, vielleicht ist sie draußen/.test(texte()), 120);
   pruef(n !== null && n < 20, `Claudia liest nach ${n?.toFixed(0)} s, dass die Wohnungstür aufging: ${sim.protokoll.findLast((x) => /an Claudia/.test(x.text))?.text}`);
   knopf('Feuer löschen').click();
-  pruef(await bis(() => !sim.lebtMit, 90) !== null && s().ort !== 'draussen' && !s().rauchAlarm && !s().tuerOffen && s().herdStrom, 'nach der Entwarnung kommt sie zurück');
+  pruef(await bis(() => !sim.lebtMit, 90) !== null && !s().rauchAlarm && sim.verbrannt && s().ort === 'draussen', `nach dem Löschen ist der Alarm vorbei, Asche und Trümmer bleiben liegen, sie bleibt draußen (${[sim.lebtMit?.id, s().rauchAlarm, sim.verbrannt, s().ort]})`);
+  await bis(() => false, 1); d.querySelector('#schluss').click(); await bis(() => false, 2);
+  pruef(!sim.verbrannt && (w.brand.brand?.frisch ?? true) && s().ort !== 'draussen' && !s().tuerOffen && s().herdStrom, '„Wohnung zurücksetzen“ macht alles wieder heil');
   pruef(s().rauch.size === 0, 'danach blinkt kein Rauchmelder mehr');
   pruef(sprung < 0.12, `dabei springt sie nicht (höchstens ${(sprung * 100).toFixed(0)} cm je Bild)`);
   await erlebt('Nachts ins Bad', 150, 'die Lichter gehen an und wieder aus', [/drei Lichter gehen an/, /liegt wieder im Bett/]);

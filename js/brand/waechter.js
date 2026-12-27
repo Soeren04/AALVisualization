@@ -1,6 +1,6 @@
 // Vergleicht die Bildzeit im Brand mit der kurz davor. Ist das Bild dauerhaft mehr als um die Hälfte langsamer, wird der Brand schlichter,
-// zuletzt übernimmt das einfache Feuer. Gezählt werden nur Bilder, denen ein gezeichnetes voranging.
-const FENSTER = 45, FAKTOR = 1.5, FLUESSIG = 1 / 57;                           // bei 57 Bildern je Sekunde und mehr ist nichts zu tun
+// unter zwölf Bildern je Sekunde übernimmt zuletzt das einfache Feuer. Gezählt werden nur Bilder, denen ein gezeichnetes voranging.
+const FENSTER = 45, FAKTOR = 1.5, FLUESSIG = 1 / 57, ZU_LANGSAM = 1 / 12;                           // bei 57 Bildern je Sekunde und mehr ist nichts zu tun
 
 // Mittel ohne die langsamsten 15 Prozent: Ein einzelner Hänger zählt nicht.
 function mittel(werte) { const s = [...werte].sort((a, b) => a - b); s.length = Math.max(1, Math.ceil(s.length * 0.85)); return s.reduce((a, b) => a + b, 0) / s.length; }
@@ -25,7 +25,7 @@ export function neuerWaechter({ senke, gibAuf }) {
       if (summe < 1.5 || (jetzt.length < FENSTER && summe < 3)) return;
       const m = mittel(jetzt), grenze = Math.max(FLUESSIG, basis * FAKTOR);
       schlecht = m > grenze ? schlecht + (m > grenze * 1.6 ? 2 : 1) : 0;
-      if (schlecht >= 2) { schlecht = 0; if (!senke()) gibAuf(); neu(0.6); } else neu();
+      if (schlecht >= 2) { schlecht = 0; if (!senke() && m > ZU_LANGSAM) gibAuf(); neu(0.6); } else neu();
     },
   };
 }

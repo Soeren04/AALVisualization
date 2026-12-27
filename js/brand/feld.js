@@ -184,7 +184,7 @@ export function* neuesFeld({ daten, einheiten, zone = null }) {
   let zeit = 0, uebrig = 0, geaendert = false, verbrannt = 0;
   const asche = new Float32Array(NX * NY), ereignisse = [];
   const wurf = Math.random;
-  const aus = () => { hitze.fill(0); kohle.fill(0); glut.fill(0); weg.fill(0); grenze.set(hoechstens); alter.fill(0); zustand.fill(0); licht.fill(0); quelle.fill(0); dunst.fill(0); asche.fill(0); schwelle.set(start.schwelle); dauer.set(start.dauer); for (let i = 0; i < N; i++) ort[i] = i; hier.fill(-1); fort.fill(0); brennt.length = glimmt.length = 0; ereignisse.length = 0; zeit = uebrig = verbrannt = loescht = 0; geaendert = true; };
+  const aus = () => { hitze.fill(0); kohle.fill(0); glut.fill(0); weg.fill(0); grenze.set(hoechstens); alter.fill(0); zustand.fill(0); licht.fill(0); quelle.fill(0); dunst.fill(0); asche.fill(0); schwelle.set(start.schwelle); dauer.set(start.dauer); for (let i = 0; i < N; i++) ort[i] = i; hier.fill(-1); fort.fill(0); brennt.length = glimmt.length = 0; ereignisse.length = 0; zeit = uebrig = verbrannt = loescht = naechstes = leer = 0; herd = null; geaendert = true; };
   const kannBrennen = (i) => ((art[i] === STOFF && !hart[i]) || boden[i]) && zustand[i] === 0;
   function zuende(i) { if (loescht || !kannBrennen(i) || geschuetzt(ort[i])) return false; zustand[i] = 1; alter[i] = 0; brennt.push(i); return true; }
   function waerme(i, m) {
@@ -212,8 +212,45 @@ export function* neuesFeld({ daten, einheiten, zone = null }) {
   // Flammen schlagen nur aus dem, was gerade brennt. Ist das Holz außen verkohlt, bleibt Glut.
   const flammt = (i) => (zustand[i] !== 1 ? 0 : Math.min(1, alter[i] * 0.6) * Math.max(0, Math.min(1, (11 + 6 * korn(i + 3) - alter[i]) / 5)) * Math.min(1, (1 - alter[i] / dauer[i]) * 2.5) * (boden[i] ? 0.3 : 1));
 
+  // ---------- Glutnester ----------
+  // An einer Wand, einer Tür oder an Margaretes freiem Weg ginge das Feuer sonst aus, obwohl ringsum noch alles steht. Solange etwas brennen kann,
+  // zündet Glut deshalb das Nächstgelegene wieder an: selten bei großem Feuer, bald, wenn es fast aus ist.
+  let herd = null, naechstes = 0, leer = 0;                                   // herd: wo zuletzt etwas brannte, null: Es schwelt nichts mehr
+  const xy = (i) => [i % NX, (i / REIHE | 0) % NH, i / EBENE | 0];
+  function nest(i, r = 2.3) {
+    const [x, h, y] = xy(i), w = Math.ceil(r);
+    let zahl = 0;
+    for (let b = -w; b <= w; b++) for (let k = -w; k <= w; k++) for (let a = -w; a <= w; a++) if (a * a + b * b + k * k <= r * r && h + k >= 0 && drin(x + a, Math.max(1, h + k), y + b) && zuende(i + a + k * REIHE + b * EBENE)) zahl++;
+    return zahl;
+  }
+  // Durch eine Wand geht es zuletzt. Erst kommt, was im selben Zimmer oder durch die Tür zu erreichen ist.
+  function wandZwischen([a, , b], x, y) {
+    const n = Math.max(Math.abs(x - a), Math.abs(y - b)), k = 10 * REIHE;
+    for (let s = 1; s < n; s++) if (art[(a + (x - a) * s / n | 0) + k + (b + (y - b) * s / n | 0) * EBENE] === FEST) return 900;
+    return 0;
+  }
+  function schwele() {
+    const n = brennt.length, quellen = [];
+    for (let k = 0; k < 10; k++) { const l = glimmt.length && (k % 2 || !n) ? glimmt : brennt; if (l.length) quellen.push(xy(ort[l[(wurf() * l.length) | 0]])); }
+    if (quellen.length) herd = quellen[0]; else quellen.push(herd);
+    let best = 1e9, ziel = -1, von = null;
+    for (let k = 0; k < 700; k++) {
+      const i = stoffe[(wurf() * stoffe.length) | 0];
+      if (!kannBrennen(i) || geschuetzt(ort[i])) continue;
+      const [x, h, y] = xy(ort[i]);
+      for (const q of quellen) { let d = (x - q[0]) ** 2 + (y - q[2]) ** 2 + 0.4 * (h - q[1]) ** 2; if (d < best && (d += wandZwischen(q, x, y)) < best) { best = d; ziel = i; von = q; } }
+    }
+    naechstes = zeit + (n < 80 ? 1.2 : n < 400 ? 2.5 : 5) * (0.7 + 0.6 * wurf());
+    if (ziel < 0) { if (++leer > 6 && !n) herd = null; return; }
+    leer = 0;
+    const [x, h, y] = von, weit = Math.hypot(xy(ort[ziel])[0] - x, xy(ort[ziel])[2] - y) * Z;
+    if (weit > 0.4 && weit < 3) ereignisse.push({ art: 'funke', von: mitte(x + h * REIHE + y * EBENE), nach: mitte(ort[ziel]), hoch: 0.3 + 0.2 * wurf(), dauer: 0.35 + weit * 0.28 });
+    nest(ziel);
+  }
+
   function takt() {
     zeit += TAKT;
+    if (herd && !loescht && brennt.length < 1500 && zeit >= naechstes) schwele();
     // Gelöscht geht das Feuer nicht auf einen Schlag aus, sondern Stelle für Stelle in etwa vier Sekunden.
     if (loescht) loescht += TAKT;
     for (let n = brennt.length - 1; n >= 0; n--) {
@@ -284,19 +321,20 @@ export function* neuesFeld({ daten, einheiten, zone = null }) {
   return {
     art, boden, hart, ort, lichtzelle, flammt, kohle, glut, weg, zustand, vertreter, frei, brennt, licht, asche, ereignisse, LX, LH, LY, mitte, kraftVon, brennbar,
     get zeit() { return zeit; }, get verbrannt() { return verbrannt; },
-    get aktiv() { return brennt.length > 0 || glimmt.length > 0; },
+    get aktiv() { return brennt.length > 0 || glimmt.length > 0 || !!herd; },
     get geaendert() { const g = geaendert; geaendert = false; return g; },
     aus,
     entzuende(x, y, h, r = 0.22) {
       loescht = 0;
-      let zahl = 0, nah = -1, best = 0.8;
-      for (let j = Math.max(0, (y - Y0 - 0.8) / Z | 0); j <= Math.min(NY - 1, (y - Y0 + 0.8) / Z | 0); j++) for (let k = 0; k < NH; k++) for (let i = Math.max(0, (x - X0 - 0.8) / Z | 0); i <= Math.min(NX - 1, (x - X0 + 0.8) / Z | 0); i++) {
+      let zahl = 0, nah = -1, best = 2.5;                                      // steht dort nichts Brennbares, fängt das Nächste an
+      for (let j = Math.max(0, (y - Y0 - 2.5) / Z | 0); j <= Math.min(NY - 1, (y - Y0 + 2.5) / Z | 0); j++) for (let k = 0; k < NH; k++) for (let i = Math.max(0, (x - X0 - 2.5) / Z | 0); i <= Math.min(NX - 1, (x - X0 + 2.5) / Z | 0); i++) {
         const c2 = i + k * REIHE + j * EBENE;
         if (!kannBrennen(c2) || geschuetzt(c2)) continue;
         const e = Math.hypot(X0 + (i + 0.5) * Z - x, Y0 + (j + 0.5) * Z - y, H0 + (k + 0.5) * Z - h);
         if (e < r && zuende(c2)) zahl++; else if (e < best) { best = e; nah = c2; }
       }
-      if (!zahl && nah >= 0 && zuende(nah)) zahl = 1;
+      if (zahl < 4 && nah >= 0) zahl += nest(nah);
+      if (zahl) { herd = xy(nah >= 0 ? nah : zelle(x, h, y)); naechstes = zeit + 2; }
       return zahl;
     },
     // Ein zusammengebrochenes Teil brennt in höchstens zwanzig Sekunden aus, ohne Sprung: Der erreichte Stand bleibt.
@@ -309,7 +347,7 @@ export function* neuesFeld({ daten, einheiten, zone = null }) {
         else if (zustand[i] === 1) { const uebrig = dauer[i] - alter[i], ziel = 9 + 9 * wurf(); if (uebrig > ziel) { const t = alter[i] / dauer[i]; dauer[i] = ziel / (1 - t); alter[i] = t * dauer[i]; } }
       }
     },
-    loesche() { if (!loescht) loescht = TAKT; },
+    loesche() { if (!loescht) loescht = TAKT; herd = null; },
     get geloescht() { return loescht > 0; },
 
     // Türblatt e steht woanders als in Ruhe. nach: Feld mit der Zelle im Raum für jede seiner Zellen, null: wieder in Ruhe
@@ -320,7 +358,7 @@ export function* neuesFeld({ daten, einheiten, zone = null }) {
       if (nach) nach.forEach((c2, n) => { if (art[c2] !== FEST) hier[c2] = e.zellen[n]; });
     },
     tuer(name, geschlossen) { for (const i of oeffnung.get(name) ?? []) zu[i] = geschlossen ? 1 : 0; },
-    schritt(dt) { uebrig = Math.min(uebrig + dt, TAKT * 6); let n = 0; while (uebrig >= TAKT) { uebrig -= TAKT; if (brennt.length || glimmt.length) { takt(); n++; } } return n; },
+    schritt(dt) { uebrig = Math.min(uebrig + dt, TAKT * 6); let n = 0; while (uebrig >= TAKT) { uebrig -= TAKT; if (brennt.length || glimmt.length || herd) { takt(); n++; } } return n; },
     // Werte für die Grafikkarte: r verkohlt, g glüht, b verbrannt
     // russ: Wie tief der Rauch über jedem Fleck des Grundrisses gestanden hat. Das passt in den Kanal für Verbranntes ganz oben in der Decke, die nicht brennt.
     schreibe(ziel, russ) {

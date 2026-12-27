@@ -29,19 +29,22 @@ export function neueFlammen() {
     fragmentShader: `
       uniform float uZeit, uKraft; varying vec2 vUv; varying float vKeim; ${RAUSCHEN}
       void main() {
-        float x = (vUv.x - 0.5) * 2.2, y = vUv.y, k = vKeim * 17.0;
-        float n1 = wolke(vec2(x * 1.5 + k, y * 1.5 - uZeit * (1.5 + vKeim)));
-        float n2 = wolke(vec2(x * 4.0 - k, y * 3.0 - uZeit * 2.9));
-        x += (n1 - 0.5) * 1.7 * y + (n2 - 0.5) * 0.5 * y;
-        float breite = 0.8 * pow(1.0 - y, 0.65) * smoothstep(-0.1, 0.2, y) + 0.001;
-        float f = 1.0 - abs(x) / breite;
-        f += (n2 - 0.5) * 0.9 * y - smoothstep(0.3, 1.0, y + (n1 - 0.5) * 0.9) * 0.9;
-        f *= smoothstep(0.0, 0.25, uKraft);
-        vec3 farbe = mix(vec3(0.62, 0.035, 0.0), vec3(0.95, 0.2, 0.01), smoothstep(0.05, 0.3, f));
-        farbe = mix(farbe, vec3(1.0, 0.45, 0.04), smoothstep(0.28, 0.5, f));
-        farbe = mix(farbe, vec3(1.0, 0.76, 0.27), smoothstep(0.52, 0.85, f * (1.1 - y * 0.7)));
-        float a = smoothstep(0.02, 0.22, f) * 0.82;
-        gl_FragColor = vec4(farbe * a, a * 0.8);
+        // Das Rauschen steigt auf und verzerrt sich selbst, so züngelt die Flamme und reißt oben ab.
+        float x = (vUv.x - 0.5) * 2.2, y = vUv.y, k = vKeim * 17.0, t = uZeit * (1.0 + 0.35 * vKeim);
+        float n1 = wolke(vec2(x * 1.1 + k, y * 1.1 - t * 1.3));
+        float n2 = wolke(vec2(x * 2.6 - k + (n1 - 0.5) * 2.4, y * 1.5 - t * 2.6));
+        float n3 = rauschen(vec2(x * 7.0 + k + (n2 - 0.5) * 4.0, y * 3.2 - t * 6.0));
+        x += (n1 - 0.5) * 1.7 * y + (n2 - 0.5) * 0.6 * y;
+        float f = (1.0 - x * x * 1.9) * (0.62 + 0.38 * vKeim) - y + (n2 - 0.5) * (0.15 + 1.5 * y) + (n3 - 0.5) * (0.06 + 0.32 * y);
+        f *= smoothstep(0.0, 0.25, uKraft) * smoothstep(1.0, 0.82, y) * smoothstep(1.0, 0.78, abs(vUv.x - 0.5) * 2.0);
+        if (f <= 0.0) discard;
+        float fuss = smoothstep(0.0, 0.16, y - 0.06 * n3), schleier = 1.0 - smoothstep(0.0, 0.16, abs(n2 - 0.5 + (n3 - 0.5) * 0.2));
+        float h = clamp(0.18 + f * 1.1 * (1.0 - 0.45 * y) + 0.24 * schleier * smoothstep(0.0, 0.25, f) - 0.28 * y, 0.0, 1.0);
+        vec3 farbe = mix(vec3(0.34, 0.02, 0.0), vec3(0.90, 0.15, 0.008), smoothstep(0.0, 0.24, h));
+        farbe = mix(farbe, vec3(1.0, 0.40, 0.04), smoothstep(0.20, 0.50, h));
+        farbe = mix(farbe, vec3(1.0, 0.70, 0.24), smoothstep(0.50, 0.85, h));
+        float a = smoothstep(0.0, 0.24, f) * fuss * mix(0.14, 0.82, smoothstep(0.05, 0.55, h));
+        gl_FragColor = vec4(farbe * a, a * 0.85);
         #include <colorspace_fragment>
       }`,
   });

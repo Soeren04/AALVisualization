@@ -1,19 +1,20 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=6919d22072';
-import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=6919d22072';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=6919d22072';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=6919d22072';
-import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=6919d22072';
-import { neuerKnopfgang } from './knopf.js?v=6919d22072';
-import { antworten } from './anzeige.js?v=6919d22072';
-import { neuerRauch } from './rauch.js?v=6919d22072';
-import { neueMargarete, SITZE } from './margarete.js?v=6919d22072';
-import { neueTueren } from './tueren.js?v=6919d22072';
-import { neueGriffe } from './griffe.js?v=6919d22072';
-import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=6919d22072';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=6919d22072';
+import { neueLogik, STD, TAG } from './logik.js?v=4bc7e20309';
+import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=4bc7e20309';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=4bc7e20309';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=4bc7e20309';
+import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=4bc7e20309';
+import { neuerKnopfgang } from './knopf.js?v=4bc7e20309';
+import { antworten } from './anzeige.js?v=4bc7e20309';
+import { neuerRauch } from './rauch.js?v=4bc7e20309';
+import { neueFlucht, GEFAHR } from './flucht.js?v=4bc7e20309';
+import { neueMargarete, SITZE } from './margarete.js?v=4bc7e20309';
+import { neueTueren } from './tueren.js?v=4bc7e20309';
+import { neueGriffe } from './griffe.js?v=4bc7e20309';
+import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=4bc7e20309';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=4bc7e20309';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -52,6 +53,7 @@ const GRIFFE = {
 export function neueSimulation(api) {
   const { szene, kamera, daten, geraete, welt, zustand, bewegung, wasser, brand } = api;
   const $ = (s) => document.querySelector(s);
+  const flucht = neueFlucht({ daten, frei: api.frei, raumBei: (x, y) => api.raumBei(x, y, daten), brand: () => brand?.brand?.feld ?? null, ausgang: GRIFFE.tuerAuf.platz });
   let l = null, szenario = FREI, wahl = null, zusatz = new Set(), rauch = null;
   let gang = 1, laeuft = true, tempo = 'auto', eile = null, sprung = null, bremse = 0, lauf = 0, echt = 0, antwortenAlt = '', film = null, filmSpiegel = '';
   let warteschlange = [], spricht = null, sprechRest = 0, wellenUhr = 0, piepUhr = 0;
@@ -59,7 +61,7 @@ export function neueSimulation(api) {
   const sichtbar = {}; // Handy -> Restzeit in Sekunden
 
   // ---------- 3D ----------
-  const tueren = neueTueren(daten, bewegung), griffAn = neueGriffe(bewegung), signale = neueSignale(szene), markierung = neueMargarete(neueMarkierung(api.figur), { tueren: { ...tueren, oeffne(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = true; tueren.oeffne(n); }, schliesse(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = false; tueren.schliesse(n); } }, frei: api.frei, blaetter: () => bewegung.sperren({ x: 99, y: 99 }), griff: griffAn, bringe: fuehreTeil }), spur = neueSpur(), flammen = neueFlammen();
+  const tueren = neueTueren(daten, bewegung), griffAn = neueGriffe(bewegung), signale = neueSignale(szene), markierung = neueMargarete(neueMarkierung(api.figur), { tueren: { ...tueren, oeffne(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = true; tueren.oeffne(n); }, schliesse(n) { const d = durchgang.find((x) => x.name === n); if (d) d.offen = false; tueren.schliesse(n); } }, frei: api.frei, blaetter: () => bewegung.sperren({ x: 99, y: 99 }), griff: griffAn, bringe: fuehreTeil, meide: (x, z) => (!film && l && simApi.brennt() ? Math.max(0, 0.55 - flucht.abstand(x, -z)) : 0) }), spur = neueSpur(), flammen = neueFlammen();
   // Ein Teil, das ihre Hand führt. Der Schatten der Wohnung wird erst neu gerechnet, wenn es steht.
   let gefuehrt = 0;
   function fuehreTeil(n, a) { bewegung.stelle(n, STAND[n] ? sollFuer(a) : a, true); gefuehrt = 2; api.zeichne(); }
@@ -126,6 +128,12 @@ export function neueSimulation(api) {
     // In einer Türöffnung ist sie in keinem Raum, dann zählt der nächste Punkt.
     const raumVon = api.raumBei(...von, daten) ?? (kern.x > 0 ? api.raumBei(...api.PUNKTE[api.naechsterPunkt(...von)], daten) : null), raumNach = RAUM[ort];
     pfad = [];
+    if (!film && simApi.brennt() && kern.x > 0) { // um das Feuer herum oder gar nicht
+      const raus = ort === 'draussen', p = raus ? flucht.hinaus : flucht.weg([x, y]);
+      pfad = (p ?? []).map((q) => welt(...q, 0.03));
+      if (p && raus) pfad.push(ziel);
+      return;
+    }
     if (raumVon !== raumNach) {
       const a = raumVon ? api.naechsterPunkt(...von, raumVon) : 'eingang', b = raumNach ? api.naechsterPunkt(x, y, raumNach) : 'eingang';
       pfad = api.weg(a, b).map((p) => welt(...api.PUNKTE[p], 0.03));
@@ -345,7 +353,10 @@ export function neueSimulation(api) {
   });
 
   // ---------- Handys und Ansage ----------
-  const handys = $('#handys'), sprechblase = $('#ansage');
+  const handys = $('#handys'), sprechblase = $('#ansage'), meldungen = $('#meldungen');
+  // Passen Durchsage und Nachrichten nicht übereinander, rücken sie zusammen.
+  const passe = () => { meldungen.classList.remove('eng'); meldungen.classList.toggle('eng', meldungen.scrollHeight > meldungen.clientHeight + 1); };
+  const mass = new ResizeObserver(() => requestAnimationFrame(passe)); for (const e of [meldungen, handys, sprechblase]) mass.observe(e);
 
   const wartend = (sek) => new Promise((ok) => warter.push({ wann: l.s.zeit + sek, ok }));
   async function tu(f) {
@@ -444,6 +455,7 @@ export function neueSimulation(api) {
     if (drinnen() || !RAUMORT[raum] || l.s.ort === 'draussen' || (!wach() && l.s.ort !== 'bett')) return;
     const da = RAUM[l.s.ort] === raum;
     if (da && l.s.ort === 'bett') return;
+    if (simApi.brennt()) return; // jetzt bringt sie sich nur in Sicherheit
     markenStelle = genau ? [x, y] : api.PUNKTE[api.naechsterPunkt(x, y, raum)];
     // Führt der Weg aus dem gezeigten Teil der Wohnung hinaus, zeigt die Ansicht alles, statt sie verschwinden zu lassen.
     const [zx, zy] = markenStelle, [x0, y0, x1, y1] = api.schnitt(), r = 0.3;
@@ -451,13 +463,17 @@ export function neueSimulation(api) {
     if (da) l.bewegt(true); else l.geh(RAUMORT[raum]);
   }
 
+  let verbrannt = false; // Das Feuer ist aus, Asche und Trümmer liegen noch da
   const simApi = {
     brennt: () => !!rauch?.ort && !rauch.geloescht,
     loesche() { rauch.loesche(); brand?.loesche(); schreibe(l.s.zeit, 'Das Feuer ist aus. Jetzt wird gelüftet.', 'gut'); },
     hahnAuf: () => !!wasser?.offen && !leerlauf.hahnOffen, nass: () => !!wasser?.nass && !wasser.schwappt,
     hahnZu() { wasser.alleZu(); schreibe(l.s.zeit, 'Der Wasserhahn ist zu.', 'info'); },
     hahnAn(b) { const satz = wasser?.dreheAuf(b); if (satz) schreibe(l.s.zeit, satz, 'info'); }, schwappt: () => !!wasser?.schwappt || !!wasser?.laeuftUeber,
-    raeumeAuf() { api.blende(); brand?.zurueck(true); for (const r of [...l.s.rauch]) l.rauchAus(r); rauch = neuerRauch(daten); feuerOrt = null; gerochen = false; api.schattenNeu(); },
+    ohneRauch() { for (const r of [...l.s.rauch]) l.rauchAus(r); rauch = neuerRauch(daten); feuerOrt = null; gerochen = false; flucht.vergiss(); },
+    raeumeAuf() { api.blende(); verbrannt = false; brand?.zurueck(true); simApi.ohneRauch(); api.schattenNeu(); },
+    // Der Rauch zieht ab, das Verbrannte bleibt. Ergebnis: Ist etwas verbrannt?
+    lueften() { if (brand?.brand?.frisch ?? true) return false; verbrannt = true; simApi.ohneRauch(); return true; },
     wische() { wasser.wische(); l.wasserAus(); schreibe(l.s.zeit, 'Der Boden ist wieder trocken.', 'gut'); },
   };
 
@@ -526,7 +542,7 @@ export function neueSimulation(api) {
     sprechblase.hidden = true; signale.leere();
     tempo = tempoNeu; laeuft = true; lauf++;
     rauch = neuerRauch(daten);
-    feuerOrt = null; gerochen = false;
+    feuerOrt = null; gerochen = false; flucht.vergiss(); harrt = false;
     brand?.zurueck(); bewegung.zurueck(); wasser?.zurueck();
     zeigeFaecher(true); schrankweit = 1;
   }
@@ -548,7 +564,7 @@ export function neueSimulation(api) {
   function stelleZurueck() {
     if (!l || film) return;
     api.blende(); frei();
-    brand?.zurueck(true); wasser?.zurueck(true); bewegung.zurueck(true);
+    verbrannt = false; brand?.zurueck(true); wasser?.zurueck(true); bewegung.zurueck(true);
     gleicheAb(); api.schattenNeu();
   }
   // zusaetze: 'zu', 'nachts', 'offline' beim Rauchalarm. Sie haben keinen Knopf mehr.
@@ -585,7 +601,7 @@ export function neueSimulation(api) {
     knopfgang.vergiss(); fertigGegriffen();
     if (simApi.brennt()) simApi.loesche();
     if (l.s.rauchAlarm) l.rauchEntwarnung();
-    if (rauch.ort) simApi.raeumeAuf();
+    if (rauch.ort || verbrannt) simApi.raeumeAuf();
     if (l.s.notfall) l.notfallErledigt();
     for (const n of [...l.s.ausfall]) l.sensorAn(n);
     if (l.s.sperreBis !== null) l.herdFreigeben();
@@ -601,7 +617,7 @@ export function neueSimulation(api) {
     if (!was?.tu || !l || film) return false;
     const vorher = !!lebtMit;
     hoerAuf();
-    if (vorher && id !== 'rauch' && id !== 'heim') ordne();
+    if ((vorher || verbrannt) && id !== 'rauch' && id !== 'heim') ordne();
     leerlauf.stoere(); laeuft = true;
     szenario = { ...(SZENARIEN.find((s) => s.id === id) ?? FREI), id, tempo: 'auto' };
     lebtMit = was;
@@ -613,7 +629,8 @@ export function neueSimulation(api) {
       sturz: STURZ.slice(0, 2), becken: STAND.DETAIL_Bad_Waschtischarmatur_Hebel.platz,
       stunde: () => (l.s.zeit % TAG) / STD, tempo(t) { tempo = t; eile = null; },
       gemeldet: (text) => nachrichten.some((m) => m.text.includes(text)),
-      feuerNah: () => { const p = markierung.gruppe.position; return !!feuerOrt && rauch.orte.has(api.raumBei(p.x, -p.z, daten)) && rauch.glut > 0.15; },
+      feuerNah: () => { const p = markierung.gruppe.position; return !!feuerOrt && (rauch.orte.has(api.raumBei(p.x, -p.z, daten)) || flucht.brennend.has(flucht.raum)) && rauch.glut > 0.15; },
+      fluchtweg: () => { rechneFlucht(); return !!flucht.hinaus; }, weiche, draussen: () => l.s.ort === 'draussen' && markierung.gruppe.position.x < 0,
       geh(ort, platz = null) { ruht = false; if (platz) markenStelle = platz; if (l.s.ort === ort) l.bewegt(true); else l.geh(ort); nachTat(); },
       bis: (wahr, sek) => { nachTat(); ruht = true; return nach(bis(wahr, sek)).then((r) => { ruht = false; return r; }); },
       pause: (sek) => { nachTat(); return nach(bis(() => false, sek)); },
@@ -658,14 +675,47 @@ export function neueSimulation(api) {
   function legeFeuer(x, y, hoehe, raum) {
     if (!l || film || !(raum in rauch.dicke)) return null;
     const schon = simApi.brennt();
-    if (!schon) { if (rauch.ort) simApi.raeumeAuf(); stelleFeuerAn(x, hoehe, -y); gerochen = false; }
+    if (!schon) { if (rauch.ort || verbrannt) simApi.raeumeAuf(); stelleFeuerAn(x, hoehe, -y); gerochen = false; }
     if (raum === 'Kueche' && Math.hypot(x - 0.4, y - 1.45) < 0.45 && l.s.herdStrom) l.herdEin();
-    rauch.entzuende(raum); brand?.entzuende(x, y, hoehe);
+    flucht.lege(x, y); rauch.entzuende(raum); brand?.entzuende(x, y, hoehe);
     schreibe(l.s.zeit, `Es brennt: ${api.RAUMNAMEN[raum]}.`, 'warn');
-    if (lebtMit !== FEUER) erlebe('rauch', false);
+    if (lebtMit !== FEUER) { fertigGegriffen(); erlebe('rauch', false); }
+    wacheFeuer(1);
     return raum;
   }
   let feuerOrt = null;
+  // ---------- Margarete und das Feuer ----------
+  // Sie geht hinaus, solange der Weg frei ist. Sonst bleibt sie weit weg vom Feuer. Kommt es in ihren Raum, fängt alles von vorn an, bevor etwas passiert.
+  let harrt = false, fluchtUhr = 0; // harrt: Der Weg hinaus ist versperrt, sie wartet in einem Raum, in dem es nicht brennt
+  const rechneFlucht = () => { const p = markierung.gruppe.position; flucht.rechne(p.x, -p.z); };
+  // Bleibt, wo sie ist. Die Logik erfährt, in welchem Raum das ist.
+  function bleib() {
+    fertigGegriffen(); knopfgang.vergiss(); pfad = [];
+    const p = markierung.gruppe.position, ort = RAUMORT[flucht.raum];
+    if (!ort || RAUM[l.s.ort] === flucht.raum) return;
+    l.geh(ort); markenOrt = ort; markenStelle = null; kern.copy(p);
+  }
+  // So weit weg vom Feuer wie möglich. Ergebnis: Gibt es so einen Platz?
+  function weiche() {
+    rechneFlucht();
+    const z = flucht.zuflucht();
+    if (!z) { api.zuNah(); return false; }
+    harrt = true; fertigGegriffen();
+    const ort = RAUMORT[z.raum];
+    if (l.s.ort !== ort) l.geh(ort); else l.bewegt(true);
+    markenOrt = ort; markenStelle = null;
+    setzeMarke(ort, false, z.platz); nachTat();
+    return true;
+  }
+  function wacheFeuer(dt) {
+    if (film || !l || !simApi.brennt() || kern.x < 0) { harrt = false; return; }
+    if ((fluchtUhr -= dt) > 0) return;
+    fluchtUhr = 0.3;
+    rechneFlucht();
+    const p = markierung.gruppe.position, hier = flucht.brennend.has(flucht.raum), da = flucht.raum === RAUM[l.s.ort] || !pfad.length;
+    if (flucht.nah < GEFAHR || (hier && !flucht.hinaus && ((harrt && da) || !flucht.zuflucht()))) { api.zuNah(); return; }
+    if (pfad.length && flucht.versperrt([[p.x, -p.z], ...pfad.map((q) => [q.x, -q.z])])) bleib();
+  }
   function stelleFeuer(raum) {
     const [moebel, hoehe] = HERD[raum], o = szene.getObjectByName(moebel);
     const m = o ? new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()) : welt(...PLATZ[raum.toLowerCase()]);
@@ -681,7 +731,7 @@ export function neueSimulation(api) {
   function entzuende(raum) {
     stelleFeuer(raum);
     if (raum === 'Kueche' && !zusatz.has('nachts')) l.herdEin();
-    rauch.entzuende(raum); brand?.entzuende(feuerOrt.x, -feuerOrt.z, feuerOrt.y);
+    flucht.lege(feuerOrt.x, -feuerOrt.z); rauch.entzuende(raum); brand?.entzuende(feuerOrt.x, -feuerOrt.z, feuerOrt.y);
     if (zusatz.has('zu') && raum !== 'Flur') { rauch.zu.add(raum); tuer(raum, false); }
   }
   // Springt zügig bis zur nächsten Wirkung, das ist zugleich der Knopf für "niemand reagiert".
@@ -730,7 +780,7 @@ export function neueSimulation(api) {
     if (neu) {
       lauf++; warter = []; fertigGegriffen(); warteschlange = []; spricht = null; sprechblase.hidden = true; nachrichten = []; ringe = []; pfad = []; sprung = null;
       for (const w in sichtbar) delete sichtbar[w];
-      zeigeHandys(); signale.leere(); knopfgang.vergiss(); leerlauf.vergiss(); wasser?.zurueck(true); brand?.zurueck(true);
+      zeigeHandys(); signale.leere(); knopfgang.vergiss(); leerlauf.vergiss(); wasser?.zurueck(true); verbrannt = false; brand?.zurueck(true);
       if (!weiter) bewegung.zurueck();
       film = v; filmSpiegel = '';
       feuerOrt = null;
@@ -792,11 +842,12 @@ export function neueSimulation(api) {
       laufeZeit(dt * gang);
     }
     if (!film) {
+      wacheFeuer(dt);
       lebe(dt);
       if (hand && !hand.schritt(Math.min(0.05, dt)) && hand) hand = null;
       greifWeiter(dt);
       horche(dt);
-      const kommt = zufall.schritt(dt, { frei: api.zufaellig() && szenario === FREI && laeuft && !griffe.length && !knopfgang.phase && l.s.ort !== 'draussen' && !l.s.notfall && !l.s.rauchAlarm && !simApi.brennt() && !simApi.hahnAuf(), stunde: (l.s.zeit % TAG) / STD, imBett: l.s.ort === 'bett', s: l.s });
+      const kommt = zufall.schritt(dt, { frei: api.zufaellig() && szenario === FREI && laeuft && !griffe.length && !knopfgang.phase && l.s.ort !== 'draussen' && !l.s.notfall && !l.s.rauchAlarm && !simApi.brennt() && !verbrannt && !simApi.hahnAuf(), stunde: (l.s.zeit % TAG) / STD, imBett: l.s.ort === 'bett', s: l.s });
       if (kommt) erlebe(kommt.id);
       raeumeHandys(dt);
       if ((standUhr -= dt) <= 0) { standUhr = 0.25; zeigeStand(); }
@@ -836,7 +887,7 @@ export function neueSimulation(api) {
   function freiFuerSie() {
     const p = markierung.gruppe.position, imBett = p.y > 0.3, wege = pfad.map((q) => [q.x, -q.z]), [x, y] = wege.at(-1) ?? [p.x, -p.z];
     if (p.x < 0 && x < 0) return null;
-    const hinaus = x < 0 ? [] : [...api.weg(api.naechsterPunkt(x, y, api.raumBei(x, y, daten)), 'eingang').map((n) => api.PUNKTE[n]), GRIFFE.tuerAuf.platz, PLATZ.draussen];
+    const hinaus = x < 0 || !flucht.hinaus ? [] : [...flucht.hinaus, GRIFFE.tuerAuf.platz, PLATZ.draussen]; // versperrt das Feuer den Weg schon, bleibt nur ihr Platz frei
     return { x: p.x, y: -p.z, traegt: !!markierung.liegt || !!markierung.sitzt || p.y < 0, stehtAuf: imBett && l.s.ort !== 'bett', weg: [...(imBett ? [PLATZ.bettkante] : []), ...wege, ...hinaus] };
   }
   function nebel() {
@@ -897,7 +948,7 @@ export function neueSimulation(api) {
 
   return {
     schritt, starte, frei, beende, stelleZurueck, zeigeFilm, griff, gesperrt, bedienung, bediene, druecke, erlebe, legeFeuer, LIVE,
-    get lebtMit() { return lebtMit; }, get brennt() { return !!l && simApi.brennt(); }, get zufall() { return zufall; },
+    get lebtMit() { return lebtMit; }, get brennt() { return !!l && simApi.brennt(); }, get verbrannt() { return verbrannt; }, get zufall() { return zufall; },
     loesche() { if (simApi.brennt()) simApi.loesche(); },
     // Schluss mit dem Szenario: Sie steht auf, der Herd geht aus, das Feuer ist weg.
     brichAb() { if (!lebtMit) return; hoerAuf(); ordne(); leerlauf.stoere(); if (l.s.ort === 'draussen') erlebe('heim'); },

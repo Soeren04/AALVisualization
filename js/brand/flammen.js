@@ -1,6 +1,6 @@
 // Wo Flammen stehen: Was in einem Würfel von etwa 30 cm gerade brennt, trägt zusammen eine Flamme. Ihre Höhe folgt der Kraft des Feuers ringsum.
 // Nachbarn stehen so dicht, dass sie sich überlappen, und der Shader formt alle aus demselben Rauschen. So wird aus ihnen eine Feuerfront.
-import { X0, Y0, H0, Z, NX, NH, NY } from './feld.js?v=6919d22072';
+import { X0, Y0, H0, Z, NX, NH, NY } from './feld.js?v=4bc7e20309';
 
 const BX = Math.ceil(NX / 3), BH = Math.ceil(NH / 4), BY = Math.ceil(NY / 3), EB = BX * BH, NB = EB * BY, EBENE = NX * NH, TAKT = 0.1;
 const wurf = () => Math.random();
@@ -35,7 +35,7 @@ export function neueFlammen({ feld, zone, decke }) {
       const x = X0 + (sx[b] / kraft[b] + 0.5) * Z, y = Y0 + (sy[b] / kraft[b] + 0.5) * Z, h = Math.max(0, H0 + (sh[b] / kraft[b] + 0.5) * Z - 0.12), frei = decke - h;
       const H = innen ? Math.min(hoch[b], Math.max(0.3, frei * 1.04)) : Math.min(hoch[b], frei + 0.35);
       let p = flammen.get(b);
-      if (!p) flammen.set(b, p = { b, x, y, h, hoehe: H * 0.5, breite: 0.5, da: 0, keim: wurf() * 40, kraft: 0.4 });
+      if (!p) flammen.set(b, p = { b, x, y, h, hoehe: H * 0.5, breite: 0.5, da: 0, keim: wurf() * 40, kraft: 0.4, wuchs: 0.78 + 0.44 * wurf(), takt: 3 + 4 * wurf() });
       Object.assign(p, { soll: 1, zx: x, zy: y, zh: h, zH: H });
     }
   }

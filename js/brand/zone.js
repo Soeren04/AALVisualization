@@ -1,7 +1,7 @@
 // Was der Brand frei lässt: Margaretes Platz, das Möbel, auf dem sie liegt oder sitzt, und ihr Weg bis zur Wohnungstür. Dort brennt nichts und dort liegt nichts.
-import { Z, X0, Y0, NX, NY } from './feld.js?v=6919d22072';
+import { Z, X0, Y0, NX, NY } from './feld.js?v=4bc7e20309';
 
-const WEG = 0.55, PLATZ = 0.6, LIEGT = 1, MOEBEL = 0.12, WEIT = 9, NAH = 1.5, RUHT = 1;   // Meter: so weit reicht der freie Streifen um Weg, Platz und Möbel. NAH: so weit weg von ihr bleiben Flammen, wenn sie geht oder steht, RUHT: wenn sie liegt oder sitzt
+const WEG = 0.8, PLATZ = 0.6, LIEGT = 1, MOEBEL = 0.12, WEIT = 9, NAH = 1.5, RUHT = 1;   // Meter: so weit reicht der freie Streifen um Weg, Platz und Möbel. NAH: so weit weg von ihr bleiben Flammen, wenn sie geht oder steht, RUHT: wenn sie liegt oder sitzt
 
 // einheiten: Teile der Wohnung mit ihrer Ruhelage
 export function neueZone(einheiten) {

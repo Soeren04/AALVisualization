@@ -1,5 +1,5 @@
 // Was Leiste und Handys zeigen, ohne Bildschirm und 3D. So lässt es sich in test/ablaeufe.js prüfen.
-import { uhr } from './logik.js?v=6919d22072';
+import { uhr } from './logik.js?v=4bc7e20309';
 
 const LICHT = { schlafzimmer: 'Schlafzimmer', flur: 'Flur', bad: 'Bad' };
 
@@ -24,7 +24,7 @@ export function systemstand(l) {
 export function antworten(m, s) {
   const a = [];
   if (m.thema === 'rauch' && m.an === 'Claudia' && s.rauchAlarm) { a.push(['Entwarnung', (x) => x.rauchEntwarnung()]); if (s.rauchGemeldet && !s.rauchReagiert) a.push(['Ich kümmere mich', (x) => x.claudiaKuemmert()]); }
-  if (m.thema === 'rauch' && m.an === 'Ingrid M.' && s.rauchAlarm && s.rauchGemeldet && !s.rauchReagiert) a.push(['Ich gehe hin', (x) => x.ingridKommt()]);
+  if (m.thema === 'rauch' && m.an === 'Ingrid M.' && s.rauchAlarm && s.rauchGemeldet && !s.rauchReagiert) a.push(['Ich kümmere mich', (x) => x.ingridKommt()]);
   if (m.thema === 'notfall' && s.notfall) {
     if (m.an === 'Claudia' && s.notfall.stufe >= 2 && !s.notfall.wer) a.push(['Ich kümmere mich', (x) => x.claudiaKuemmert()]);
     if (m.an === 'Ingrid M.' && s.notfall.stufe === 3) { if (!s.notfall.wer) a.push(['Ich gehe hin', (x) => x.ingridKommt()]); a.push(['Ich komme nicht hinein', (x) => x.ingridKommtNichtRein()]); }

@@ -2,28 +2,28 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { platzhalter } from './platzhalter.js?v=6919d22072';
-import { GERAETE } from './geraete.js?v=6919d22072';
-import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=6919d22072';
-import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=6919d22072';
-import { neuesBlaettern, stelleBei } from './blaettern.js?v=6919d22072';
-import { neueFigur } from './figur.js?v=6919d22072';
-import { FILM, WEITERE } from './sim/film.js?v=6919d22072';
-import { standflaechen, nachWand } from './zerlegen.js?v=6919d22072';
-import { neueBewegung } from './bewegung.js?v=6919d22072';
-import { neueLeuchten } from './leuchten.js?v=6919d22072';
-import { neueDinge } from './dinge.js?v=6919d22072';
-import { klang } from './klang.js?v=6919d22072';
-import { neuesAnfassen } from './anfassen.js?v=6919d22072';
-import { neueBuendel } from './buendeln.js?v=6919d22072';
-import { neuerSchrank } from './ki/schrank.js?v=6919d22072';
-import { neueSimulation } from './sim/simulation.js?v=6919d22072';
-import { neueSchattenkarte } from './schattenkarte.js?v=6919d22072';
-import { sparlader, gepackt, ladeBild, bilderVon } from './sparbild.js?v=6919d22072';
-import { neuesWasser } from './wasser/wasser.js?v=6919d22072';
-import { neuerAnschluss } from './brand/anschluss.js?v=6919d22072';
-import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=6919d22072';
-import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=6919d22072';
+import { platzhalter } from './platzhalter.js?v=4bc7e20309';
+import { GERAETE } from './geraete.js?v=4bc7e20309';
+import { PUNKTE, WEGE, START, RAUMNAMEN, AUGENHOEHE } from './orte.js?v=4bc7e20309';
+import { neuerSchnitt, rahme, dazwischen, mische, UEBERSICHT, GANZ, WEIT } from './kamera.js?v=4bc7e20309';
+import { neuesBlaettern, stelleBei } from './blaettern.js?v=4bc7e20309';
+import { neueFigur } from './figur.js?v=4bc7e20309';
+import { FILM, WEITERE } from './sim/film.js?v=4bc7e20309';
+import { standflaechen, nachWand } from './zerlegen.js?v=4bc7e20309';
+import { neueBewegung } from './bewegung.js?v=4bc7e20309';
+import { neueLeuchten } from './leuchten.js?v=4bc7e20309';
+import { neueDinge } from './dinge.js?v=4bc7e20309';
+import { klang } from './klang.js?v=4bc7e20309';
+import { neuesAnfassen } from './anfassen.js?v=4bc7e20309';
+import { neueBuendel } from './buendeln.js?v=4bc7e20309';
+import { neuerSchrank } from './ki/schrank.js?v=4bc7e20309';
+import { neueSimulation } from './sim/simulation.js?v=4bc7e20309';
+import { neueSchattenkarte } from './schattenkarte.js?v=4bc7e20309';
+import { sparlader, gepackt, ladeBild, bilderVon } from './sparbild.js?v=4bc7e20309';
+import { neuesWasser } from './wasser/wasser.js?v=4bc7e20309';
+import { neuerAnschluss } from './brand/anschluss.js?v=4bc7e20309';
+import { vorbereite, neuerStil } from '../stile/daten/stil.js?v=4bc7e20309';
+import { hindernisse, gehe, schiebe, raumBei } from './kollision.js?v=4bc7e20309';
 
 const { laden } = window;
 const $ = (s) => document.querySelector(s);
@@ -841,10 +841,10 @@ menue.addEventListener('click', () => {
   liste.append(neu);
   liste.hidden = false; menue.setAttribute('aria-expanded', 'true');
 });
-schluss.addEventListener('click', () => { schluss.blur(); if (simulation.brennt) simulation.loesche(); else simulation.brichAb(); });
+schluss.addEventListener('click', () => { schluss.blur(); if (simulation.brennt) simulation.loesche(); else if (simulation.verbrannt) stelleZurueck(); else simulation.brichAb(); });
 // Was gerade läuft, lässt sich hier beenden.
 function zeigeSchluss() {
-  const text = simulation.film ? '' : simulation.brennt ? 'Feuer löschen' : simulation.lebtMit?.satz && simulation.lebtMit.id !== 'rauch' ? 'Beenden' : '';
+  const text = simulation.film ? '' : simulation.brennt ? 'Feuer löschen' : simulation.verbrannt ? 'Wohnung zurücksetzen' : simulation.lebtMit?.satz && simulation.lebtMit.id !== 'rauch' ? 'Beenden' : '';
   if (schluss.textContent !== text) { schluss.textContent = text; schluss.hidden = !text; }
 }
 // Das nächste, was man anklickt, brennt.
@@ -877,10 +877,10 @@ function zeigeRufe() {
   }
 }
 // Die Wohnung ist danach so wie beim Öffnen, die Ansicht bleibt.
-function stelleZurueck() {
+function stelleZurueck(satz = 'Die Wohnung ist zurückgesetzt.') {
   schliesseKarte(); schliesseMenue(); dinge.lege(true);
   simulation.stelleZurueck(); leuchten.aus();
-  sage('Die Wohnung ist zurückgesetzt.');
+  sage(satz);
 }
 function spiele(id) {
   schliesseKarte(); schliesseMenue();
@@ -1393,6 +1393,8 @@ simulation = neueSimulation({
   karteNeu, blende, ruhig, figur, sage, schnitt: () => jetzt.schnitt, schnittTeil: () => !zustand.innen && jetzt.schnitt !== GANZ,
   weite() { if (zustand.modus === 'ansicht') { zustand.ansicht = 'uebersicht'; fahre(lageZu('uebersicht')); } },
   // Von selbst passiert nur etwas, wenn man gerade in der Wohnung zusieht.
+  // Das Feuer kommt ihr zu nah: Bevor etwas passiert, ist alles wieder wie vorher.
+  zuNah() { stelleZurueck('Bevor das Feuer Margarete erreicht, beginnt alles von vorn.'); },
   zufaellig: () => zustand.ort === 'frei' && !schrank?.phase && !dinge.inHand && !zuendelt && liste.hidden && !document.hidden,
   fahreZu(szenario) { zustand.ansicht = szenario.id; if (zustand.modus === 'ansicht') fahre(lageZu(szenario.id)); },
 });

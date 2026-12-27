@@ -7,9 +7,9 @@
 //   brand.einfach                            // 1: Es brennt das einfache Feuer, 0: der Brand. Dazwischen lösen sie sich weich ab.
 //   brand.vorBild();                         // vor jedem Bild, wenn alle Teile an ihrem Platz stehen
 //   brand.loesche();  brand.zurueck(sofort);  brand.qualitaet('hoch');
-import { neueHaut, neueFeuerstelle } from './brand.js?v=6919d22072';
-import { neueTeile } from './teile.js?v=6919d22072';
-import { neuerWaechter } from './waechter.js?v=6919d22072';
+import { neueHaut, neueFeuerstelle } from './brand.js?v=4bc7e20309';
+import { neueTeile } from './teile.js?v=4bc7e20309';
+import { neuerWaechter } from './waechter.js?v=4bc7e20309';
 
 // schattenNeu(): zeichnet die Schatten der ganzen Wohnung neu, wenn etwas fällt oder verschwindet. lichter(): alle Punktlichter oder null, solange sie noch nicht stehen. haengt(o, mitte): Hängt das Teil an einer Wand? ferne: Materialien der Landschaft, sie brennen nicht
 export function neuerAnschluss({ szene, kamera, renderer, daten, netze, bewegung, dinge, leuchten, stil, ferne = new Set(), ruhig, handy, haengt, lichter, aussehen, schattenNeu }) {
@@ -67,15 +67,15 @@ export function neuerAnschluss({ szene, kamera, renderer, daten, netze, bewegung
   const stelleStufe = () => { const n = Math.min(soll, grenze); if (n !== stufe) feuer.stufe(stufe = n); };
   const waechter = neuerWaechter({
     senke() { if (stufe <= 0) return false; grenze = stufe - 1; stelleStufe(); return true; },
-    gibAuf() { aufgegeben = true; zurueck(); }, // Dabei bleibt es, bis die Seite neu geladen wird.
+    gibAuf() { aufgegeben = true; zurueck(); }, // Beim nächsten Feuer bekommt der Brand eine neue Chance, dann gleich in der schlichtesten Stufe.
   });
 
   return {
     einheiten, waechter, bereiteVor: feuer.bereiteVor,
     get einfach() { return einfach; }, get stufe() { return stufe; }, get aufgegeben() { return aufgegeben; }, get zone() { return feuer.zone; },
-    get brand() { return feuer.brand; }, get laeuft() { return feuer.laeuft; }, get glut() { return feuer.glut; },
+    get brand() { return feuer.brand; }, get laeuft() { return feuer.laeuft; }, get frisch() { return feuer.frisch; }, get glut() { return feuer.glut; },
     steht: (name) => !einheiten.some((e) => e.phase && name.startsWith(e.name)),
-    entzuende(x, y, h, r) { if (!aufgegeben) feuer.entzuende(x, y, h, r); },
+    entzuende(x, y, h, r) { if (feuer.frisch) aufgegeben = false; if (!aufgegeben) feuer.entzuende(x, y, h, r); },
     vorBild() { gezeichnet = true; feuer.vorBild(); },
     loesche: feuer.loesche,
     // echt: vergangene Zeit, dt: null, wenn die Simulation steht. sie(): Platz von Margarete { x, y, traegt, weg } oder null, traegt: Sie liegt oder sitzt.

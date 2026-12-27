@@ -7,13 +7,13 @@
 //   feuer.loesche();                                       // aus in etwa vier Sekunden, Verkohltes und Trümmer bleiben
 //   feuer.zurueck();                                       // weich in gut einer Sekunde, zurueck(true) sofort
 import * as THREE from 'three';
-import { neuerZusatz, rauschwuerfel } from '../oberflaeche.js?v=6919d22072';
-import { neuesFeld, Z, X0, Y0, H0, NX, NH, NY } from './feld.js?v=6919d22072';
-import { neueFlammen } from './flammen.js?v=6919d22072';
-import { neueMoebel } from './moebel.js?v=6919d22072';
-import { neueRauchschicht } from './rauch.js?v=6919d22072';
-import { neueTruemmer } from './truemmer.js?v=6919d22072';
-import { neueZone } from './zone.js?v=6919d22072';
+import { neuerZusatz, rauschwuerfel } from '../oberflaeche.js?v=4bc7e20309';
+import { neuesFeld, Z, X0, Y0, H0, NX, NH, NY } from './feld.js?v=4bc7e20309';
+import { neueFlammen } from './flammen.js?v=4bc7e20309';
+import { neueMoebel } from './moebel.js?v=4bc7e20309';
+import { neueRauchschicht } from './rauch.js?v=4bc7e20309';
+import { neueTruemmer } from './truemmer.js?v=4bc7e20309';
+import { neueZone } from './zone.js?v=4bc7e20309';
 
 // Flammen, Rauchballen, Trümmer, Felder je Sekunde, Schatten alle … Sekunden, Schatten solange ein Möbel fällt, Schritte durch den Rauch
 const STUFEN = [[16, 6, 50, 4, 4, 0.8, 7], [26, 10, 80, 5, 4, 0.4, 9], [38, 14, 120, 6, 3, 0.2, 11], [54, 20, 170, 8, 2.5, 0.1, 14], [76, 28, 230, 10, 2, 0.06, 18], [100, 38, 300, 10, 1.5, 0.03, 26]];
@@ -218,7 +218,7 @@ export function* neuerBrand({ haut, szene, kamera, renderer, daten, einheiten, l
           vec3 zu = normalize(cameraPosition - lage.xyz), schirm = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
           vec3 oben = normalize(mix(vec3(0.0, 1.0, 0.0), schirm, mix(0.55, 0.12, uInnen))), seite = normalize(cross(oben, zu));
           vP += seite * p.x * lage.w + oben * uv.y * art.w;
-          vec4 m = viewMatrix * vec4(vP, 1.0), nah = projectionMatrix * vec4(m.xyz * (1.0 - min(0.5, 0.45 / length(m.xyz))), 1.0);
+          vec4 m = viewMatrix * vec4(vP, 1.0), nah = projectionMatrix * vec4(m.xyz * (1.0 - min(0.5, 0.72 / length(m.xyz))), 1.0);
           gl_Position = projectionMatrix * m;
           gl_Position.z = nah.z / nah.w * gl_Position.w;                      // Nur die Tiefe rückt vor: Möbelkanten schneiden die Flamme nicht hart ab.
         } else {
@@ -245,35 +245,37 @@ export function* neuerBrand({ haut, szene, kamera, renderer, daten, einheiten, l
       void main() {
         if (vArt.x < 0.5) {
           // Alle Flammen lesen dasselbe Rauschen am selben Ort im Raum. Wo sich zwei überdecken, passen ihre Zungen zusammen.
-          float t = uZeit * uTempo, y = vUv.y, x = (vUv.x - 0.5) * 2.0, gross = smoothstep(0.45, 1.1, vArt.w);
-          vec4 n1 = rausch(vec3(vP.x * 0.55, vP.y * 0.32 - t * 0.42, vP.z * 0.55));
-          x += (n1.r - 0.5) * 0.9 * y;
-          float rand = 1.0 - x * x;
-          if (rand - y < -0.75) discard;
-          vec3 q = vP + (n1.gbr - 0.5) * vec3(0.30, 0.0, 0.30) * (0.25 + y);
-          vec4 zunge = rausch(vec3(q.x * 0.95, t * 0.11, q.z * 0.95)), fein = rausch(vec3(q.x * 2.1 + 0.4, t * 0.17, q.z * 2.1));
-          vec4 n2 = gross > 0.99 ? rausch(vec3(q.x * 1.5, q.y * 0.55 - t * 1.0, q.z * 1.5)) : mix(rausch(vec3(q.x * 2.6, q.y * 1.1 - t * 1.25, q.z * 2.6)), rausch(vec3(q.x * 1.5, q.y * 0.55 - t * 1.0, q.z * 1.5)), gross);
-          float hoch = rand * (0.30 + 0.78 * smoothstep(0.36, 0.64, mix(fein.r, zunge.r, gross)));
-          float f = hoch - y + (n2.r - 0.5) * (0.25 + 1.15 * y) + (n2.g - 0.5) * (0.12 + 0.60 * y);
-          f -= 0.55 * smoothstep(0.52, 0.34, mix(1.0, zunge.g * 0.6 + n1.b * 0.4, gross)) * smoothstep(0.05, 0.35, y);  // Lücken zwischen den Zungen, quer durch die ganze Front
-          f *= smoothstep(1.0, 0.86, y) * smoothstep(1.0, 0.84, abs(vUv.x - 0.5) * 2.0);
+          // Das Rauschen steigt auf, das feine schneller als das grobe, und verzerrt sich dabei selbst: So rollt sich die Flamme ein und reißt oben ab.
+          float t = uZeit * uTempo, y = vUv.y, x = (vUv.x - 0.5) * 2.0;
+          vec4 n1 = rausch(vec3(vP.x * 0.60, vP.y * 0.30 - t * 0.36, vP.z * 0.60));
+          if (1.0 - x * x - y < -0.95) discard;
+          vec4 n2 = rausch(vec3(vP.x * 1.4, vP.y * 0.62 - t * 1.0, vP.z * 1.4) + (n1.gbr - 0.5) * 0.25);
+          vec3 q = vP + ((n1.rgb - 0.5) * 0.55 + (n2.rgb - 0.5) * 0.30) * vec3(1.0, 0.6, 1.0) * (0.15 + y) * min(1.0, vArt.w);
+          vec4 n3 = rausch(vec3(q.x * 1.9, q.y * 0.52 - t * 1.05, q.z * 1.9)), n4 = rausch(vec3(q.x * 4.2, q.y * 1.15 - t * 2.5, q.z * 4.2));
+          x += ((n1.r - 0.5) * 1.1 + (n2.r - 0.5) * 0.5) * y;
+          float saeule = rausch(vec3(q.x * 1.05 + 0.3, t * 0.13, q.z * 1.05)).r;                                                 // wo gerade eine hohe Zunge steht
+          float f = (1.0 - x * x) * (0.28 + 0.85 * smoothstep(0.34, 0.66, saeule)) - y + (n3.r - 0.5) * (0.20 + 1.50 * y) + (n4.g - 0.5) * (0.08 + 0.55 * y);
+          f *= smoothstep(1.0, 0.84, y) * smoothstep(1.0, 0.80, abs(vUv.x - 0.5) * 2.0);
           if (uInnen > 0.5) f *= smoothstep(${(DECKE + 0.08).toFixed(2)}, ${(DECKE - 0.06).toFixed(2)}, vP.y);
           if (f <= 0.0) discard;
           // Hinter einer Wand bleibt die Flamme unsichtbar, auch wenn ihre Tiefe vorgerückt ist.
           vec3 zu = normalize(cameraPosition - vP);
-          for (float s = 0.1; s < 0.46; s += 0.1) { vec3 p = vP + zu * s; if (p.y < 2.4 && schicht(p).g > 0.6) discard; }
-          float fuss = smoothstep(0.0, 0.30, vUv.y * max(1.0, vArt.w) - 0.02 - 0.22 * (n2.b - 0.3));     // durchscheinender Ansatz
-          vec4 n4 = rausch(vec3(vP.x * 1.9 + n1.g * 0.3, vP.y * 0.62 - t * 1.05, vP.z * 1.9));                                  // dunkle Züge im Inneren
-          float h = clamp(f * 1.05 * (0.45 + 0.55 * fuss) + 0.06 + 0.10 * vFarbe.x - 1.2 * smoothstep(0.42, 0.68, n4.g) * (0.30 + 0.70 * y) - 0.55 * (n4.r - 0.42), 0.0, 1.0);
-          vec3 c = mix(vec3(0.24, 0.014, 0.001), vec3(0.80, 0.12, 0.008), smoothstep(0.0, 0.18, h));
-          c = mix(c, vec3(1.0, 0.33, 0.030), smoothstep(0.14, 0.46, h));
-          c = mix(c, vec3(1.0, 0.64, 0.17), smoothstep(0.48, 0.95, h));
-          float a = smoothstep(0.0, 0.20, f) * fuss * vArt.z * uAus * mix(0.14, 0.84, smoothstep(0.02, 0.45, h));
+          for (float s = 0.1; s < 0.74; s += 0.12) { vec3 p = vP + zu * s; if (p.y < 2.4 && schicht(p).g > 0.6) discard; }
+          float fuss = smoothstep(0.0, 0.26, y * vArt.w - 0.01 - 0.20 * (n4.b - 0.35));                                          // durchscheinender Ansatz
+          // Heiß ist es unten und in dünnen hellen Schleiern, dazwischen sieht man durch die Flamme hindurch. Nach oben kühlt sie ab.
+          float schleier = 1.0 - smoothstep(0.0, 0.17, abs(n3.g - 0.5 + (n4.r - 0.5) * 0.3)), hohl = smoothstep(0.54, 0.34, n3.b * 0.5 + n2.g * 0.5);
+          float h = clamp(0.20 + 0.10 * vFarbe.x + 0.95 * f * (1.0 - 0.45 * y) + 0.30 * schleier * smoothstep(0.0, 0.25, f) - 0.45 * hohl * (0.35 + y) - 0.30 * y, 0.0, 1.0);
+          vec3 c = mix(vec3(0.30, 0.018, 0.001), vec3(0.88, 0.13, 0.008), smoothstep(0.0, 0.24, h));
+          c = mix(c, vec3(1.0, 0.36, 0.035), smoothstep(0.20, 0.50, h));
+          c = mix(c, vec3(1.0, 0.66, 0.20), smoothstep(0.48, 0.80, h));
+          c = mix(c, vec3(1.0, 0.86, 0.52), smoothstep(0.80, 1.0, h));
+          c = mix(vec3(0.30, 0.12, 0.16), c, 0.70 + 0.30 * fuss);                                                                // ein Hauch Blau am Ansatz
+          float a = smoothstep(0.0, 0.26, f) * fuss * vArt.z * uAus * mix(0.12, 0.80, smoothstep(0.05, 0.60, h));
           // Im Rauch leuchtet sie nur noch matt und rötlich. Von oben liegt die ganze Schicht darüber.
           float d = schicht(vP).r * 2.0, darin = uInnen > 0.5 ? max(0.0, vP.y - (2.45 - d)) * 0.9 : max(0.0, d - 0.25) * 0.55, trueb = exp(-darin);
           c *= mix(vec3(0.62, 0.40, 0.30), vec3(1.0), trueb); a *= mix(0.62, 1.0, trueb);
           if (a < 0.01) discard;
-          gl_FragColor = vec4(c * a * (0.95 + 0.35 * h), a);
+          gl_FragColor = vec4(c * a * (0.95 + 0.55 * h), a * 0.92);
         } else {
           vec4 t = bild(tQualm, vec2(8.0, 6.0), vArt.y);
           float a = smoothstep(0.04, 0.8, t.r * 1.3) * vArt.z * uAus * smoothstep(1.0, 0.35, length(vUv - 0.5) * 2.0);
@@ -331,7 +333,7 @@ export function* neuerBrand({ haut, szene, kamera, renderer, daten, einheiten, l
       if (p.keim !== undefined) {
         const auf = weich(0, 1, p.da), schutz = weich(-0.02, 0.08, zone.bei(p.x, p.y));
         aLage.setXYZW(n, p.x, p.h, -p.y, p.breite * (0.6 + 0.4 * auf));
-        aArt.setXYZW(n, 0, p.keim, auf * schutz * weich(0.15, 0.6, -p.tief), p.hoehe * (0.35 + 0.65 * auf));
+        aArt.setXYZW(n, 0, p.keim, auf * schutz * weich(0.45, 1.5, -p.tief), p.hoehe * (0.35 + 0.65 * auf) * p.wuchs * (1 + (ruhig() ? 0 : 0.10 * Math.sin(zeit * p.takt + p.keim) + 0.06 * Math.sin(zeit * p.takt * 2.3 + p.keim * 3))));
         aFarbe.setXYZ(n, p.kraft, 0, 1);
       } else {
         const t = p.t / p.lang, dichte = (innen ? 0.75 : 0.7) * (1 - p.ab) * weich(0.4, 1.6, -p.tief);

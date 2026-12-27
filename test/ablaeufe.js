@@ -1,11 +1,11 @@
-import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=6919d22072';
-import { antworten, systemstand } from '../js/sim/anzeige.js?v=6919d22072';
-import { SZENARIEN } from '../js/sim/szenarien.js?v=6919d22072';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=6919d22072';
-import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=6919d22072';
-import { neuerRauch } from '../js/sim/rauch.js?v=6919d22072';
-import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=6919d22072';
-import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=6919d22072';
+import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=4bc7e20309';
+import { antworten, systemstand } from '../js/sim/anzeige.js?v=4bc7e20309';
+import { SZENARIEN } from '../js/sim/szenarien.js?v=4bc7e20309';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=4bc7e20309';
+import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=4bc7e20309';
+import { neuerRauch } from '../js/sim/rauch.js?v=4bc7e20309';
+import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=4bc7e20309';
+import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=4bc7e20309';
 
 const gruppen = [];
 let jetzt, nr = 0;
@@ -384,7 +384,7 @@ gruppe('Rauchalarm', () => {
     let x = brennt(); x.l.vor(5 * MIN - 1); const vor = x.an('Hausnotrufzentrale'); x.l.vor(1);
     pruef('5 min reagiert niemand: Zentrale', [vor, x.texte('Hausnotrufzentrale')], [[], ['Simulation, kein echter Notruf. Margarete Brenner: Es brennt, Rauchmelder im Flur. Zuletzt im Flur erkannt, vor 7 Minuten (14:00 Uhr). Tochter und Nachbarin haben nicht reagiert.']]);
     x.l.rauchEntwarnung(); pruef('die Zentrale erfährt auch das Ende', x.an('Hausnotrufzentrale').length, 2);
-    for (const [an, name] of [['Claudia', 'Ich kümmere mich'], ['Ingrid M.', 'Ich gehe hin']]) {
+    for (const [an, name] of [['Claudia', 'Ich kümmere mich'], ['Ingrid M.', 'Ich kümmere mich']]) {
       x = brennt(); tasten(x, an).find(([n]) => n === name)[1](x.l); x.l.vor(STD);
       pruef(`${an} reagiert mit „${name}“: keine Zentrale`, [x.an('Hausnotrufzentrale'), ['Claudia', 'Ingrid M.'].map((w) => tasten(x, w).map(([n]) => n)), x.l.s.rauchAlarm], [[], [['Entwarnung'], []], true]);
     }

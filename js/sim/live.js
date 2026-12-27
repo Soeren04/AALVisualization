@@ -3,7 +3,7 @@
 // Ein Ablauf bekommt h: l (sie geht hin und fasst zu), s (Zustand), geh(ort, platz), da(), bis(wahr, sek), warte(Sekunden der Uhr), pause(echte Sekunden),
 // figur, tempo(t), uhr(stunde), nachts(), inBett(), sim (Feuer und Wasser), druecke().
 
-import { KNOPF } from './knopf.js?v=6919d22072';
+import { KNOPF } from './knopf.js?v=4bc7e20309';
 
 const tag = async (h, von = 8, bis = 20) => { // manches gibt es nur am Tag
   if (h.stunde() >= von && h.stunde() < bis) return;
@@ -112,25 +112,32 @@ export const LIVE = [
   { id: 'schlafen', satz: 'Margarete geht schlafen.', leise: 'abend', async tu(h) { await h.inBett(); await h.pause(5); } },
 ];
 
-// Es brennt: Sobald sie es merkt, geht sie hinaus. Zurück kommt sie nach der Entwarnung.
+// Es brennt: Sobald sie es merkt, geht sie hinaus, wenn das Feuer den Weg nicht versperrt. Zurück kommt sie nach der Entwarnung.
 export const FEUER = { id: 'rauch', satz: 'Es brennt.', async tu(h) {
   h.tempo(8); // der Rauch braucht sonst Minuten bis zum Melder
   await h.bis(() => h.s.rauchAlarm || !h.sim.brennt() || (h.s.aktiv && h.feuerNah()), 70);
   h.tempo('auto');
   if (h.s.ort !== 'draussen' && (h.s.rauchAlarm || h.sim.brennt())) {
-    await h.pause(h.s.rauchAlarm ? 1 : 5);
+    await h.pause(h.s.rauchAlarm ? 1 : 3);
     h.l.bewegt(true); await auf(h);
-    if (h.s.ort !== 'flur') { h.geh('flur'); await h.da(); }
-    h.l.tuerAuf(); await h.griff();
-    h.geh('draussen'); await h.da();
+    // Sie geht nur, solange sie nicht am Feuer vorbeimuss. Sonst wartet sie so weit weg davon wie möglich.
+    for (let n = 0; n < 4 && h.sim.brennt() && !h.draussen(); n++) {
+      if (!h.fluchtweg()) { if (!h.weiche()) return; await h.da(); if (!h.fluchtweg()) break; }
+      if (h.s.ort !== 'flur') { h.geh('flur'); await h.da(); }
+      if (!h.fluchtweg()) continue;
+      if (!h.s.tuerOffen) { h.l.tuerAuf(); await h.griff(); }
+      if (!h.s.tuerOffen || !h.fluchtweg()) continue;
+      h.geh('draussen'); await h.da();
+    }
   }
   if (h.sim.brennt() && !h.s.rauchAlarm) { h.tempo(8); await h.bis(() => h.s.rauchAlarm || !h.sim.brennt(), 40); h.tempo('auto'); }
-  await h.bis(() => !h.sim.brennt(), 240);
+  await h.bis(() => !h.sim.brennt(), 600); // es darf ausbrennen
   if (h.sim.brennt()) h.sim.loesche();
   await h.pause(6);
   await h.bis(() => !h.s.rauchAlarm, 12); // die Entwarnung kann auch auf Claudias Handy angetippt werden
   h.l.rauchEntwarnung(); await h.pause(3);
   if (h.s.notfall) h.l.notfallErledigt(); // ein Alarm von vorher läuft bei Rauch weiter
+  if (h.sim.lueften()) return; // Asche und Trümmer bleiben liegen und sie bleibt, wo sie ist, bis jemand die Wohnung zurücksetzt
   h.sim.raeumeAuf();
   if (h.s.herdStrom === false) h.l.herdFreigeben();
   h.l.herdAus();

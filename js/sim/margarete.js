@@ -2,12 +2,12 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=6919d22072';
-import { neueHanddinge } from './handdinge.js?v=6919d22072';
-import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=6919d22072';
-import { neuerFilmplan } from './filmplan.js?v=6919d22072';
-import { STAND, zug } from './handgriff.js?v=6919d22072';
-import { neueWegsuche } from './wegsuche.js?v=6919d22072';
+import { neuerKoerper } from './koerper.js?v=4bc7e20309';
+import { neueHanddinge } from './handdinge.js?v=4bc7e20309';
+import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=4bc7e20309';
+import { neuerFilmplan } from './filmplan.js?v=4bc7e20309';
+import { STAND, zug } from './handgriff.js?v=4bc7e20309';
+import { neueWegsuche } from './wegsuche.js?v=4bc7e20309';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -23,14 +23,14 @@ const SCHWENKT = 0.27; // Luft zwischen der Kante eines schwenkenden Türblatts 
 
 // tore: Türen { name, mitte, normal, breite }, offen(name): 0 bis 1, soll(name), oeffne(name), dauer(name), klinke(name, seite): Ort in der Welt bei geschlossener Tür
 // frei(x, z): der nächste Platz, an dem sie stehen kann. blaetter(): wo die Türblätter gerade sind. griff(name): Funktion, die sagt, wo der Griff eines Teils gerade ist. bringe(name, a): stellt ein Teil beim Scrollen
-export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
+export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe, meide }) {
   const bild = new THREE.Group().add(alt.bild), g = alt.gruppe, kasten = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
   kasten.visible = false;
   let k = null, dinge = null, bereit = null, gezeigt = false, sofort = false, posenname = 'stehen';
   // Freie Ansicht: etappen sind Wegstücke und Türen, die sie der Reihe nach abarbeitet.
   let pfad = null, etappen = [], sitz = null, phase = null, uhr = 0, ziel = null, amBoden = false, blendet = 1, film = null, filmT = 0, letzterTon = false, anstehend = null, ablage = null, endblick = null, macheZu = true;
 
-  const suche = neueWegsuche({ frei, blaetter });
+  const suche = neueWegsuche({ frei, blaetter, meide });
   const xz = (p) => [p.x, p.z];
   const L = () => k.laeufer;
   const inRuhe = () => !etappen.length && L().frei && !anstehend;
