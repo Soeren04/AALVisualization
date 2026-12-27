@@ -1,6 +1,6 @@
 // Rechenkern des Funknetz-Simulators, ohne Oberfläche.
 // Signal: Dämpfung über die Entfernung plus Verlust je Wand. Laufzeit: 15 ms, dazu 25 ms je Zwischenstation und ein Aufschlag bei schwachem Signal.
-// Die Zahlen stammen aus dem Mesh-Planner der Vorlesung (cwache.de/topo.html). Es ist eine Modellrechnung, gemessen ist nichts.
+// Die Zahlen stammen aus einem Planungswerkzeug für Funknetze (cwache.de/topo.html). Es ist eine Modellrechnung, gemessen ist nichts.
 
 export const REGEL = {
   sendeleistung: 3, beiEinemMeter: 40, exponent: 2.2, // dBm, dB, ohne Einheit

@@ -1,19 +1,19 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=793011e3ab';
-import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=793011e3ab';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=793011e3ab';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=793011e3ab';
-import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=793011e3ab';
-import { neuerKnopfgang } from './knopf.js?v=793011e3ab';
-import { antworten } from './anzeige.js?v=793011e3ab';
-import { neuerRauch } from './rauch.js?v=793011e3ab';
-import { neueMargarete, SITZE } from './margarete.js?v=793011e3ab';
-import { neueTueren } from './tueren.js?v=793011e3ab';
-import { neueGriffe } from './griffe.js?v=793011e3ab';
-import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=793011e3ab';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=793011e3ab';
+import { neueLogik, STD, TAG } from './logik.js?v=ed54183b04';
+import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=ed54183b04';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=ed54183b04';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=ed54183b04';
+import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=ed54183b04';
+import { neuerKnopfgang } from './knopf.js?v=ed54183b04';
+import { antworten } from './anzeige.js?v=ed54183b04';
+import { neuerRauch } from './rauch.js?v=ed54183b04';
+import { neueMargarete, SITZE } from './margarete.js?v=ed54183b04';
+import { neueTueren } from './tueren.js?v=ed54183b04';
+import { neueGriffe } from './griffe.js?v=ed54183b04';
+import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=ed54183b04';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=ed54183b04';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -322,7 +322,7 @@ export function neueSimulation(api) {
     if (e.art === 'ansage') {
       if (e.dringend) { if (!e.wiederholung || !spricht) { warteschlange = [e]; if (!spricht?.dringend) sprechRest = 0; } }
       else warteschlange.push(e);
-      if (!e.wiederholung) { schreibe(e.zeit, `Claudias Stimme: „${e.text}“`, 'ansage', e.annahme); halt(); }
+      if (!e.wiederholung) { schreibe(e.zeit, `Ansage: „${e.text}“`, 'ansage', e.annahme); halt(); }
     }
     if (e.art === 'meldung' && !l.s.internet && e.an !== 'Hausnotrufzentrale') schreibe(e.zeit, `Kein Internet. Bei ${e.an} kommt nicht an: ${e.text}`, 'warn');
     else if (e.art === 'meldung') {

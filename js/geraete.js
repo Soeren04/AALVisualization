@@ -26,12 +26,12 @@ export const GERAETE = {
   },
   GERAET_05_Radar_FP1E: {
     name: 'Radar im Bad',
-    aufgabe: 'Merkt, ob jemand im Bad ist, ganz ohne Kamera. Bewegt sich 10 Minuten nichts, fragt Claudias Stimme nach. Wie lange Margarete im Bad ist, spielt keine Rolle.',
+    aufgabe: 'Merkt, ob jemand im Bad ist, ganz ohne Kamera. Bewegt sich 10 Minuten nichts, fragt eine Stimme nach. Wie lange Margarete im Bad ist, spielt keine Rolle.',
     teile: [['Aqara FP400', '69,95 €', 'https://www.tink.de/p/aqara-r-umlicher-multi-sensor-fp400-pr-senzsensor-innen-bis-10-m']],
   },
   GERAET_06_Taster_Abbruch: {
     name: 'Knopf im Bad',
-    aufgabe: 'Fragt Claudias Stimme nach und alles ist gut, drückt Margarete einmal drauf. Dann ist Ruhe.',
+    aufgabe: 'Fragt die Stimme nach und alles ist gut, drückt Margarete einmal drauf. Dann ist Ruhe.',
     teile: [['Aqara Wireless Mini Switch T1', '20,90 €', 'https://www.berrybase.de/aqara-wireless-mini-switch-t1-mini-schalter-zigbee-3.0-matter-kompatibel']],
   },
   GERAET_07_Unterverteilung_Herd: {
@@ -77,7 +77,7 @@ export const GERAETE = {
   GERAET_17_Steckdose_Kueche: { name: 'Schaltbare Steckdose Küche', aufgabe: 'Die Zentrale kann sie an- und ausschalten. Im Moment ist sie Reserve.', teile: [STECKDOSE] },
   GERAET_19_Kontakt_Wohnungstuer: {
     name: 'Türkontakt Wohnungstür',
-    aufgabe: 'Merkt, wenn nachts die Wohnungstür aufgeht. Dann sagt Claudias Stimme, dass die Tür wieder zu soll, und Claudia wird geweckt. Abgeschlossen wird die Tür nie.',
+    aufgabe: 'Merkt, wenn nachts die Wohnungstür aufgeht. Dann sagt eine Stimme, dass die Tür wieder zu soll, und Claudia wird geweckt. Abgeschlossen wird die Tür nie.',
     teile: [KONTAKT],
   },
   GERAET_X11_Kontakt_Balkontuer: {
@@ -85,7 +85,7 @@ export const GERAETE = {
     aufgabe: 'Merkt, wenn die Balkontür aufgeht. Ist danach 45 Minuten lang niemand in der Wohnung zu erkennen, bekommt Claudia eine Nachricht.',
     teile: [KONTAKT],
   },
-  GERAET_20_Lautsprecher_Flur: { name: 'Lautsprecher Flur', aufgabe: 'Hier kommen die Ansagen mit Claudias Stimme raus. Das Mikrofon ist fest ausgeschaltet, er hört nicht zu.', teile: [LAUTSPRECHER] },
+  GERAET_20_Lautsprecher_Flur: { name: 'Lautsprecher Flur', aufgabe: 'Hier kommen die Ansagen raus. Das Mikrofon ist fest ausgeschaltet, er hört nicht zu.', teile: [LAUTSPRECHER] },
   GERAET_21_Lautsprecher_Schlafzimmer: { name: 'Lautsprecher Schlafzimmer', aufgabe: 'Damit Margarete die Ansagen auch im Bett hört, wenn die Tür zu ist. Das Mikrofon ist fest ausgeschaltet, er hört nicht zu.', teile: [LAUTSPRECHER] },
   GERAET_X4_Bettsensor: { name: 'Bettsensor', aufgabe: 'Merkt, wenn Margarete wieder im Bett liegt. Erst dann gehen die Lichter aus.', teile: [['Zigbee-Druckstreifen, 80 cm', '39,95 €', 'https://slimhuisje.nl/en/products/zigbee-druksensor']] },
   GERAET_X5_Besuchsknopf: {

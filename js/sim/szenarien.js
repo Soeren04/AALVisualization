@@ -1,6 +1,6 @@
 // Ausgangslagen der Vorführung. Was danach passiert, entscheidet allein die Ablauflogik.
-import { STD, MIN, SENSOREN } from './logik.js?v=793011e3ab';
-import { KNOPF } from './knopf.js?v=793011e3ab';
+import { STD, MIN, SENSOREN } from './logik.js?v=ed54183b04';
+import { KNOPF } from './knopf.js?v=ed54183b04';
 
 const S = (name, tun, wenn = () => true) => ({ name, tun, wenn });
 const inBett = (l) => l.s.ort === 'bett';
@@ -39,8 +39,8 @@ export const FREI = {
 
 export const SZENARIEN = [
   {
-    id: 'bad', name: 'Bad', titel: 'Im Bad rührt sich nichts', start: 9 * STD + 10 * MIN, ort: 'bad', ab: [7.25, 1.95], tempo: 'auto',
-    text: 'Drück auf „Rührt sich nicht mehr“. Nach 10 Minuten fragt Claudias Stimme nach.',
+    id: 'bad', name: 'Bad', titel: 'Im Bad rührt sich nichts', start: 8 * STD, ort: 'bad', ab: [7.25, 1.95], tempo: 'auto',
+    text: 'Drück auf „Rührt sich nicht mehr“. Nach 10 Minuten fragt eine Stimme nach.',
     schritte: [
       S('Rührt sich nicht mehr', (l) => l.bewegt(false), (l) => l.s.ort === 'bad' && l.s.aktiv),
       S('Bewegt sich wieder', (l) => l.bewegt(true), (l) => l.s.ort === 'bad' && !l.s.aktiv),
@@ -54,8 +54,8 @@ export const SZENARIEN = [
     ],
   },
   {
-    id: 'badlang', name: 'Lange still im Bad', titel: 'Sie steht lange still im Bad', start: 9 * STD + 10 * MIN, ort: 'bad', ab: [...KNOPF.platz, 0, 270], tempo: 'auto', // steht beim Knopf, er ist in Reichweite
-    text: 'Margarete geht es gut, sie steht nur in Gedanken da. Nach 10 Minuten ohne Bewegung fragt Claudias Stimme nach, und sie kann den Knopf drücken.',
+    id: 'badlang', name: 'Lange still im Bad', titel: 'Sie steht lange still im Bad', start: 8 * STD, ort: 'bad', ab: [...KNOPF.platz, 0, 270], tempo: 'auto', // steht beim Knopf, er ist in Reichweite
+    text: 'Margarete geht es gut, sie steht nur in Gedanken da. Nach 10 Minuten ohne Bewegung fragt eine Stimme nach, und sie kann den Knopf drücken.',
     los: (l) => l.bewegt(false),
     schritte: [
       S('Drückt den Knopf im Bad', (l) => l.taster(), (l) => l.s.notfall?.stufe === 1),
@@ -137,8 +137,8 @@ export const SZENARIEN = [
     ],
   },
   {
-    id: 'morgen', name: 'Morgenansage', titel: 'Guten Morgen', start: 7 * STD + 5 * MIN, ort: 'bett', tempo: 10,
-    text: 'Kommt Margarete morgens in den Flur, sagt ihr Claudias Stimme, welcher Tag ist und was ansteht.',
+    id: 'morgen', name: 'Morgenansage', titel: 'Guten Morgen', start: 8 * STD, ort: 'bett', tempo: 10,
+    text: 'Kommt Margarete morgens in den Flur, sagt ihr eine Stimme, welcher Tag ist und was ansteht.',
     wahl: { name: 'Tag', werte: [['2', 'Mittwoch, Pflegedienst'], ['3', 'Donnerstag, kein Termin'], ['6', 'Sonntag, Claudia kommt']], start: '2' },
     schritte: [
       S('Geht in den Flur', async (l, warte) => { if (inBett(l)) { l.geh('bettkante'); await warte(8); } l.geh('flur'); }, (l) => l.s.ort !== 'flur'),

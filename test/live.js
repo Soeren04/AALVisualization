@@ -51,7 +51,7 @@ const TEILE = [async () => {
   pruef(sprung < 0.12, `dabei springt sie nicht (höchstens ${(sprung * 100).toFixed(0)} cm je Bild)`);
   await erlebt('Nachts ins Bad', 150, 'die Lichter gehen an und wieder aus', [/drei Lichter gehen an/, /liegt wieder im Bett/]);
   await erlebt('Nachts vor die Tür', 200, 'Claudia bekommt sofort Bescheid', [/an Claudia: Die Wohnungstür ist gerade aufgegangen/, /Entwarnung: Die Wohnungstür/]);
-  await erlebt('Guten Morgen', 90, 'die Ansage kommt im Flur', [/Claudias Stimme: „Guten Morgen/]);
+  await erlebt('Guten Morgen', 90, 'die Ansage kommt im Flur', [/Ansage: „Guten Morgen/]);
   sim.legeFeuer(1.9, 7, 0.4, 'Wohnzimmer'); await bis(() => s().rauch.size > 0, 60); await bis(() => false, 5);
   const ansicht = w.zustand.ansicht; waehle('Wohnung zurücksetzen'); await bis(() => false, 3);
   pruef(!sim.lebtMit && !sim.brennt && !s().rauchAlarm && !s().rauch.size && !s().tuerOffen && s().herdStrom && s().ort !== 'draussen' && !d.querySelector('#handys').children.length && w.zustand.ansicht === ansicht, 'Wohnung zurücksetzen stellt mitten im Brand alles auf Anfang');

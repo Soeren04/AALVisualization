@@ -1,8 +1,8 @@
 // Die Szenen zum Hinunterscrollen. Jede stellt nur die Ausgangslage und sagt, was Margarete tut. Was die Wohnung daraus macht, entscheidet logik.js.
 // Eine Stelle im Film ist ein Zeitpunkt in Sekunden. Rückwärts rechnet die Szene von vorn bis dorthin, so ist sie vor und zurück gleich.
-import { neueLogik, STD, MIN } from './logik.js?v=793011e3ab';
-import { neuerRauch } from './rauch.js?v=793011e3ab';
-import { STAND } from './handgriff.js?v=793011e3ab';
+import { neueLogik, STD, MIN } from './logik.js?v=ed54183b04';
+import { neuerRauch } from './rauch.js?v=ed54183b04';
+import { STAND } from './handgriff.js?v=ed54183b04';
 
 // schnitt: Ausschnitt der Wohnung [x0, y0, x1, y1], alles andere ist weggeschnitten, mit fünfter Zahl auch alles unter dieser Höhe. rahmen: was ins Bild passen muss, sonst der Schnitt.
 // tun: [Sekunde, Handlung]. weg: wo Margarete ist, [Sekunde, x, y, liegt 0 bis 1]. zeit: [Anteil am Teil, Sekunde], je Teil eine Liste.
@@ -19,7 +19,7 @@ export const TABLETTEN = { platz: [4.28, 6.06], blick: 90, pose: 'greifen_hoch',
 const SCHRANK = STAND.MOEBEL_Medikamentenschrank_Tuer;
 export const FILM = [
   {
-    id: 'bad', start: 9 * STD, ort: 'bad',
+    id: 'bad', start: 8 * STD, ort: 'bad',
     schnitt: [6.27, -0.31, 8.597, 3.8], rahmen: [6.3, 1.5, 8.4, 3.4], azimut: 12, neigung: 50, vor: 1.7, ohne: ['MOEBEL_Flur_Einbauschrank'],
     tun: [[14, (l) => l.bewegt(false)]],
     weg: [[0, 7.0, 3.5], [9, 7.0, 2.6], [13.9, 7.5, 1.95], [14, 7.5, 1.95, 1], [915, 7.5, 1.95, 1]],
