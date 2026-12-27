@@ -4,7 +4,7 @@ import { neuesBlaettern } from './blaettern.js?v=4bc7e20309';
 import { FILM } from './sim/film.js?v=4bc7e20309';
 
 const $ = (s) => document.querySelector(s), ruhig = matchMedia('(prefers-reduced-motion: reduce)');
-const [daten, film] = await Promise.all(['daten/wohnung.json?v=0053f79f03', 'film/film.json?v=2ac62fa439'].map(async (a) => (await fetch(a)).json()));
+const [daten, film] = await Promise.all(['daten/wohnung.json?v=0053f79f03', 'film/film.json?v=5993827bfc'].map(async (a) => (await fetch(a)).json()));
 document.body.classList.add('handyfilm');
 for (const knopf of ['#zumschrank', '#umsehen']) $(knopf).remove();
 $('#oben').remove();
@@ -22,7 +22,7 @@ for (const l of film.laengen) anfang.push(anfang.at(-1) + l);
 const zahl = film.laengen.length, gepackt = Array(zahl);
 let da = 0, gescheitert = false;
 async function hole() {
-  const a = await fetch('film/bilder.bin?v=2e57150561');
+  const a = await fetch('film/bilder.bin?v=efce760151');
   if (!a.ok) throw new Error(`Bilder: ${a.status}`);
   const strom = a.body.getReader();
   let rest = [], hat = 0; // Stücke, die noch zu keinem ganzen Bild gehören
