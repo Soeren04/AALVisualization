@@ -3,8 +3,8 @@
 // Wo eine Hand hinfasst, wann die Tür aufgeht und wie lang etwas dauert, kommt von dort. Eine neue Fassung der Datei wirkt ohne Änderung hier.
 // Drei Schichten je Bild: Bewegungen mischen, Füße am Boden festhalten, Hand und Kopf zum Ziel führen.
 import * as THREE from 'three';
-import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=ed54183b04';
-import { ungeschnitten } from './effekte.js?v=ed54183b04';
+import { neuerLaeufer, winkel, TEMPO } from './gang.js?v=6919d22072';
+import { ungeschnitten } from './effekte.js?v=6919d22072';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, HOCH = new V(0, 1, 0);
 const weich = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10));
@@ -39,7 +39,15 @@ function richte(knochen, welt) { knochen.parent.getWorldQuaternion(_p); knochen.
 // ---------- Figur ----------
 // gltf: das geladene Modell
 export function neuerKoerper(gltf) {
-  const wurzel = gltf.scene, info = wurzel.userData.clips ?? {}, clips = new Map(gltf.animations.map((c) => [c.name, c]));
+  const wurzel = gltf.scene, info = wurzel.userData.clips ?? {};
+  // Bleibt ein Knochen in einem Clip in Ruhelage, fehlt er dort. Dann hielte sie die Hände beim Gehen noch so wie zuletzt am Herd oder am Schrank. Also bekommt jeder Clip auch seine ruhenden Knochen.
+  const ruhe = new Map(), bewegt = new Set(gltf.animations.flatMap((c) => c.tracks.map((t) => t.name)));
+  wurzel.traverse((o) => { if (o.isBone) ruhe.set(`${o.name}.quaternion`, o.quaternion.toArray()); });
+  const clips = new Map(gltf.animations.map((c) => {
+    if (c.name.startsWith('gesicht_')) return [c.name, c];
+    const da = new Set(c.tracks.map((t) => t.name)), fehlt = [...ruhe].filter(([n]) => !da.has(n) && bewegt.has(n));
+    return [c.name, new THREE.AnimationClip(c.name, c.duration, [...c.tracks, ...fehlt.map(([n, q]) => new THREE.QuaternionKeyframeTrack(n, [0], q))])];
+  }));
   const huelle = new THREE.Group(), knochen = {}, netze = [], stoffe = [], mischer = new THREE.AnimationMixer(wurzel);
   huelle.add(wurzel); huelle.visible = false;
   wurzel.traverse((o) => {
