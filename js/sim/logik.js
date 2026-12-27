@@ -7,7 +7,7 @@ export const ZEITEN = {
   bad: 10 * MIN, stufe: 5 * MIN, wasser: 2 * MIN, wasserIngrid: 15 * MIN, wasserTrocken: 2 * MIN, balkon: 45 * MIN, balkonIngrid: 15 * MIN, badNachfrage: 30 * MIN,
   herdAnsage: 20 * MIN, herdAus: 30 * MIN, herdSperre: 5 * STD, herdStunde: STD, herdSpaeter: 10 * MIN, herdNachlauf: 5 * MIN,
   tablettenAnsage: 10 * STD, tablettenMeldung: 11.5 * STD, tablettenNochmal: 10 * MIN, tablettenSchluss: 11 * STD + 25 * MIN,
-  nachtlicht: [22 * STD, 6.5 * STD], tuer: [22 * STD, 6 * STD], tuerFrist: 3 * MIN, tuerOft: 10 * MIN, nachtPruefung: 15 * MIN,
+  nachtlicht: [22 * STD, 6.5 * STD], tuer: [22 * STD, 6 * STD], tuerFrist: 3 * MIN, tuerOft: 10 * MIN, nachtAnzeige: [15 * MIN, 30 * MIN, STD], nachtNachricht: 2 * STD,
   stufenDauer: 6 * STD, stufenNacht: [21 * STD, 8 * STD],
   rauchNachricht: MIN, rauchErneut: 15 * MIN, rauchZentrale: 5 * MIN, // so lange warten die Nachrichten, so lange gilt neuer Rauch danach als ernst
   // Annahmen
@@ -52,14 +52,14 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     knopfFolge: 0,              // so oft kam der Knopf im Bad, ohne dass sich dort jemand bewegte
     ausfallSeit: {},            // Sensor -> seit wann er fehlt
     internet: true, rauchZentrale: false,
-    notfall: null,              // { stufe: 1..4, wer, text, nacht, klemmt, um, nachgefragt }
+    notfall: null,              // { stufe: 1..4, wer, text, klemmt, um, nachgefragt }
     herdAn: false, herdTeile: new Set(), herdStrom: true, herdRef: start, sperreBis: null, laengerBis: null,
     herdAngesagt: false, herdStunde: null, herdAusUm: null, laengerEnde: null, // herdStunde: wann die Ansage nach einer Stunde fällig ist
     fach, schrankOffen: false, tabletten: 'offen', genommenUm: null, tablettenWarten: false, tablettenNochmal: null, falschGemeldet: false,
     licht: Object.fromEntries(LICHTER.map((l) => [l, { selbst: false, wuensche: new Set() }])),
     tuerOffen: false, tuerSeit: start, tuerZuSeit: start - TAG, tuerGingAuf: null, tuerAlarm: null, // { phase: 1|2, beginn, gebeten, ingrid, zentrale }
     tuerZeiten: [], tuerOft: false, // wann sie zuletzt nachts aufging, und ob Claudia schon weiß, dass es zu oft war
-    nachtRunde: null, bettVerlassen: null, // wie oft schon geprüft wurde, ob sie zurück im Bett ist
+    nachtAb: null, nachtRuht: false, nachtAnzeige: null, nachtGemeldet: false, bettVerlassen: null, // nachts auf seit, Minuten in Claudias Dashboard, Nachricht schon verschickt
     stufe: 3, stufeBis: null, kameraAusBis: null, anfrage: false, neinUm: null,
     rauch: new Set(), rauchAlarm: false, rauchOrte: [], ansageBis: 0, rauchGemeldet: false, rauchReagiert: false, fehlalarmUm: null, herdVorher: false, wasser: false, wasserPhase: null, wasserTrockenSeit: null, // wasserPhase: 'frage' oder 'gemeldet', null: bereit
     wasserGefragt: null,        // seit wann Claudia vom Wasser weiß und noch nicht geantwortet hat
@@ -110,7 +110,6 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     if (stufe() > 0) s.zuletzt = { sensor, zeit: s.zeit };
     if (lebt(sensor)) melde('sensor', { sensor });
     if (s.balkonSeit !== null && s.ort !== 'balkon') { s.balkonSeit = null; s.balkonGemeldet = false; s.balkonGefragt = null; }
-    if (s.notfall?.nacht && s.notfall.stufe === 1 && sensor !== 'wohnzimmer') beendeNotfall('Margarete bewegt sich wieder.');
     if (sensor !== 'bad' && s.badBelegt && s.ort !== 'bad') { s.badBelegt = false; s.knopfFolge = 0; s.radarVerloren = false; if (s.notfall?.stufe === 1) beendeNotfall('Margarete ist nicht mehr im Bad.'); }
     if (sensor === 'bad') {
       s.badBelegt = true; s.radarVerloren = false; s.knopfFolge = 0;
@@ -148,6 +147,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       s.balkonGefragt = null;
       meldung('Ingrid M.', 'balkon', `${lebt('wohnzimmer') ? 'Frau Brenner ist vielleicht noch auf dem Balkon. Drinnen bewegt sich seit einer Stunde niemand.' : 'Bei Frau Brenner war der Balkon offen. Ob sie wieder drinnen ist, lässt sich gerade nicht erkennen.'} Claudia hat nicht reagiert. Bitte sehen Sie nach.`);
     });
+    pruefeNacht();
     // Jemand hat übernommen, aber im Bad bleibt es still: Claudia nach einer halben Stunde noch einmal fragen.
     const hilfe = s.notfall?.wer ? s.notfall : null;
     if (hilfe && !(badRuhig && st >= 1)) hilfe.nachgefragt = true;
@@ -203,20 +203,21 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
     protokoll('Im Bad hat sich 10 Minuten nichts bewegt.', 'warn');
     frageNach('Bad: keine Bewegung und keine Antwort auf die Ansage.');
   }
-  function frageNach(text, nacht = false) {
-    s.notfall = { stufe: 1, text, wer: null, nacht, klemmt: s.knopfFolge >= 3, um: null, nachgefragt: false };
+  function frageNach(text) {
+    s.notfall = { stufe: 1, text, wer: null, klemmt: s.knopfFolge >= 3, um: null, nachgefragt: false };
     ansage('Ist alles okay? Drück bitte kurz den Knopf neben dir.');
-    // Ohne Internet käme keine Nachricht an: nach der Durchsage direkt die Zentrale.
+    frist('notfall', s.zeit + ZEITEN.stufe, sagClaudia);
+  }
+  // Ohne Internet käme keine Nachricht an: direkt die Zentrale.
+  function sagClaudia() {
+    if (!s.internet) return zentrale();
+    s.notfall.stufe = 2;
+    meldung('Claudia', 'notfall', s.notfall.text, { ton: 'laut' });
     frist('notfall', s.zeit + ZEITEN.stufe, () => {
       if (!s.internet) return zentrale();
-      s.notfall.stufe = 2;
-      meldung('Claudia', 'notfall', text, { ton: 'laut' });
-      frist('notfall', s.zeit + ZEITEN.stufe, () => {
-        if (!s.internet) return zentrale();
-        s.notfall.stufe = 3;
-        meldung('Ingrid M.', 'notfall', `${text} Claudia hat nicht reagiert. ${s.rauchAlarm ? 'Achtung, Rauchalarm: Bitte nicht in die Wohnung gehen. Wählen Sie den Notruf.' : 'Bitte sehen Sie nach.'}`, { ton: 'laut' });
-        frist('notfall', s.zeit + ZEITEN.stufe, zentrale);
-      });
+      s.notfall.stufe = 3;
+      meldung('Ingrid M.', 'notfall', `${s.notfall.text} Claudia hat nicht reagiert. ${s.rauchAlarm ? 'Achtung, Rauchalarm: Bitte nicht in die Wohnung gehen. Wählen Sie den Notruf.' : 'Bitte sehen Sie nach.'}`, { ton: 'laut' });
+      frist('notfall', s.zeit + ZEITEN.stufe, zentrale);
     });
   }
   function zentrale() {
@@ -276,17 +277,34 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   }
 
   // ---------- 4 Nachts zurück im Bett? ----------
-  // Alle 15 Minuten, solange es Nacht und das Bett leer ist.
-  function beginneNachtpruefung() { s.nachtRunde = 0; frist('nachtPruefung', s.zeit + ZEITEN.nachtPruefung, nachtPruefung, 'still'); }
-  function endeNachtpruefung() { s.nachtRunde = null; loesche('nachtPruefung'); }
-  function nachtPruefung() {
-    if (!imFenster(s.zeit, ZEITEN.nachtlicht)) return endeNachtpruefung();
-    const runde = ++s.nachtRunde;
-    frist('nachtPruefung', s.zeit + ZEITEN.nachtPruefung, nachtPruefung, 'still');
-    const gesehen = Object.values(RAUMSENSOR).some((x) => (s.letzte[x] ?? -Infinity) > s.zeit - 5 * MIN);
-    if (s.notfall || (runde > 1 && !lebt('bett')) || (s.tuerAlarm && lebt('tuer')) || (s.badBelegt ? lebt('bad') : gesehen)) return; // im Bad läuft die eigene Frist
-    protokoll(`Margarete ist seit ${15 * runde} Minuten auf und wird nirgends erkannt.`, 'warn');
-    frageNach(`Nachts aufgestanden und nach ${15 * runde} Minuten nicht zurück im Bett.`, true);
+  // Nachts darf sie herumlaufen, deshalb gibt es keine Durchsage. Bemerkt sie kein Sensor, steht es nach 15, 30 und 60 Minuten
+  // in Claudias Dashboard. Erst nach 2 Stunden bekommt Claudia eine Nachricht. Jede Bewegung lässt die Zeit neu beginnen.
+  function beginneNachtpruefung() { s.nachtAb = s.zeit; }
+  function endeNachtpruefung() {
+    if (s.nachtAnzeige) protokoll('Die Anzeige in Claudias Dashboard ist wieder weg.', 'gut');
+    s.nachtAb = null; s.nachtAnzeige = null; s.nachtGemeldet = false; loesche('nachtPruefung');
+  }
+  function pruefeNacht() {
+    // Im Bad, an der Wohnungstür und bei einem Alarm läuft schon ein eigener Ablauf. Danach beginnt die Zeit neu.
+    const ruht = !!s.notfall || (s.badBelegt && lebt('bad')) || (!!s.tuerAlarm && lebt('tuer'));
+    if (s.nachtAb !== null && (ruht || s.nachtRuht)) s.nachtAb = s.zeit;
+    s.nachtRuht = ruht;
+    const seit = Math.max(s.nachtAb ?? 0, ...Object.values(RAUMSENSOR).map((x) => s.letzte[x] ?? 0)), still = s.zeit - seit;
+    // Eine begonnene Zeit zählt auch nach 6:30 Uhr zu Ende, bis ein Sensor sie bemerkt. Sonst fiele ein Sturz nach 4:30 Uhr nie auf.
+    if (s.nachtAb !== null && still === 0 && !imFenster(s.zeit, ZEITEN.nachtlicht)) endeNachtpruefung();
+    if (s.nachtAnzeige && still < ZEITEN.nachtAnzeige[0]) { s.nachtAnzeige = null; protokoll('Die Anzeige in Claudias Dashboard ist wieder weg.', 'gut'); }
+    const naechste = [...ZEITEN.nachtAnzeige, ZEITEN.nachtNachricht].find((x) => x > still);
+    // Antwortet der Bettsensor nicht, schläft sie vielleicht längst wieder: höchstens eine Nachricht je Nacht.
+    halte('nachtPruefung', s.nachtAb !== null && !ruht && naechste !== undefined && !(s.nachtGemeldet && !lebt('bett')), seit + naechste, () => {
+      if (Object.values(RAUMSENSOR).some((x) => (s.letzte[x] ?? 0) > seit)) return; // inzwischen hat ein Sensor sie bemerkt
+      if (naechste < ZEITEN.nachtNachricht) {
+        s.nachtAnzeige = naechste / MIN;
+        return protokoll(`Nur in Claudias Dashboard: Margarete ist nachts auf, seit ${s.nachtAnzeige} Minuten bemerkt sie kein Sensor.`);
+      }
+      s.nachtGemeldet = true; s.nachtAnzeige = null; // ab jetzt steht der Alarm da
+      s.notfall = { stufe: 2, text: 'Nachts aufgestanden und nicht zurück im Bett. Seit 2 Stunden hat sie kein Sensor bemerkt.', wer: null, klemmt: false, um: null, nachgefragt: false };
+      sagClaudia();
+    }, 'still');
   }
 
   // ---------- 5 Wohnungstür ----------
@@ -498,7 +516,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
   taeglich('tuerAbend', ZEITEN.tuer[0], () => {
     pruefeOffeneTuer();
     // Stand sie kurz vor 22 Uhr auf, und die Wohnungstür blieb seitdem zu, zählt die Nacht ab jetzt.
-    if (s.nachtRunde === null && s.ort !== 'bett' && lebt('bett') && !s.tuerOffen && s.bettVerlassen !== null && s.bettVerlassen >= s.zeit - 4 * STD && Math.max(s.tuerGingAuf ?? 0, s.tuerZuSeit) < s.bettVerlassen) beginneNachtpruefung();
+    if (s.nachtAb === null && s.ort !== 'bett' && lebt('bett') && !s.tuerOffen && s.bettVerlassen !== null && s.bettVerlassen >= s.zeit - 4 * STD && Math.max(s.tuerGingAuf ?? 0, s.tuerZuSeit) < s.bettVerlassen) beginneNachtpruefung();
   }, 'still');
 
   // ---------- Eingriffe ----------
@@ -540,7 +558,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
         reagiert('bettkante');
         const dunkel = !hellDraussen();
         s.bettVerlassen = s.zeit;
-        if ((lebt('bettkante') || lebt('bett')) && imFenster(s.zeit, ZEITEN.nachtlicht) && stufe() >= 2 && s.nachtRunde === null) beginneNachtpruefung();
+        if ((lebt('bettkante') || lebt('bett')) && imFenster(s.zeit, ZEITEN.nachtlicht) && stufe() >= 2 && s.nachtAb === null) beginneNachtpruefung();
         if ((lebt('bettkante') || lebt('bett')) && imFenster(s.zeit, ZEITEN.nachtlicht) && stufe() >= 2) {
           if (dunkel) { wuensche('nacht'); protokoll('Margarete steht auf, die drei Lichter gehen an.'); } else protokoll('Es ist schon hell genug, das Licht bleibt aus.');
         }
@@ -677,7 +695,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
       if (s.notfall?.um) s.notfall.um += um;
       for (const k in s.ausfallSeit) s.ausfallSeit[k] += um;
       s.tuerZeiten = s.tuerZeiten.map((z) => z + um);
-      for (const k of ['balkonSeit', 'balkonGefragt', 'tuerZuSeit', 'herdStunde', 'herdAusUm', 'laengerEnde', 'wasserTrockenSeit', 'neinUm', 'bettVerlassen', 'tuerSeit', 'tuerGingAuf', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis', 'wasserGefragt']) if (s[k] !== null) s[k] += um;
+      for (const k of ['balkonSeit', 'balkonGefragt', 'tuerZuSeit', 'herdStunde', 'herdAusUm', 'laengerEnde', 'wasserTrockenSeit', 'neinUm', 'bettVerlassen', 'nachtAb', 'tuerSeit', 'tuerGingAuf', 'herdRef', 'sperreBis', 'laengerBis', 'stufeBis', 'kameraAusBis', 'ansageBis', 'wasserGefragt']) if (s[k] !== null) s[k] += um;
       s.zeit = ziel;
       if (Math.floor(ziel / TAG) !== tag) neuerTag();
       for (const f of taegliche.values()) f();
@@ -707,7 +725,7 @@ export function neueLogik({ start = 9 * STD, ort = 'wohnzimmer', wochentag = 2, 
         else if (!imFenster(s.zeit, ZEITEN.tuer)) {
           protokoll('Die Wohnungstür ist offen. Tagsüber passiert da nichts.');
           // Sie geht früh aus dem Haus: Das Nachtlicht bleibt nur noch an, bis die Tür wieder zu ist, höchstens 10 Minuten.
-          if (s.nachtRunde !== null && imFenster(s.zeit, ZEITEN.nachtlicht)) { endeNachtpruefung(); frist('fruehLicht', s.zeit + 10 * MIN, () => verzichte('nacht'), 'still'); }
+          if (s.nachtAb !== null && imFenster(s.zeit, ZEITEN.nachtlicht)) { endeNachtpruefung(); frist('fruehLicht', s.zeit + 10 * MIN, () => verzichte('nacht'), 'still'); }
         }
         else if (s.tuerAlarm) protokoll('Die Wohnungstür ist offen.');
         else oeffneTuerAlarm('Die Wohnungstür ist gerade aufgegangen.');

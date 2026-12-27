@@ -1,11 +1,11 @@
-import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=e773361185';
-import { antworten, systemstand } from '../js/sim/anzeige.js?v=e773361185';
-import { SZENARIEN } from '../js/sim/szenarien.js?v=e773361185';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=e773361185';
-import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=e773361185';
-import { neuerRauch } from '../js/sim/rauch.js?v=e773361185';
-import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=e773361185';
-import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=e773361185';
+import { neueLogik, uhr, MIN, STD } from '../js/sim/logik.js?v=793011e3ab';
+import { antworten, systemstand } from '../js/sim/anzeige.js?v=793011e3ab';
+import { SZENARIEN } from '../js/sim/szenarien.js?v=793011e3ab';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, RUNDE, TAETIGKEITEN } from '../js/sim/leerlauf.js?v=793011e3ab';
+import { neuerKnopfgang, KNOPF, HOERT } from '../js/sim/knopf.js?v=793011e3ab';
+import { neuerRauch } from '../js/sim/rauch.js?v=793011e3ab';
+import { FILM, SPIEL, neueVorstellung, sekunde } from '../js/sim/film.js?v=793011e3ab';
+import { stelleBei, deckkraft, LAENGE } from '../js/blaettern.js?v=793011e3ab';
 
 const gruppen = [];
 let jetzt, nr = 0;
@@ -276,18 +276,31 @@ gruppe('Nachtlicht', () => {
   t = lauf({ start: 6 * STD, ort: 'bett' }); t.l.geh('flur'); t.l.tuerAuf(); t.l.geh('draussen'); const offen = t.lichter(); t.l.tuerZu(); pruef('sie geht um 6 Uhr aus dem Haus: Licht bis die Tür zu ist', [offen, t.lichter()], [alle(true), alle(false)]);
 });
 gruppe('Nachts nicht zurück im Bett', () => {
-  const FRAGE = 'Ist alles okay? Drück bitte kurz den Knopf neben dir.', TEXT = (m) => `Nachts aufgestanden und nach ${m} Minuten nicht zurück im Bett.`;
-  const steht = (ort, start = 1.5 * STD) => { const x = lauf({ start, ort: 'bett' }); x.l.geh(ort); return x; };
-  let t = steht('gaestezimmer'); t.l.vor(15 * MIN - 1); const vor = t.ansagen(); t.l.vor(1); pruef('nach 15 min nirgends erkannt: Frage an Margarete', [vor, t.ansagen()], [[], [`01:45 ${FRAGE}`]]);
-  t.l.vor(15 * MIN); pruef('ohne Antwort Claudia, Ingrid M. und die Zentrale', [t.texte('Claudia'), t.texte('Ingrid M.'), t.an('Claudia'), t.an('Ingrid M.'), t.an('Hausnotrufzentrale')], [[TEXT(15)], [`${TEXT(15)} Claudia hat nicht reagiert. Bitte sehen Sie nach.`], ['01:50'], ['01:55'], ['02:00']]);
-  t.l.notfallErledigt(); pruef('danach ist sie noch dort und nicht im Bad', [t.l.s.notfall, t.l.s.ort], [null, 'gaestezimmer']);
-  for (const [name, tun] of [['der Knopf', (l) => l.taster()], ['ein Schritt in den Flur', (l) => l.geh('flur')], ['zurück ins Bett', (l) => l.geh('bett')]]) { t = steht('gaestezimmer'); t.l.vor(16 * MIN); tun(t.l); t.l.vor(5 * MIN); pruef(`${name} beantwortet die Frage`, [t.l.s.notfall, t.an('Claudia')], [null, []]); }
-  for (const ort of ['bad', 'flur', 'kueche', 'wohnzimmer']) { t = steht(ort); t.l.vor(2 * STD); pruef(`wach, ${ort}: keine Frage`, t.ansagen(), []); }
-  t = steht('flur'); t.l.vor(20 * MIN); t.l.geh('gaestezimmer'); t.l.vor(25 * MIN); pruef('erst wach, dann nirgends erkannt: Die nächste Prüfung merkt es', t.ansagen().map((x) => x.slice(0, 5)), ['02:00']);
-  t = steht('flur'); t.l.tuerAuf(); t.l.geh('draussen'); t.l.vor(STD); pruef('der Ablauf an der Wohnungstür läuft schon: keine Frage', t.ansagen().some((x) => x.includes('okay')), false);
-  t = steht('gaestezimmer', 6.4 * STD); t.l.vor(STD); pruef('die Nacht ist inzwischen vorbei: keine Frage', t.ansagen(), []);
-  t = steht('gaestezimmer', 21.9 * STD); t.l.vor(21 * MIN + 1); pruef('kurz vor 22 Uhr aufgestanden: Die Prüfung beginnt um 22 Uhr', t.ansagen().map((x) => x.slice(0, 5)), ['22:15']);
-  t = steht('gaestezimmer', 14 * STD); t.l.vor(3 * STD); pruef('am Tag keine Frage', t.ansagen(), []);
+  const TEXT = 'Nachts aufgestanden und nicht zurück im Bett. Seit 2 Stunden hat sie kein Sensor bemerkt.';
+  const steht = (ort, start = 1.5 * STD) => { const x = lauf({ start, ort: 'bett' }); x.l.geh(ort); return x; }, still = (x) => [x.ansagen(), x.an('Claudia'), x.l.s.nachtAnzeige];
+  const app = (x) => systemstand(x.l).find(([was]) => was === 'Nachts auf')?.[1] ?? null;
+  let t = steht('gaestezimmer'); const stand = []; for (const m of [15, 15, 30, 59]) { t.l.vor(m * MIN - 1); const vor = t.l.s.nachtAnzeige; t.l.vor(1); stand.push([vor, t.l.s.nachtAnzeige]); }
+  pruef('nach 15, 30 und 60 min nur im Dashboard, jeweils nicht früher', stand, [[null, 15], [15, 30], [30, 60], [60, 60]]);
+  pruef('so steht es dort', app(t), 'seit 60 Minuten nicht bemerkt');
+  pruef('bis dahin keine Durchsage und keine Nachricht', [t.ansagen(), t.an('Claudia')], [[], []]);
+  t.l.vor(MIN); pruef('nach 2 Stunden eine laute Nachricht an Claudia, weiter keine Durchsage', [t.an('Claudia'), t.texte('Claudia'), t.ton('Claudia'), t.ansagen()], [['03:30'], [TEXT], ['laut'], []]);
+  t.l.vor(10 * MIN); pruef('ohne Antwort Ingrid M. und die Zentrale', [t.texte('Ingrid M.'), t.an('Ingrid M.'), t.an('Hausnotrufzentrale')], [[`${TEXT} Claudia hat nicht reagiert. Bitte sehen Sie nach.`], ['03:35'], ['03:40']]);
+  t.l.vor(30 * MIN); t.l.notfallErledigt(); pruef('danach ist sie noch dort und nicht im Bad', [t.l.s.notfall, t.l.s.ort], [null, 'gaestezimmer']);
+  t.l.vor(15 * MIN - 1); const vor = t.l.s.nachtAnzeige; t.l.vor(1); pruef('danach beginnt die Zeit neu', [vor, t.l.s.nachtAnzeige, t.an('Claudia').length], [null, 15, 1]);
+  t = steht('gaestezimmer'); t.l.vor(2 * STD); t.l.claudiaKuemmert(); t.l.vor(STD); pruef('Claudia kümmert sich: Ingrid M. bekommt nichts', [t.an('Claudia').length, t.an('Ingrid M.'), t.l.s.nachtAnzeige], [1, [], null]);
+  t = steht('gaestezimmer'); t.l.vor(1.9 * STD); t.l.geh('flur'); const weg = t.l.s.nachtAnzeige; t.l.geh('gaestezimmer'); t.l.vor(2 * STD - 1); const nochNicht = t.an('Claudia'); t.l.vor(1); pruef('ein Sensor bemerkt sie: Die Anzeige ist weg, die 2 Stunden beginnen neu', [weg, nochNicht, t.an('Claudia')], [null, [], ['05:24']]);
+  t = steht('gaestezimmer'); t.l.vor(1.9 * STD); const da = app(t); t.l.geh('bett'); t.l.vor(3 * STD); pruef('zurück im Bett: Die Anzeige ist weg, keine Nachricht', [da, app(t), ...still(t)], ['seit 60 Minuten nicht bemerkt', null, [], [], null]);
+  for (const ort of ['bad', 'flur', 'kueche', 'wohnzimmer']) { t = steht(ort); t.l.vor(4 * STD); pruef(`wach, ${ort}: 4 Stunden lang nichts`, still(t), [[], [], null]); }
+  t = steht('bad'); t.l.bewegt(false); t.l.vor(15 * MIN); pruef('reglos im Bad: Dort fragt weiter die Ansage mit dem Knopf', [t.ansagen(), t.an('Claudia'), t.l.s.nachtAnzeige], [['01:40 Ist alles okay? Drück bitte kurz den Knopf neben dir.'], ['01:45'], null]);
+  t.l.claudiaKuemmert(); t.l.vor(3 * STD); pruef('und die Nachtprüfung meldet dasselbe nicht noch einmal', [t.texte('Claudia').filter((x) => x === TEXT), t.l.s.nachtAnzeige], [[], null]);
+  t = steht('flur'); t.l.tuerAuf(); t.l.geh('draussen'); t.l.vor(2.5 * STD); pruef('der Ablauf an der Wohnungstür läuft schon: hier nichts', [t.texte('Claudia').includes(TEXT), t.l.s.nachtAnzeige], [false, null]);
+  t = steht('gaestezimmer', 5 * STD); t.l.vor(3 * STD); pruef('nach 6:30 Uhr zählt eine begonnene Zeit zu Ende', [t.ansagen(), t.an('Claudia')], [[], ['07:00']]);
+  t = steht('gaestezimmer', 5 * STD); t.l.vor(1.75 * STD); t.l.geh('flur'); t.l.geh('gaestezimmer'); t.l.vor(2.5 * STD); pruef('bemerkt ein Sensor sie nach 6:30 Uhr, ist die Nachtprüfung vorbei', [t.an('Claudia'), t.l.s.nachtAnzeige, t.l.s.nachtAb], [[], null, null]);
+  t = steht('wohnzimmer', 6.25 * STD); t.l.vor(3 * STD); pruef('ist sie um 6:30 Uhr wach, passiert nichts mehr', [...still(t), t.l.s.nachtAb], [[], [], null, null]);
+  t = steht('gaestezimmer', 21.9 * STD); t.l.vor(21 * MIN + 1); pruef('kurz vor 22 Uhr aufgestanden: Die Zeit zählt ab 22 Uhr', t.l.s.nachtAnzeige, 15);
+  t = steht('gaestezimmer', 14 * STD); t.l.vor(3 * STD); pruef('am Tag nichts', still(t), [[], [], null]);
+  t = steht('gaestezimmer'); t.l.setzeInternet(false); t.l.vor(2 * STD); pruef('ohne Internet nach 2 Stunden direkt die Zentrale', [t.an('Claudia'), t.an('Hausnotrufzentrale')], [[], ['03:30']]);
+  t = steht('gaestezimmer'); t.l.sensorAus('bett'); t.l.geh('bett'); t.l.vor(2 * STD); t.l.notfallErledigt(); t.l.vor(2.5 * STD); pruef('Bettsensor tot: höchstens eine Nachricht je Nacht', t.texte('Claudia').filter((x) => x === TEXT).length, 1);
 });
 gruppe('Wohnungstür nachts', () => {
   let t = lauf({ start: 3.25 * STD, ort: 'flur' });
@@ -533,6 +546,7 @@ gruppe('Wortwahl', () => {
     [{ start: 12 * STD, ort: 'kueche' }, (l) => { l.herdEin(); l.geh('wohnzimmer'); l.vor(STD); }], [{ start: 9 * STD }, (l) => l.vor(3 * STD)],
     [{ start: 3 * STD, ort: 'flur' }, (l) => { l.tuerAuf(); l.vor(5 * MIN); l.geh('draussen'); l.vor(10 * MIN); l.tuerZu(); l.geh('bett'); }], [{ start: 14 * STD }, (l) => { l.rauchAn('Flur'); l.rauchAn('Schlafzimmer'); }],
     [{ start: 14 * STD }, (l) => { l.wasserAn(); l.vor(STD); }], [{ start: 14 * STD }, (l) => { l.besuchsknopf(); l.besuchBestaetigen(); }], [{ start: 7 * STD, ort: 'bett' }, (l) => l.geh('flur')], [{ start: 14 * STD }, (l) => { l.geh('balkon'); l.vor(STD); }],
+    [{ start: 1.5 * STD, ort: 'bett' }, (l) => { l.geh('gaestezimmer'); l.vor(3 * STD); }],
   ]) { const t = lauf(opt); tun(t.l); sammle(t); }
   pruef('kein „Mama“, weder gesprochen noch geschrieben', [...gesagt, ...geschrieben].filter((x) => /Mama/.test(x)), []);
   pruef('keine Namen in den Durchsagen', gesagt.filter((x) => /Claudia|Margarete|Ingrid|Brenner/.test(x)), []);

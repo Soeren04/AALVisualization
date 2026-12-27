@@ -1,19 +1,19 @@
 // Verbindet Ablauflogik und 3D-Wirkung. Die Logik läuft vom Laden der Seite an, ein Beispiel stellt nur die Ausgangslage.
 // Beim Hinunterscrollen gibt film.js die Zeit vor, sonst läuft sie von selbst.
 import * as THREE from 'three';
-import { neueLogik, STD, TAG } from './logik.js?v=e773361185';
-import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=e773361185';
-import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=e773361185';
-import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=e773361185';
-import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=e773361185';
-import { neuerKnopfgang } from './knopf.js?v=e773361185';
-import { antworten } from './anzeige.js?v=e773361185';
-import { neuerRauch } from './rauch.js?v=e773361185';
-import { neueMargarete, SITZE } from './margarete.js?v=e773361185';
-import { neueTueren } from './tueren.js?v=e773361185';
-import { neueGriffe } from './griffe.js?v=e773361185';
-import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=e773361185';
-import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=e773361185';
+import { neueLogik, STD, TAG } from './logik.js?v=793011e3ab';
+import { FILM, SPIEL, TABLETTEN, ablauf } from './film.js?v=793011e3ab';
+import { FREI, SZENARIEN, TERMINE } from './szenarien.js?v=793011e3ab';
+import { neuerLeerlauf, darfLeerlauf, darfWandern, GEHTEMPO } from './leerlauf.js?v=793011e3ab';
+import { FEUER, HEIM, LIVE, neuerZufall } from './live.js?v=793011e3ab';
+import { neuerKnopfgang } from './knopf.js?v=793011e3ab';
+import { antworten } from './anzeige.js?v=793011e3ab';
+import { neuerRauch } from './rauch.js?v=793011e3ab';
+import { neueMargarete, SITZE } from './margarete.js?v=793011e3ab';
+import { neueTueren } from './tueren.js?v=793011e3ab';
+import { neueGriffe } from './griffe.js?v=793011e3ab';
+import { neuerHandgriff, sollFuer, STAND } from './handgriff.js?v=793011e3ab';
+import { neueFlammen, neuerRauchkoerper, neueSignale, neueMarkierung, neueSpur } from './effekte.js?v=793011e3ab';
 
 const GERAET = {
   bad: 'GERAET_05_Radar_FP1E', kueche: 'GERAET_10_Bewegung_Kueche', flur: 'GERAET_16_Bewegung_Flur', bettkante: 'GERAET_15_Bewegung_Bett',
@@ -116,7 +116,7 @@ export function neueSimulation(api) {
     puls = 5;
     if (sofort) {
       markierung.zeige(false, true); m.position.copy(ziel); kern.copy(ziel); schwung = 0; spur.leere(); pfad = [];
-      markierung.setze([x, y], stelle?.[3] ?? null, ort === 'bett' ? 'bett' : z < 0 ? 'wc' : null, z < 0);
+      markierung.setze([x, y], stelle?.[3] ?? null, ort === 'bett' ? 'bett' : null);
       return;
     }
     if (ort === 'bettkante' && markierung.sitzt) { pfad = []; return; } // aus dem Bett bleibt sie erst auf der Kante sitzen
@@ -399,7 +399,7 @@ export function neueSimulation(api) {
   let kappe = null, kappeRuhe = 0, kappeUnten = false, imBad = false;
   geraete.get(GERAET.taster)?.objekt.traverse((o) => { if (o.isMesh && /Petrol/.test([o.material].flat()[0].name)) { kappe = o; kappeRuhe = o.position.z; } });
   const knopfgang = neuerKnopfgang({
-    geh([x, y]) { imBad = l.s.ort === 'bad'; if (!markierung.sitzt && kern.y >= 0) geheZu('Bad', x, y, true); nachTat(); }, // im Sitzen reicht sie vom Platz aus hin,
+    geh([x, y]) { imBad = l.s.ort === 'bad'; if (!imBad || Math.hypot(kern.x - x, kern.z + y) > 0.1) geheZu('Bad', x, y, true); nachTat(); }, // steht sie schon dort, genügt der Griff
     da: () => l.s.ort === 'bad' && !pfad.length && (markierung.echt || markierung.gruppe.position.distanceTo(kern) < 0.02),
     pose: (name, ziel) => markierung.pose(name, ziel?.hand ? { ...ziel, blick: Math.atan2(ziel.hand[0] - kern.x, ziel.hand[1] + kern.z) * 180 / Math.PI } : ziel),
     taste(an) { kappeUnten = an; api.leuchte('Taster_Abbruch', an ? 0x35e0c8 : null); if (an) pulsiere('taster', 0x1fb5a8, { groesse: 0.4 }); },
@@ -412,7 +412,7 @@ export function neueSimulation(api) {
     },
     fertig() {},
   });
-  // Eingenickt weckt sie erst die Durchsage. Am Boden liegend kann sie nicht antworten.
+  // In Gedanken versunken holt sie erst die Durchsage zurück. Am Boden liegend kann sie nicht antworten.
   const wach = () => l.s.aktiv || (szenario.id === 'badlang' && l.s.ort === 'bad' && l.s.notfall?.stufe === 1);
   // Fragt das System nach, und sie kann antworten?
   const fragt = () => l.s.notfall?.stufe === 1 && l.s.ort === 'bad' && wach() && !film;
@@ -610,7 +610,7 @@ export function neueSimulation(api) {
     const steht = () => !pfad.length && !griffe.length && (!markierung.echt || (!markierung.beschaeftigt && (markierung.sitzt !== 'liegt' || l.s.ort === 'bett')));
     const h = {
       l: vonHand(l), figur: markierung, sim: simApi, knopfgang, druecke, nachts, get s() { return l.s; },
-      sturz: STURZ.slice(0, 2), wc: [7.6, 1.3], becken: STAND.DETAIL_Bad_Waschtischarmatur_Hebel.platz,
+      sturz: STURZ.slice(0, 2), becken: STAND.DETAIL_Bad_Waschtischarmatur_Hebel.platz,
       stunde: () => (l.s.zeit % TAG) / STD, tempo(t) { tempo = t; eile = null; },
       gemeldet: (text) => nachrichten.some((m) => m.text.includes(text)),
       feuerNah: () => { const p = markierung.gruppe.position; return !!feuerOrt && rauch.orte.has(api.raumBei(p.x, -p.z, daten)) && rauch.glut > 0.15; },
@@ -923,8 +923,8 @@ export function neueSimulation(api) {
     nimmFigur() {
       markierung.nimm();
       if (film) { filmNeu = true; return; }
-      const { x, y, z } = kern;
-      if (l.s.ort === 'bett') setzeMarke('bett', true); else if (y < 0) setzeMarke('bad', true, szenario.ab); else markierung.setze([x, -z]);
+      const { x, z } = kern;
+      if (l.s.ort === 'bett') setzeMarke('bett', true); else markierung.setze([x, -z], szenario.ab?.[3] ?? null);
       if (l.s.ort === 'bettkante') kern.copy(markierung.gruppe.position);
     },
     pause(an) { laeuft = !an; },

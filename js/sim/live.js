@@ -3,6 +3,8 @@
 // Ein Ablauf bekommt h: l (sie geht hin und fasst zu), s (Zustand), geh(ort, platz), da(), bis(wahr, sek), warte(Sekunden der Uhr), pause(echte Sekunden),
 // figur, tempo(t), uhr(stunde), nachts(), inBett(), sim (Feuer und Wasser), druecke().
 
+import { KNOPF } from './knopf.js?v=793011e3ab';
+
 const tag = async (h, von = 8, bis = 20) => { // manches gibt es nur am Tag
   if (h.stunde() >= von && h.stunde() < bis) return;
   h.uhr(9, h.s.ort === 'bett' ? 'bett' : 'wohnzimmer');
@@ -23,14 +25,13 @@ export const LIVE = [
     await h.pause(14); // so lange lassen sich die Nachrichten lesen und beantworten
     h.l.notfallErledigt(); h.l.bewegt(true); await h.da(); await h.pause(3);
   } },
-  { id: 'badlang', name: 'Im Bad eingenickt', satz: 'Margarete nickt im Bad ein.', leise: 'tag', async tu(h) {
+  { id: 'badlang', name: 'Lange still im Bad', satz: 'Margarete steht lange still im Bad.', leise: 'tag', async tu(h) {
     await auf(h);
-    h.geh('bad', h.wc); await h.da();
-    h.figur.setzeSich('wc'); await h.bis(() => h.figur.sitzt === 'sitzt', 20); await h.pause(1.5);
-    h.figur.nickeEin(); h.l.bewegt(false);
+    h.geh('bad', KNOPF.platz); h.figur.schautDannNach(270); await h.da(); await h.pause(1.5); // der Knopf ist in Reichweite
+    h.l.bewegt(false);
     if (await h.bis(() => h.s.notfall?.stufe === 1, 40)) {
       await h.bis(() => !h.s.notfall || h.knopfgang.phase, 9);
-      if (h.s.notfall?.stufe === 1 && !h.knopfgang.phase) h.druecke(); // drückt niemand für sie, wacht sie selbst auf
+      if (h.s.notfall?.stufe === 1 && !h.knopfgang.phase) h.druecke(); // drückt niemand für sie, tut sie es selbst
       await h.bis(() => !h.s.notfall && !h.knopfgang.phase, 25);
     }
     await h.pause(2);

@@ -25,7 +25,7 @@ async function erlebt(name, sek, was, muster) {
 }
 const TEILE = [async () => {
   await erlebt('Sturz im Bad', 240, 'Rückfrage, Claudia, Ingrid, Hausnotruf, danach steht sie wieder', [/Ist alles okay/, /an Claudia: Bad/, /an Ingrid/, /an Hausnotruf/, /ist versorgt/]);
-  await erlebt('Im Bad eingenickt', 90, 'sie wacht auf und drückt den Knopf', [/hat den Knopf gedrückt/]);
+  await erlebt('Lange still im Bad', 90, 'sie drückt den Knopf im Stehen', [/hat den Knopf gedrückt/]);
   await erlebt('Herd vergessen', 180, 'der Herd geht von selbst aus', [/an Claudia: .*Herd/]);
   await erlebt('Sensor fällt aus', 60, 'Claudia erfährt davon', [/Ausgefallen: /]);
 }, async () => {

@@ -2,12 +2,12 @@
 // Bis ihr Modell da ist, und falls es nicht lädt, übernimmt der Platzhalter aus effekte.js. Nach außen sehen beide gleich aus.
 // Den Körper bewegt koerper.js, den Weg rechnet gang.js. Wo sie hingeht, sagt simulation.js.
 import * as THREE from 'three';
-import { neuerKoerper } from './koerper.js?v=e773361185';
-import { neueHanddinge } from './handdinge.js?v=e773361185';
-import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=e773361185';
-import { neuerFilmplan } from './filmplan.js?v=e773361185';
-import { STAND, zug } from './handgriff.js?v=e773361185';
-import { neueWegsuche } from './wegsuche.js?v=e773361185';
+import { neuerKoerper } from './koerper.js?v=793011e3ab';
+import { neueHanddinge } from './handdinge.js?v=793011e3ab';
+import { winkel, vomBlick, TEMPO, EILIG } from './gang.js?v=793011e3ab';
+import { neuerFilmplan } from './filmplan.js?v=793011e3ab';
+import { STAND, zug } from './handgriff.js?v=793011e3ab';
+import { neueWegsuche } from './wegsuche.js?v=793011e3ab';
 
 const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -15,7 +15,6 @@ const V = THREE.Vector3, eng = (x, a, b) => Math.max(a, Math.min(b, x));
 export const SITZE = {
   bett: { platz: [7.76, 6.5], blick: 180, hin: 'bettkante_hinsetzen', sitzt: 'bettkante_sitzen', auf: 'bettkante_aufstehen', liegt: 'bett_ruecken_schlaeft', wach: 'bett_ruecken_wach',
     hinein: ['bett_decke_heben', 'bett_hinlegen', 'bett_zudecken', 'bett_ruecken_wach'], heraus: ['bett_aufdecken', 'bett_aufrichten', 'bett_decke_zurueck', 'bettkante_sitzen'] },
-  wc: { platz: [7.87, 1.15], blick: 270, hin: 'sessel_hinsetzen', sitzt: 'sessel_sitzen', auf: 'sessel_aufstehen', schlaeft: 'eingenickt', wacht: 'aufwachen', hoehe: 0.45 },
   zeitung: { platz: [3.92, 7.22], blick: 270, hin: 'zeitung_hinsetzen', sitzt: 'zeitung_lesen', auf: 'zeitung_aufstehen' },
   sessel: { platz: [3.92, 7.22], blick: 270, hin: 'sessel_hinsetzen', sitzt: 'sessel_sitzen', auf: 'sessel_aufstehen' },
 };
@@ -91,11 +90,11 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
   }
 
   // ---------- Sitzen und Liegen ----------
-  function stelle(sitzname, schlaeft) { // ohne Übergang
+  function stelle(sitzname) { // ohne Übergang
     const s = SITZE[sitzname], [x, y] = s.platz;
     L().stelle(x, -y, vomBlick(s.blick)); k.loese();
     sitz = s; k.liegt = !!s.liegt; k.sitzhoehe = s.hoehe;
-    k.spiele(s.liegt ? s.liegt : schlaeft && s.schlaeft ? s.schlaeft : s.sitzt, { ueber: 0 });
+    k.spiele(s.liegt ? s.liegt : s.sitzt, { ueber: 0 });
     phase = s.liegt ? 'liegt' : 'sitzt'; uhr = 0;
   }
   function wechsle(nach) { phase = nach; uhr = 0; }
@@ -325,11 +324,11 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
     get beschaeftigt() { return !!k && (etappen.length > 0 || !L().frei || !!anstehend || (!!sitz && phase !== 'sitzt' && phase !== 'liegt') || (!k.oben().schleife && k.oben().name !== 'gang')); },
     get sitzt() { return sitz ? phase : null; },
     // Setzt sie ohne Übergang hin. ort: [x, y] im Grundriss, blick in Grad oder null, sitzname aus SITZE
-    setze([x, y], blick = null, sitzname = null, schlaeft = false) {
+    setze([x, y], blick = null, sitzname = null) {
       if (!k) return;
       k.stelleHaltung(null); film = null;
       etappen = []; anstehend = null; pfad = null; sitz = null; phase = null; amBoden = faellt = false; blendet = 1; posenname = 'stehen'; k.arm = null; k.liegt = false; k.sitzhoehe = 0; k.traegt = null;
-      if (sitzname) stelle(sitzname, schlaeft); else { L().stelle(x, -y, blick === null ? L().r : vomBlick(blick)); k.loese(); k.spiele('gang', { ueber: 0 }); }
+      if (sitzname) stelle(sitzname); else { L().stelle(x, -y, blick === null ? L().r : vomBlick(blick)); k.loese(); k.spiele('gang', { ueber: 0 }); }
       ziel = sitzname === 'bett' ? 'bett' : null;
       if (ziel) g.position.set(L().x, 0.03, L().z); // wie wenn sie sich selbst hinlegt, sonst springt der Ort beim Aufstehen
     },
@@ -365,7 +364,6 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
       sitz = SITZE[sitzname]; phase = 'setzt'; uhr = 0; k.sitzhoehe = sitz.hoehe; k.reihe([sitz.hin, sitz.sitzt], { ueber: 0.4 }); if (ziel !== 'bett') ziel = null;
     },
     // Im Sitzen einschlafen
-    nickeEin() { if (sitz?.schlaeft && phase === 'sitzt') k.spiele(sitz.schlaeft, { ueber: 1.6 }); },
     steheAuf() { if (sitz && ziel !== 'bett') ziel = 'auf'; },
     // Tür öffnen, ohne hindurchzugehen: geht davor, fasst die Klinke, tun() macht sie auf.
     macheAuf(name, tun, platz = null) {
@@ -399,7 +397,6 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
     pose(name, wahl = {}) {
       if (!k) return alt.pose(name, wahl);
       if (sitz) {
-        if (name === 'zuhoeren' && sitz.wacht && k.oben().name === sitz.schlaeft) k.reihe([sitz.wacht, sitz.sitzt], { ueber: 0.3 });
         if (name === 'druecken') { const h = wahl.hand; k.arm = { s: links(h) ? 'l' : 'r', ziel: new V(h[0], h[2] + 0.005, -h[1]) }; } else k.arm = null;
         posenname = name;
         return name !== 'druecken' || k.arm?.w === 1;
@@ -441,4 +438,4 @@ export function neueMargarete(alt, { tueren, frei, blaetter, griff, bringe }) {
   }
   return m;
 }
-const _h = new V(), _d = new V(), RUHIG = /^(gang|zuhoeren|sessel_sitzen|bettkante_sitzen|eingenickt|boden_liegen|bett_.*(schlaeft|wach))$/;
+const _h = new V(), _d = new V(), RUHIG = /^(gang|zuhoeren|sessel_sitzen|bettkante_sitzen|boden_liegen|bett_.*(schlaeft|wach))$/;

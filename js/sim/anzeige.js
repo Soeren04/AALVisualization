@@ -1,5 +1,5 @@
 // Was Leiste und Handys zeigen, ohne Bildschirm und 3D. So lässt es sich in test/ablaeufe.js prüfen.
-import { uhr } from './logik.js?v=e773361185';
+import { uhr } from './logik.js?v=793011e3ab';
 
 const LICHT = { schlafzimmer: 'Schlafzimmer', flur: 'Flur', bad: 'Bad' };
 
@@ -13,6 +13,7 @@ export function systemstand(l) {
     ['Tabletten', s.tabletten === 'genommen' ? `genommen, das Fach ist seit ${uhr(s.genommenUm)} Uhr leer` : s.tabletten === 'unbekannt' ? 'unbekannt, die Kamera war oder ist aus' : 'noch nicht genommen'],
     ['Kamera im Schrank', !l.kameraStrom() ? 'ohne Strom' : s.schrankOffen ? 'nimmt auf' : 'nimmt nichts auf'],
     ['Nachtlicht', lichter.length ? lichter.join(', ') : 'aus'],
+    ...(s.nachtAnzeige ? [['Nachts auf', `seit ${s.nachtAnzeige} Minuten nicht bemerkt`]] : []),
     ['Wohnungstür', s.tuerOffen ? 'offen' : 'zu'],
     ['Wassermelder', !l.lebt('wasser') ? 'antwortet nicht' : s.wasser ? 'Wasser auf dem Boden' : 'trocken'],
     ['Rauchmelder', s.rauch.size ? `piept: ${[...s.rauch].map((r) => (r === 'Gaestezimmer' ? 'Gästezimmer' : r)).join(', ')}` : s.rauchAlarm ? 'Alarm läuft noch' : 'ruhig'],

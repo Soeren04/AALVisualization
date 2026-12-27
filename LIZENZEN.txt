@@ -158,4 +158,4 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 Ton (Ordner ton)
-Ansagen für das Dashboard in Home Assistant. Künstlich erzeugte Stimme, keine echte Person. Erzeugt mit Qwen3-TTS (Apache License 2.0).
+Ansagen für das Dashboard in Home Assistant, eigens für dieses Projekt erstellt.

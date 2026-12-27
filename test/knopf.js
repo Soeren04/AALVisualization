@@ -21,7 +21,7 @@ await laufe(60);
 sim.starte('badlang');
 await laufe(50);
 pruef(marke().hidden, 'vor der Frage ist der Knopf nicht hervorgehoben');
-pruef(!sim.figur.liegt && !sim.logik.s.aktiv && p.y < -0.3, 'sie sitzt und bewegt sich nicht');
+pruef(!sim.figur.liegt && !sim.figur.sitzt && !sim.logik.s.aktiv && Math.hypot(p.x - 7.5, p.z + 1.16) < 0.05, 'sie steht und bewegt sich nicht');
 pruef(await bis(() => sim.logik.s.notfall?.stufe === 1, 25), 'die Frage kommt in unter 25 Sekunden');
 pruef(sim.protokoll.some((x) => x.text.includes('„Ist alles okay? Drück bitte kurz den Knopf neben dir.“')), 'die Ansage hat den richtigen Wortlaut');
 await laufe(5);
@@ -31,8 +31,8 @@ pruef(Math.hypot(r.left + r.width / 2 - ((k.x + 1) / 2) * B.clientWidth, r.top +
 pruef(d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.ruft'), 'nichts verdeckt sie');
 { const s = marke().querySelector('span').getBoundingClientRect(); pruef(s.left >= 0 && s.right <= B.clientWidth, 'die Schrift bleibt im Bild'); }
 marke().click();
-await laufe(10); pruef(p.distanceTo(vorher) < 0.05 && marke().hidden, 'nach dem Antippen bleibt sie noch sitzen');
-pruef(await bis(() => sim.knopfgang.phase === 'greift', 10) && p.distanceTo(vorher) < 0.05, 'sie greift im Sitzen zum Knopf');
+await laufe(10); pruef(p.distanceTo(vorher) < 0.05 && marke().hidden, 'nach dem Antippen bleibt sie noch kurz stehen');
+pruef(await bis(() => sim.knopfgang.phase === 'greift', 12) && !sim.figur.sitzt && !sim.figur.liegt && p.distanceTo(vorher) < 0.12, 'sie greift im Stehen zum Knopf');
 let tief = 0, weit = 9; const beiDruck = () => { const hand = new Vektor(); sim.figur.hand.getWorldPosition(hand); return hand; };
 pruef(sim.logik.s.notfall?.stufe === 1, 'vor dem Druck ist die Frage noch offen');
 await bis(() => { tief = Math.max(tief, ruhe - taste.position.z); if (sim.knopfgang.phase === 'haelt') weit = Math.min(weit, beiDruck().distanceTo(taste.getWorldPosition(new Vektor()))); return sim.knopfgang.phase === 'laesst'; }, 6);

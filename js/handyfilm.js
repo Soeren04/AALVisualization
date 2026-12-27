@@ -1,10 +1,10 @@
 // Die Seite auf iPhone und iPad: dieselben Texte, aber statt der 3D-Ansicht eine fertige Bildfolge. Die 3D-Ansicht bringt Safari dort zum Absturz.
 // Aufgenommen mit werkzeug/filmaufnahme.py. Mit ?3d startet trotzdem die 3D-Ansicht.
-import { neuesBlaettern } from './blaettern.js?v=e773361185';
-import { FILM } from './sim/film.js?v=e773361185';
+import { neuesBlaettern } from './blaettern.js?v=793011e3ab';
+import { FILM } from './sim/film.js?v=793011e3ab';
 
 const $ = (s) => document.querySelector(s), ruhig = matchMedia('(prefers-reduced-motion: reduce)');
-const [daten, film] = await Promise.all(['daten/wohnung.json?v=0053f79f03', 'film/film.json?v=7e6bb88d6d'].map(async (a) => (await fetch(a)).json()));
+const [daten, film] = await Promise.all(['daten/wohnung.json?v=0053f79f03', 'film/film.json?v=3ab4bb2170'].map(async (a) => (await fetch(a)).json()));
 document.body.classList.add('handyfilm');
 for (const knopf of ['#zumschrank', '#umsehen']) $(knopf).remove();
 $('#oben').remove();
@@ -22,7 +22,7 @@ for (const l of film.laengen) anfang.push(anfang.at(-1) + l);
 const zahl = film.laengen.length, gepackt = Array(zahl);
 let da = 0, gescheitert = false;
 async function hole() {
-  const a = await fetch('film/bilder.bin?v=fd4c7114e6');
+  const a = await fetch('film/bilder.bin?v=b9179a06e6');
   if (!a.ok) throw new Error(`Bilder: ${a.status}`);
   const strom = a.body.getReader();
   let rest = [], hat = 0; // Stücke, die noch zu keinem ganzen Bild gehören

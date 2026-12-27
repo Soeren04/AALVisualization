@@ -1,8 +1,8 @@
 // Die Szenen zum Hinunterscrollen. Jede stellt nur die Ausgangslage und sagt, was Margarete tut. Was die Wohnung daraus macht, entscheidet logik.js.
 // Eine Stelle im Film ist ein Zeitpunkt in Sekunden. Rückwärts rechnet die Szene von vorn bis dorthin, so ist sie vor und zurück gleich.
-import { neueLogik, STD, MIN } from './logik.js?v=e773361185';
-import { neuerRauch } from './rauch.js?v=e773361185';
-import { STAND } from './handgriff.js?v=e773361185';
+import { neueLogik, STD, MIN } from './logik.js?v=793011e3ab';
+import { neuerRauch } from './rauch.js?v=793011e3ab';
+import { STAND } from './handgriff.js?v=793011e3ab';
 
 // schnitt: Ausschnitt der Wohnung [x0, y0, x1, y1], alles andere ist weggeschnitten, mit fünfter Zahl auch alles unter dieser Höhe. rahmen: was ins Bild passen muss, sonst der Schnitt.
 // tun: [Sekunde, Handlung]. weg: wo Margarete ist, [Sekunde, x, y, liegt 0 bis 1]. zeit: [Anteil am Teil, Sekunde], je Teil eine Liste.
@@ -20,7 +20,7 @@ const SCHRANK = STAND.MOEBEL_Medikamentenschrank_Tuer;
 export const FILM = [
   {
     id: 'bad', start: 9 * STD, ort: 'bad',
-    schnitt: [6.27, -0.31, 8.597, 3.8], azimut: 24, neigung: 44, vor: 1.7, ohne: ['MOEBEL_Flur_Einbauschrank'],
+    schnitt: [6.27, -0.31, 8.597, 3.8], rahmen: [6.3, 1.5, 8.4, 3.4], azimut: 12, neigung: 50, vor: 1.7, ohne: ['MOEBEL_Flur_Einbauschrank'],
     tun: [[14, (l) => l.bewegt(false)]],
     weg: [[0, 7.0, 3.5], [9, 7.0, 2.6], [13.9, 7.5, 1.95], [14, 7.5, 1.95, 1], [915, 7.5, 1.95, 1]],
     tut: [[14, 19, 'stuerzen', { blick: 90 }], [19, 915, 'boden_liegen']],
@@ -80,8 +80,7 @@ for (const s of FILM) if (s.folgt) s.davor = FILM.find((x) => x.id === s.folgt);
 // Bilder zu den Beispielen, die nur über ihre Adresse laufen
 const bild = (id) => FILM.find((s) => s.id === id), BAD = bild('bad');
 export const WEITERE = [
-  { id: 'badlang', schnitt: BAD.schnitt, azimut: BAD.azimut, neigung: BAD.neigung, ohne: BAD.ohne },
-  { id: 'badknopf', schnitt: BAD.schnitt, rahmen: [6.5, 0.1, 8.6, 2.2], azimut: BAD.azimut, neigung: 30, ohne: BAD.ohne }, // nah, während sie den Knopf drückt
+  { id: 'badlang', schnitt: BAD.schnitt, rahmen: [6.3, 0.9, 8.4, 3.0], azimut: BAD.azimut, neigung: BAD.neigung, ohne: BAD.ohne },
   { id: 'balkon', schnitt: [1.13, 9.05, 5.0, 10.6], azimut: 150, neigung: 30 },
   { id: 'morgen', schnitt: bild('nachtlicht').schnitt, azimut: -50, neigung: 36, ohne: NACHT_OHNE },
   { id: 'besuch', schnitt: bild('tuer').schnitt, azimut: 116, neigung: 28, ohne: FLUR_OHNE },
