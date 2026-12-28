@@ -1,6 +1,6 @@
 // Wo kommt Margarete noch hin, wenn es brennt? Sie geht nie durch das Feuer und nie nahe daran vorbei.
 // Gerechnet wird auf demselben Raster wie der Brand (brand/feld.js), im Grundriss. Der Abstand zum Feuer läuft durch die Luft, nicht durch Wände.
-import { Z, X0, Y0, NX, NY } from '../brand/feld.js?v=4bc7e20309';
+import { Z, X0, Y0, NX, NY } from '../brand/feld.js?v=a04224343d';
 
 const N = NX * NY, WEIT = 99, WUNSCH = 0.95, KNAPP = 0.7, // Meter zum Feuer: so viel braucht ein neuer Weg, so viel einer, den es schon gibt
   SEITEN = [[1, 1], [-1, 1], [NX, 1], [-NX, 1], [NX + 1, 1.415], [NX - 1, 1.415], [-NX + 1, 1.415], [-NX - 1, 1.415]];

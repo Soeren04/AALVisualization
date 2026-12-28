@@ -1,8 +1,8 @@
-// Hilfen zum Durchklicken der Seite in der Konsole: await import('./test/bedienen.js?v=4bc7e20309')
+// Hilfen zum Durchklicken der Seite in der Konsole: await import('./test/bedienen.js?v=a04224343d')
 // Die Bilder werden von Hand weitergezählt, damit es auch in einem verdeckten Fenster läuft.
 import * as THREE from 'three';
-import { uhr } from '../js/sim/logik.js?v=4bc7e20309';
-import { systemstand } from '../js/sim/anzeige.js?v=4bc7e20309';
+import { uhr } from '../js/sim/logik.js?v=a04224343d';
+import { systemstand } from '../js/sim/anzeige.js?v=a04224343d';
 for (let i = 0; i < 160 && !window.wohnung; i++) await new Promise((r) => setTimeout(r, 250));
 wohnung.renderer.setAnimationLoop(null);
 let T = performance.now();

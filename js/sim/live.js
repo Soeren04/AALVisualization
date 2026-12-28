@@ -3,7 +3,7 @@
 // Ein Ablauf bekommt h: l (sie geht hin und fasst zu), s (Zustand), geh(ort, platz), da(), bis(wahr, sek), warte(Sekunden der Uhr), pause(echte Sekunden),
 // figur, tempo(t), uhr(stunde), nachts(), inBett(), sim (Feuer und Wasser), druecke().
 
-import { KNOPF } from './knopf.js?v=4bc7e20309';
+import { KNOPF } from './knopf.js?v=a04224343d';
 
 const tag = async (h, von = 8, bis = 20) => { // manches gibt es nur am Tag
   if (h.stunde() >= von && h.stunde() < bis) return;

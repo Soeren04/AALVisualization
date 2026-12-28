@@ -1,6 +1,6 @@
 // Ausgangslagen der Vorführung. Was danach passiert, entscheidet allein die Ablauflogik.
-import { STD, MIN, SENSOREN } from './logik.js?v=4bc7e20309';
-import { KNOPF } from './knopf.js?v=4bc7e20309';
+import { STD, MIN, SENSOREN } from './logik.js?v=a04224343d';
+import { KNOPF } from './knopf.js?v=a04224343d';
 
 const S = (name, tun, wenn = () => true) => ({ name, tun, wenn });
 const inBett = (l) => l.s.ort === 'bett';

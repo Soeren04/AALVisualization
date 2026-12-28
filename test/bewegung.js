@@ -1,5 +1,5 @@
 // Prüft die Bewegungen: erst nur die Rechnung aus bewegungsart.js, dann jedes bewegliche Teil an der echten Seite.
-import { ARTEN, dauerVon, neuerLauf, plane, halte, geh, lage, folge } from '../js/bewegungsart.js?v=4bc7e20309';
+import { ARTEN, dauerVon, neuerLauf, plane, halte, geh, lage, folge } from '../js/bewegungsart.js?v=a04224343d';
 const faelle = [], liste = document.querySelector('#liste');
 const pruef = (ok, text) => { faelle.push([!!ok, text]); liste.append(Object.assign(document.createElement('li'), { textContent: (ok ? 'ok: ' : 'FEHLER: ') + text, className: ok ? '' : 'nein' })); };
 const DT = 1 / 240, zahl = (x, n = 2) => x.toFixed(n).replace('.', ',');
